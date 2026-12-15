@@ -1,0 +1,229 @@
+{
+  "title": "Introduction to Entrepreneurship",
+  "programName": "Solanki Family Academy",
+  "description": "Learn how businesses are created, explore ideas, understand finances and present your findings.",
+  "type": "structured_assignment",
+  "schedule": {
+    "startDate": "2026-12-19",
+    "v1Deadline": "2026-12-24T17:00:00-05:00",
+    "v2Deadline": "2027-01-02T17:00:00-05:00",
+    "presentationWindow": { "start": "2027-01-03", "end": "2027-01-16" }
+  },
+  "rubric": {
+    "evaluationWeights": { "app": 0.40, "parent": 0.30 },
+    "criteria": [
+      { "name": "Effort and commitment", "maxPoints": 25 },
+      { "name": "Research and completeness", "maxPoints": 25 },
+      { "name": "Knowledge and understanding", "maxPoints": 20 },
+      { "name": "Creativity and independent thinking", "maxPoints": 15 },
+      { "name": "Presentation and communication", "maxPoints": 15 }
+    ]
+  },
+  "rewards": {
+    "enabled": true,
+    "tiers": [
+      { "min": 90, "max": 100, "amount": 200 },
+      { "min": 80, "max": 89.99, "amount": 150 },
+      { "min": 70, "max": 79.99, "amount": 100 },
+      { "min": 60, "max": 69.99, "amount": 60 },
+      { "min": 0, "max": 59.99, "amount": 20 }
+    ]
+  },
+  "features": {
+    "dailyCheckins": true,
+    "requiresSources": true,
+    "presentations": true,
+    "rewards": true
+  },
+  "milestones": [
+    { "title": "Version 1 submission", "dueDate": "2026-12-24T17:00:00-05:00", "type": "submission" },
+    { "title": "Version 2 submission", "dueDate": "2027-01-02T17:00:00-05:00", "type": "submission" },
+    { "title": "Presentation to Dad", "dueDate": "2027-01-16T17:00:00-05:00", "type": "presentation" },
+    { "title": "Presentation to Mom", "dueDate": "2027-01-16T17:00:00-05:00", "type": "presentation" },
+    { "title": "Final evaluation", "dueDate": "2027-01-16T17:00:00-05:00", "type": "evaluation" }
+  ],
+  "sections": [
+    {
+      "sortOrder": 1,
+      "title": "Starting a business in Florida",
+      "description": "Understand how someone creates and legally registers a business in Florida.",
+      "estimatedMinutes": 60,
+      "targetDate": "2026-12-20",
+      "resources": [
+        { "name": "Florida Sunbiz", "url": "https://sunbiz.org", "description": "Official Florida business registration website", "icon": "building" },
+        { "name": "Small Business Administration", "url": "https://www.sba.gov/business-guide", "description": "Learn how businesses are started", "icon": "clipboard" },
+        { "name": "IRS — Employer ID Numbers", "url": "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online", "description": "Apply for an EIN", "icon": "document" }
+      ],
+      "questions": {
+        "16": [
+          { "id": "q1", "label": "What is a business?", "placeholder": "Explain in your own words..." },
+          { "id": "q2", "label": "What is an entrepreneur?", "placeholder": "Explain in your own words..." },
+          { "id": "q3", "label": "What is an LLC?", "placeholder": "Explain in your own words..." },
+          { "id": "q4", "label": "Why do people establish LLCs?", "placeholder": "Explain in your own words..." },
+          { "id": "q5", "label": "How do you register an LLC in Florida?", "placeholder": "Describe the steps..." },
+          { "id": "q6", "label": "What information is required to register?", "placeholder": "List what you need..." },
+          { "id": "q7", "label": "How much does it cost to register and maintain an LLC?", "placeholder": "Include initial and annual costs..." },
+          { "id": "q8", "label": "What is a registered agent?", "placeholder": "Explain in your own words..." },
+          { "id": "q9", "label": "What is an EIN?", "placeholder": "Explain in your own words..." },
+          { "id": "q10", "label": "What other licenses or permits might apply?", "placeholder": "Research and explain..." },
+          { "id": "q11", "label": "What adult assistance would a minor need?", "placeholder": "Explain what a person under 18 would need help with..." }
+        ],
+        "10": [
+          { "id": "q1", "label": "What is a business?", "placeholder": "Explain in your own words..." },
+          { "id": "q2", "label": "What is an LLC?", "placeholder": "Explain in your own words..." },
+          { "id": "q3", "label": "Why would someone create an LLC?", "placeholder": "Explain in your own words..." },
+          { "id": "q4", "label": "How much does it cost to register one in Florida?", "placeholder": "Look this up and explain..." },
+          { "id": "q5", "label": "What is an EIN?", "placeholder": "Explain in your own words..." }
+        ]
+      }
+    },
+    {
+      "sortOrder": 2,
+      "title": "My five business ideas",
+      "description": "Independently develop five business ideas you are personally interested in.",
+      "estimatedMinutes": 90,
+      "targetDate": "2026-12-21",
+      "resources": [],
+      "questions": {
+        "16": [
+          { "id": "idea", "type": "repeating", "count": 5, "fields": [
+            { "id": "name", "label": "Business name", "placeholder": "Give your business a name" },
+            { "id": "product", "label": "What would you sell or offer?", "placeholder": "Describe the product or service..." },
+            { "id": "interest", "label": "Why are you interested in this?", "placeholder": "Explain what excites you..." },
+            { "id": "problem", "label": "What problem does it solve?", "placeholder": "Describe the problem..." },
+            { "id": "customers", "label": "Who are your customers?", "placeholder": "Describe who would buy..." },
+            { "id": "revenue", "label": "How would it make money?", "placeholder": "Explain the revenue model..." }
+          ]}
+        ],
+        "10": [
+          { "id": "idea", "type": "repeating", "count": 5, "fields": [
+            { "id": "name", "label": "Business name", "placeholder": "Give your business a name" },
+            { "id": "product", "label": "What would you sell?", "placeholder": "Describe what you would sell..." },
+            { "id": "interest", "label": "Why do you like this idea?", "placeholder": "Explain why..." },
+            { "id": "customers", "label": "Who would buy it?", "placeholder": "Describe your customers..." }
+          ]}
+        ]
+      }
+    },
+    {
+      "sortOrder": 3,
+      "title": "Researching my business ideas",
+      "description": "Research the practical details of your five business ideas.",
+      "estimatedMinutes": 90,
+      "targetDate": "2026-12-22",
+      "resources": [],
+      "questions": {
+        "16": [
+          { "id": "research", "type": "repeating", "count": 5, "fields": [
+            { "id": "startup_costs", "label": "Estimated startup costs ($)", "type": "number" },
+            { "id": "selling_price", "label": "Selling price ($)", "type": "number" },
+            { "id": "cost_per_sale", "label": "Cost per sale ($)", "type": "number" },
+            { "id": "monthly_sales", "label": "Estimated monthly sales", "type": "number" },
+            { "id": "time_commitment", "label": "How much time would it take?", "placeholder": "Hours per week..." },
+            { "id": "employees", "label": "Would you need employees or partners?", "placeholder": "Explain..." },
+            { "id": "location", "label": "Where would you operate?", "placeholder": "Home, online, physical location..." },
+            { "id": "competitors", "label": "Who are your competitors?", "placeholder": "Name similar businesses..." },
+            { "id": "challenges", "label": "What challenges might you face?", "placeholder": "List potential problems..." },
+            { "id": "marketing", "label": "How would you attract customers?", "placeholder": "Describe your marketing approach..." }
+          ]}
+        ],
+        "10": [
+          { "id": "research", "type": "repeating", "count": 5, "fields": [
+            { "id": "startup_costs", "label": "How much would it cost to start? ($)", "type": "number" },
+            { "id": "selling_price", "label": "How much would you charge? ($)", "type": "number" },
+            { "id": "location", "label": "Where would you do this?", "placeholder": "Home, online, or somewhere else?" },
+            { "id": "challenges", "label": "What would be hard about this?", "placeholder": "Think about problems..." }
+          ]}
+        ]
+      }
+    },
+    {
+      "sortOrder": 4,
+      "title": "Books, videos and podcasts",
+      "description": "Learn from educational resources about business and entrepreneurship.",
+      "estimatedMinutes": 60,
+      "targetDate": "2026-12-23",
+      "resources": [
+        { "name": "How to Start a Business as a Teenager", "url": "https://www.youtube.com/watch?v=sB4Ow_6fNRc", "description": "Youth entrepreneurship basics", "icon": "video" },
+        { "name": "Shark Tank — Best Kid Pitches", "url": "https://www.youtube.com/watch?v=Fp2LBQ0Lj3U", "description": "Young entrepreneurs pitching to investors", "icon": "video" },
+        { "name": "How The Economic Machine Works", "url": "https://www.youtube.com/watch?v=PHe0bXAIuk0", "description": "Ray Dalio explains economics in 30 minutes", "icon": "video" }
+      ],
+      "questions": {
+        "16": [
+          { "id": "book", "label": "What book did you read or start? What did you learn?", "placeholder": "Title and key lessons..." },
+          { "id": "video1", "label": "Video 1: What did you watch and learn?", "placeholder": "Title and what stood out..." },
+          { "id": "video2", "label": "Video 2: What did you watch and learn?", "placeholder": "Title and what stood out..." },
+          { "id": "video3", "label": "Video 3: What did you watch and learn?", "placeholder": "Title and what stood out..." },
+          { "id": "podcast", "label": "Did you listen to a podcast? What did you learn?", "placeholder": "Episode and lessons..." },
+          { "id": "other", "label": "Any other resources you found helpful?", "placeholder": "Websites, articles, etc..." }
+        ],
+        "10": [
+          { "id": "video1", "label": "Video 1: What did you watch? What did you learn?", "placeholder": "Tell me about the video..." },
+          { "id": "video2", "label": "Video 2: What did you watch? What did you learn?", "placeholder": "Tell me about the video..." },
+          { "id": "video3", "label": "Video 3: What did you watch? What did you learn?", "placeholder": "Tell me about the video..." },
+          { "id": "other", "label": "Did you read or find anything else interesting?", "placeholder": "Books, websites, articles..." }
+        ]
+      }
+    },
+    {
+      "sortOrder": 5,
+      "title": "My favorite business idea",
+      "description": "Select one of your five ideas and explain why you would pursue it.",
+      "estimatedMinutes": 45,
+      "targetDate": "2026-12-23",
+      "resources": [],
+      "questions": {
+        "16": [
+          { "id": "selected", "label": "Which business idea did you select?", "placeholder": "Name the business..." },
+          { "id": "why", "label": "Why did you choose this one?", "placeholder": "Explain your reasoning..." },
+          { "id": "customers", "label": "Who would buy your product or service?", "placeholder": "Describe your target customers..." },
+          { "id": "revenue", "label": "How would it make money?", "placeholder": "Explain the business model..." },
+          { "id": "startup", "label": "How much money would you need to start?", "placeholder": "Estimate and explain..." },
+          { "id": "first_steps", "label": "How would you begin?", "placeholder": "Describe your first steps..." },
+          { "id": "challenge", "label": "What is the biggest challenge you would face?", "placeholder": "Be honest about the difficulties..." }
+        ],
+        "10": [
+          { "id": "selected", "label": "Which business idea is your favorite?", "placeholder": "Name the business..." },
+          { "id": "why", "label": "Why do you like this one the most?", "placeholder": "Explain why..." },
+          { "id": "customers", "label": "Who would buy from you?", "placeholder": "Describe your customers..." },
+          { "id": "first_steps", "label": "What would you do first to start this business?", "placeholder": "Describe your first step..." },
+          { "id": "challenge", "label": "What would be the hardest part?", "placeholder": "Think about what would be difficult..." }
+        ]
+      }
+    },
+    {
+      "sortOrder": 6,
+      "title": "What I learned",
+      "description": "Reflect on your experience completing this assignment.",
+      "estimatedMinutes": 30,
+      "targetDate": "2026-12-24",
+      "resources": [],
+      "questions": {
+        "16": [
+          { "id": "what_did", "label": "What did you do?", "placeholder": "Summarize your work..." },
+          { "id": "what_learned", "label": "What did you learn?", "placeholder": "What new knowledge did you gain?" },
+          { "id": "surprised", "label": "What surprised you?", "placeholder": "Was anything unexpected?" },
+          { "id": "difficult", "label": "What was difficult?", "placeholder": "What challenged you?" },
+          { "id": "enjoyed", "label": "What did you enjoy?", "placeholder": "What was the best part?" },
+          { "id": "would_start", "label": "Would you consider starting a business?", "placeholder": "Why or why not?" },
+          { "id": "differently", "label": "What would you do differently next time?", "placeholder": "If you could start over..." }
+        ],
+        "10": [
+          { "id": "what_did", "label": "What did you do?", "placeholder": "Tell me about your work..." },
+          { "id": "what_learned", "label": "What did you learn?", "placeholder": "What was new to you?" },
+          { "id": "surprised", "label": "What surprised you?", "placeholder": "Was anything unexpected?" },
+          { "id": "enjoyed", "label": "What did you enjoy the most?", "placeholder": "What was fun?" },
+          { "id": "would_start", "label": "Would you want to start a business someday?", "placeholder": "Why or why not?" }
+        ]
+      }
+    }
+  ],
+  "dailyMilestones": [
+    { "date": "2026-12-19", "target": 10, "description": "Read assignment, begin learning and brainstorming" },
+    { "date": "2026-12-20", "target": 25, "description": "Complete Florida business formation research" },
+    { "date": "2026-12-21", "target": 45, "description": "Submit five business ideas" },
+    { "date": "2026-12-22", "target": 70, "description": "Complete business research and financial estimates" },
+    { "date": "2026-12-23", "target": 90, "description": "Complete learning resources and select favorite idea" },
+    { "date": "2026-12-24", "target": 100, "description": "Complete reflection and submit Version 1 by 5 PM" }
+  ]
+}
