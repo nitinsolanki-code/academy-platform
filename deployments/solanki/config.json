@@ -29,6 +29,6 @@
   },
   "supabase": {
     "url": "https://muelehictkmdjnlxddxf.supabase.co",
-    "anonKey": "sb_publishable_85Eq1hD0qW6VSRfeVoiRcw_EiUXAnXz"
+    "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11ZWxlaGljdGttZGpubHhkZHhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjc4NTEsImV4cCI6MjExMjk0Mzg1MX0.ddykStbeiM9igNtRqV8is_lN3Vgdz0nc5lBEDeX7dUk"
   }
 }

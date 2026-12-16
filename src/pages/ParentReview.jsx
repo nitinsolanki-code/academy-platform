@@ -54,6 +54,19 @@ export default function ParentReview() {
   const activeSub = submissions.find(s => s.section_id === selectedSection);
   const activeSection = sections.find(s => s.id === selectedSection);
 
+  // Build question label map from the section's age-differentiated questions
+  const getQuestionLabel = (questionId) => {
+    if (!activeSection) return questionId;
+    const studentAge = student?.age || 16;
+    const ageKey = String(studentAge <= 12 ? 10 : 16);
+    const questions = activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
+    if (Array.isArray(questions)) {
+      const q = questions.find(q => q.id === questionId);
+      if (q) return q.label;
+    }
+    return questionId;
+  };
+
   return (
     <Layout userName={profile?.display_name} backTo={`/parent/program/${programId}`} backLabel="Back to program">
       <h1 className="page-title" style={{ fontSize: '1.6rem' }}>
@@ -84,12 +97,19 @@ export default function ParentReview() {
           {activeSub ? (
             <>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginBottom: 16 }}>
-                {activeSub.status === 'submitted' ? 'Submitted' : activeSub.status} · Last saved {new Date(activeSub.saved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(activeSub.saved_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                <span className={`badge badge-${activeSub.status === 'submitted' ? 'submitted' : 'behind'}`} style={{ marginRight: 8 }}>
+                  {activeSub.status === 'submitted' ? 'Submitted' : 'Draft'}
+                </span>
+                Last saved {new Date(activeSub.saved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(activeSub.saved_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
               </p>
-              {Object.entries(activeSub.answers || {}).map(([key, value]) => (
+              {Object.entries(activeSub.answers || {}).map(([key, value], idx) => (
                 <div key={key} className="card" style={{ padding: '16px 20px', marginBottom: 8, background: 'var(--bg)' }}>
-                  <div style={{ fontWeight: 500, fontSize: '0.82rem', marginBottom: 6 }}>{key}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6 }}>{value || '(empty)'}</div>
+                  <div style={{ fontWeight: 500, fontSize: '0.82rem', marginBottom: 6 }}>
+                    {idx + 1}. {getQuestionLabel(key)}
+                  </div>
+                  <div style={{ fontSize: '0.85rem', color: value ? 'var(--text)' : 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6 }}>
+                    {value || '(no answer yet)'}
+                  </div>
                 </div>
               ))}
 
