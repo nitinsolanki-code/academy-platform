@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { supabase, config } from './services/supabase';
+import { useUser } from './hooks/useUser';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -10,6 +11,124 @@ import ParentHome from './pages/ParentHome';
 import ParentProgram from './pages/ParentProgram';
 import ParentReview from './pages/ParentReview';
 import ParentEvaluate from './pages/ParentEvaluate';
+import AdminUsers from './pages/AdminUsers';
+
+function Unauthorized() {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
+  return (
+    <div className="gate-screen">
+      <div style={{
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 10,
+        background: 'rgba(252, 250, 247, 0.95)',
+        backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(26, 28, 30, 0.06)',
+        padding: '18px 32px',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
+      }}>
+        <div style={{
+          width: 36, height: 36, borderRadius: '50%',
+          background: 'var(--accent)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center',
+          fontFamily: 'var(--font-serif)', fontSize: '1rem',
+          fontWeight: 300, color: 'var(--text)',
+        }}>S</div>
+        <span style={{
+          fontFamily: 'var(--font-serif)', fontSize: '1.15rem',
+          fontWeight: 400, letterSpacing: '1px', color: 'var(--text)',
+        }}>Solanki</span>
+        <span style={{
+          fontSize: '0.6rem', fontWeight: 300, color: 'var(--text-mid)',
+          letterSpacing: '2px', textTransform: 'uppercase',
+        }}>Academy</span>
+      </div>
+
+      <div className="gate-container" style={{ paddingTop: 100, textAlign: 'center' }}>
+        <div style={{
+          width: 72, height: 72, borderRadius: '50%',
+          background: 'var(--accent)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center',
+          fontFamily: 'var(--font-serif)', fontSize: '1.6rem',
+          fontWeight: 300, color: 'var(--text)',
+          margin: '0 auto 24px',
+        }}>S</div>
+
+        <h1 style={{
+          fontFamily: 'var(--font-serif)',
+          fontSize: '2rem',
+          fontWeight: 300,
+          color: 'var(--text)',
+          margin: '0 0 12px',
+        }}>Access Required</h1>
+
+        <p style={{
+          fontSize: '0.88rem',
+          fontWeight: 300,
+          color: 'var(--text-mid)',
+          maxWidth: 360,
+          margin: '0 auto 32px',
+          lineHeight: 1.6,
+          letterSpacing: '0.3px',
+        }}>
+          Your account is not currently authorized for this Academy.
+          Please contact an administrator for an invitation.
+        </p>
+
+        <button
+          onClick={handleLogout}
+          style={{
+            padding: '14px 48px',
+            fontFamily: 'var(--font-sans)',
+            fontSize: '0.75rem',
+            fontWeight: 500,
+            letterSpacing: '2.5px',
+            textTransform: 'uppercase',
+            color: 'var(--text)',
+            background: 'transparent',
+            border: '1px solid var(--text)',
+            cursor: 'pointer',
+            transition: 'all 0.2s',
+          }}
+        >
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AuthenticatedApp() {
+  const { profile, loading, authorized } = useUser();
+
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return <Unauthorized />;
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/program/:programId" element={<Dashboard />} />
+      <Route path="/program/:programId/section/:sectionId" element={<Section />} />
+      <Route path="/program/:programId/checkin" element={<Checkin />} />
+      <Route path="/parent" element={<ParentHome />} />
+      <Route path="/parent/program/:programId" element={<ParentProgram />} />
+      <Route path="/parent/program/:programId/review/:studentId" element={<ParentReview />} />
+      <Route path="/parent/program/:programId/evaluate/:studentId" element={<ParentEvaluate />} />
+      <Route path="/admin/users" element={<AdminUsers />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 function App() {
   const [session, setSession] = useState(null);
@@ -40,19 +159,7 @@ function App() {
     return <Login />;
   }
 
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/program/:programId" element={<Dashboard />} />
-      <Route path="/program/:programId/section/:sectionId" element={<Section />} />
-      <Route path="/program/:programId/checkin" element={<Checkin />} />
-      <Route path="/parent" element={<ParentHome />} />
-      <Route path="/parent/program/:programId" element={<ParentProgram />} />
-      <Route path="/parent/program/:programId/review/:studentId" element={<ParentReview />} />
-      <Route path="/parent/program/:programId/evaluate/:studentId" element={<ParentEvaluate />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+  return <AuthenticatedApp />;
 }
 
 export default App;

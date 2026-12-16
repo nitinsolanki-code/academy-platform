@@ -6,7 +6,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showReset, setShowReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
 
   const handleLogin = async (e) => {
@@ -53,6 +52,20 @@ export default function Login() {
     }
   };
 
+  const underlineInput = {
+    width: '100%',
+    padding: '14px 0',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '0.88rem',
+    fontWeight: 300,
+    color: 'var(--text)',
+    background: 'transparent',
+    border: 'none',
+    borderBottom: '1px solid rgba(26, 28, 30, 0.15)',
+    outline: 'none',
+    letterSpacing: '0.3px',
+  };
+
   return (
     <div className="gate-screen">
       {/* Top bar — matches portal */}
@@ -71,31 +84,53 @@ export default function Login() {
           fontFamily: 'var(--font-serif)', fontSize: '1rem',
           fontWeight: 300, color: 'var(--text)',
         }}>S</div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span style={{
-            fontFamily: 'var(--font-serif)', fontSize: '1.1rem',
+            fontFamily: 'var(--font-serif)', fontSize: '1.15rem',
             fontWeight: 400, letterSpacing: '1px', color: 'var(--text)',
           }}>Solanki</span>
           <span style={{
-            fontSize: '0.65rem', fontWeight: 300, color: 'var(--text-mid)',
-            letterSpacing: '1.5px', textTransform: 'uppercase',
+            fontSize: '0.6rem', fontWeight: 300, color: 'var(--text-mid)',
+            letterSpacing: '2px', textTransform: 'uppercase',
           }}>Academy</span>
         </div>
       </div>
 
       <div className="gate-container" style={{ paddingTop: 100 }}>
-        <div className="gate-mark">S</div>
-        <h1 className="gate-title">Welcome</h1>
-        <p className="gate-subtitle">A private learning and development platform.</p>
-
-        {/* OAuth buttons first — matches portal order */}
+        {/* Larger monogram — matches portal */}
         <div style={{
-          display: 'flex', gap: 0, maxWidth: 360, margin: '24px auto 0',
-        }}>
+          width: 72, height: 72, borderRadius: '50%',
+          background: 'var(--accent)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center',
+          fontFamily: 'var(--font-serif)', fontSize: '1.6rem',
+          fontWeight: 300, color: 'var(--text)',
+          margin: '0 auto 24px',
+        }}>S</div>
+
+        <h1 style={{
+          fontFamily: 'var(--font-serif)',
+          fontSize: '2.4rem',
+          fontWeight: 300,
+          color: 'var(--text)',
+          textAlign: 'center',
+          margin: '0 0 8px',
+        }}>Welcome</h1>
+
+        <p style={{
+          fontSize: '0.85rem',
+          fontWeight: 300,
+          color: 'var(--text-mid)',
+          textAlign: 'center',
+          margin: '0 0 32px',
+          letterSpacing: '0.3px',
+        }}>Secure access for learners, parents, and evaluators.</p>
+
+        {/* Google sign-in button */}
+        <div style={{ maxWidth: 360, margin: '0 auto' }}>
           <button
             onClick={() => handleOAuth('google')}
             style={{
-              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               padding: '14px 20px',
               background: 'var(--white)',
               border: '1px solid rgba(26, 28, 30, 0.15)',
@@ -115,37 +150,14 @@ export default function Login() {
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
             </svg>
-            Google
-          </button>
-
-          <button
-            onClick={() => handleOAuth('apple')}
-            style={{
-              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              padding: '14px 20px',
-              background: 'var(--text)',
-              border: '1px solid var(--text)',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontFamily: 'var(--font-sans)',
-              color: 'var(--white)',
-              letterSpacing: '0.5px',
-              transition: 'opacity 0.2s',
-            }}
-            onMouseOver={(e) => e.currentTarget.style.opacity = '0.9'}
-            onMouseOut={(e) => e.currentTarget.style.opacity = '1'}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-              <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
-            </svg>
-            Apple
+            Sign in with Google
           </button>
         </div>
 
-        {/* Divider */}
+        {/* Divider — matches portal */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 16,
-          maxWidth: 360, margin: '20px auto',
+          maxWidth: 360, margin: '24px auto',
         }}>
           <div style={{ flex: 1, height: 1, background: 'rgba(26, 28, 30, 0.1)' }} />
           <span style={{
@@ -155,36 +167,56 @@ export default function Login() {
           <div style={{ flex: 1, height: 1, background: 'rgba(26, 28, 30, 0.1)' }} />
         </div>
 
-        {/* Email form */}
-        <form className="gate-form" onSubmit={handleLogin} style={{ maxWidth: 360, margin: '0 auto' }}>
+        {/* Email form — stacked vertically with underline inputs like portal */}
+        <form onSubmit={handleLogin} style={{ maxWidth: 360, margin: '0 auto' }}>
           <input
-            className="gate-input"
             type="email"
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            style={underlineInput}
           />
           <input
-            className="gate-input"
             type="password"
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
+            style={{ ...underlineInput, marginTop: 8 }}
           />
-          {error && <div className="gate-error">{error}</div>}
-          <button
-            className="gate-submit"
-            type="submit"
-            disabled={loading}
-          >
-            {loading ? 'Signing in...' : 'Enter'}
-          </button>
+          {error && (
+            <div style={{
+              marginTop: 12, fontSize: '0.78rem',
+              color: '#c53030', textAlign: 'center',
+            }}>{error}</div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 32 }}>
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                padding: '14px 48px',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.75rem',
+                fontWeight: 500,
+                letterSpacing: '2.5px',
+                textTransform: 'uppercase',
+                color: 'var(--text)',
+                background: 'transparent',
+                border: '1px solid var(--text)',
+                cursor: loading ? 'wait' : 'pointer',
+                transition: 'all 0.2s',
+                opacity: loading ? 0.6 : 1,
+              }}
+            >
+              {loading ? 'Signing in...' : 'Enter'}
+            </button>
+          </div>
         </form>
 
-        {/* Forgot password */}
-        <div style={{ maxWidth: 360, margin: '16px auto 0', textAlign: 'center' }}>
+        {/* Forgot password — matches portal */}
+        <div style={{ textAlign: 'center', marginTop: 20 }}>
           {resetSent ? (
             <p style={{ fontSize: '0.78rem', color: 'var(--success)' }}>
               Password reset email sent. Check your inbox.
@@ -196,7 +228,6 @@ export default function Login() {
                 background: 'none', border: 'none', cursor: 'pointer',
                 fontSize: '0.78rem', color: 'var(--text-mid)',
                 fontFamily: 'var(--font-sans)', letterSpacing: '0.3px',
-                textDecoration: 'none',
               }}
               onMouseOver={(e) => e.currentTarget.style.color = 'var(--text)'}
               onMouseOut={(e) => e.currentTarget.style.color = 'var(--text-mid)'}
