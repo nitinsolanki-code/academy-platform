@@ -15,11 +15,12 @@ export default function Section() {
   const [status, setStatus] = useState('draft');
   const [saveState, setSaveState] = useState('');
   const [loading, setLoading] = useState(true);
+  const [feedbackList, setFeedbackList] = useState([]);
   const saveTimer = useRef(null);
   const submissionId = useRef(null);
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchData = async () => {
       const { data: sec } = await supabase
         .from('sections')
         .select('*')
@@ -42,9 +43,19 @@ export default function Section() {
         setSources(sub.sources || []);
         setStatus(sub.status);
       }
+
+      // Fetch feedback for this student on this section
+      const { data: fb } = await supabase
+        .from('feedback')
+        .select('*, evaluator:evaluator_id(display_name)')
+        .eq('section_id', sectionId)
+        .eq('student_id', user.id)
+        .order('created_at', { ascending: false });
+      setFeedbackList(fb || []);
+
       setLoading(false);
     };
-    fetch();
+    fetchData();
   }, [sectionId]);
 
   const save = useCallback(async (newAnswers, newSources) => {
@@ -111,13 +122,14 @@ export default function Section() {
   const ageKey = String(age <= 12 ? 10 : 16);
   const questions = section.age_variants?.[ageKey] || section.questions?.[ageKey] || section.questions || [];
 
-  const allSections = [];
-  // We'll get section count from the URL context
   const targetDate = section.target_date
     ? new Date(section.target_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : null;
 
   const answeredCount = questions.filter(q => answers[q.id]?.trim()).length;
+
+  const parentFeedback = feedbackList.filter(f => f.feedback_type !== 'ai');
+  const aiFeedback = feedbackList.filter(f => f.feedback_type === 'ai');
 
   return (
     <Layout
@@ -138,8 +150,49 @@ export default function Section() {
       <h1 className="page-title" style={{ fontSize: '1.6rem' }}>{section.title}</h1>
       <p className="page-subtitle" style={{ marginBottom: 24 }}>
         {section.estimated_minutes && `Estimated time: ${section.estimated_minutes} minutes`}
-        {targetDate && ` · Target: ${targetDate}`}
+        {targetDate && ` \u00b7 Target: ${targetDate}`}
       </p>
+
+      {/* Feedback from parents - shown prominently when submitted */}
+      {status === 'submitted' && parentFeedback.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>Feedback from your evaluator</div>
+          {parentFeedback.map((fb, i) => (
+            <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--accent)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>
+                  {fb.evaluator?.display_name || 'Parent'}
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
+                  {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0 }}>{fb.comment}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* AI Feedback - shown when available */}
+      {status === 'submitted' && aiFeedback.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>AI Learning Coach</div>
+          {aiFeedback.map((fb, i) => (
+            <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--text-mid)', background: 'var(--bg)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 16 }}>&#x1F916;</span>
+                <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>AI Coach</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
+                  {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>
+                {fb.ai_feedback || fb.comment}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Objective */}
       {section.description && (
@@ -152,7 +205,7 @@ export default function Section() {
       {/* Resources */}
       {section.resources?.length > 0 && (
         <>
-          <div className="eyebrow" style={{ marginBottom: 12, marginTop: 24 }}>Step 1 — Learn</div>
+          <div className="eyebrow" style={{ marginBottom: 12, marginTop: 24 }}>Step 1 &mdash; Learn</div>
           {section.resources.map((res, i) => (
             <a
               key={i}
@@ -163,7 +216,7 @@ export default function Section() {
               style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px', marginBottom: 8, textDecoration: 'none' }}
             >
               <span style={{ fontSize: 20, flexShrink: 0 }}>
-                {res.icon === 'video' ? '▶' : res.icon === 'document' ? '📄' : '🏛️'}
+                {res.icon === 'video' ? '\u25B6' : res.icon === 'document' ? '\uD83D\uDCC4' : '\uD83C\uDFDB\uFE0F'}
               </span>
               <div>
                 <div style={{ fontWeight: 500, fontSize: '0.85rem' }}>{res.name}</div>
@@ -176,11 +229,11 @@ export default function Section() {
 
       {/* Questions */}
       <div className="eyebrow" style={{ marginBottom: 12, marginTop: 32 }}>
-        {section.resources?.length > 0 ? 'Step 2 — Complete your research' : 'Your work'}
+        {section.resources?.length > 0 ? 'Step 2 \u2014 Complete your research' : 'Your work'}
       </div>
       <div className="card">
         {Array.isArray(questions) && questions.map((q, i) => {
-          if (q.type === 'repeating') return null; // Handle repeating fields separately
+          if (q.type === 'repeating') return null;
           return (
             <div className="form-group" key={q.id}>
               <label className="form-label">{i + 1}. {q.label}</label>
