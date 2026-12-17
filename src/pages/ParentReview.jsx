@@ -4,6 +4,73 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
+// Renders answers for a section, grouping repeating fields into cards
+function AnswerDisplay({ answers, questions, student }) {
+  if (!questions || !Array.isArray(questions)) return null;
+
+  return questions.map((q, qi) => {
+    // Repeating field groups (business ideas, research)
+    if (q.type === 'repeating') {
+      const items = Array.from({ length: q.count }, (_, i) => i + 1);
+      return (
+        <div key={q.id}>
+          {items.map(num => {
+            const hasAnyAnswer = q.fields.some(f =>
+              answers[`${q.id}_${num}_${f.id}`]?.toString().trim()
+            );
+            if (!hasAnyAnswer) return null;
+
+            return (
+              <div key={`${q.id}_${num}`} className="card" style={{
+                padding: '16px 20px', marginBottom: 12,
+                border: '1px solid var(--border)', background: 'var(--bg)'
+              }}>
+                <div style={{
+                  fontWeight: 600, fontSize: '0.88rem', marginBottom: 12,
+                  paddingBottom: 8, borderBottom: '1px solid var(--border)'
+                }}>
+                  {q.id === 'idea'
+                    ? `Business Idea ${num}: ${answers[`${q.id}_${num}_name`] || '(unnamed)'}`
+                    : `Business ${num}: ${answers[`research_${num}_name`] || answers[`idea_${num}_name`] || `#${num}`}`
+                  }
+                </div>
+                {q.fields.map(field => {
+                  const key = `${q.id}_${num}_${field.id}`;
+                  const value = answers[key];
+                  if (!value?.toString().trim()) return null;
+                  return (
+                    <div key={key} style={{ marginBottom: 8 }}>
+                      <div style={{ fontWeight: 500, fontSize: '0.78rem', color: 'var(--text-mid)', marginBottom: 2 }}>
+                        {field.label}
+                      </div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.6 }}>
+                        {field.type === 'number' ? `$${Number(value).toLocaleString()}` : value}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // Regular questions
+    const value = answers[q.id];
+    return (
+      <div key={q.id} className="card" style={{ padding: '16px 20px', marginBottom: 8, background: 'var(--bg)' }}>
+        <div style={{ fontWeight: 500, fontSize: '0.82rem', marginBottom: 6 }}>
+          {qi + 1}. {q.label}
+        </div>
+        <div style={{ fontSize: '0.85rem', color: value ? 'var(--text)' : 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6 }}>
+          {value || '(no answer yet)'}
+        </div>
+      </div>
+    );
+  });
+}
+
 export default function ParentReview() {
   const { programId, studentId } = useParams();
   const navigate = useNavigate();
@@ -38,7 +105,7 @@ export default function ParentReview() {
     fetch();
   }, [programId, studentId]);
 
-  // Fetch existing feedback when section changes
+  // Fetch feedback when section changes
   useEffect(() => {
     if (!selectedSection) return;
     const fetchFeedback = async () => {
@@ -58,7 +125,7 @@ export default function ParentReview() {
   const handleSaveFeedback = async () => {
     if (!feedbackText.trim() || !selectedSection) return;
     const { data: { user } } = await supabase.auth.getUser();
-    const { data: newFb } = await supabase.from('feedback').insert({
+    const { data: newFb, error } = await supabase.from('feedback').insert({
       program_id: programId,
       section_id: selectedSection,
       student_id: studentId,
@@ -67,6 +134,10 @@ export default function ParentReview() {
       feedback_type: 'parent'
     }).select('*, evaluator:evaluator_id(display_name)').single();
 
+    if (error) {
+      console.error('Feedback save error:', error);
+      return;
+    }
     if (newFb) {
       setExistingFeedback(prev => [newFb, ...prev]);
     }
@@ -83,14 +154,29 @@ export default function ParentReview() {
 
     setAiLoading(true);
     try {
-      // Build a prompt from the section context and student answers
       const studentAge = student?.age || 16;
       const ageKey = String(studentAge <= 12 ? 10 : 16);
       const questions = activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
 
-      const qaPairs = Array.isArray(questions)
-        ? questions.map(q => `Q: ${q.label}\nA: ${activeSub.answers?.[q.id] || '(no answer)'}`).join('\n\n')
-        : '';
+      // Build Q&A pairs including repeating fields
+      let qaPairs = '';
+      if (Array.isArray(questions)) {
+        for (const q of questions) {
+          if (q.type === 'repeating') {
+            for (let n = 1; n <= q.count; n++) {
+              const hasAnswer = q.fields.some(f => activeSub.answers?.[`${q.id}_${n}_${f.id}`]?.toString().trim());
+              if (!hasAnswer) continue;
+              qaPairs += `\n--- ${q.id === 'idea' ? 'Business Idea' : 'Business'} ${n} ---\n`;
+              for (const f of q.fields) {
+                const val = activeSub.answers?.[`${q.id}_${n}_${f.id}`] || '(no answer)';
+                qaPairs += `${f.label}: ${val}\n`;
+              }
+            }
+          } else {
+            qaPairs += `Q: ${q.label}\nA: ${activeSub.answers?.[q.id] || '(no answer)'}\n\n`;
+          }
+        }
+      }
 
       const prompt = `You are a supportive learning coach reviewing a ${studentAge}-year-old student's work for a family learning academy.
 
@@ -107,16 +193,14 @@ Please provide brief, encouraging feedback (3-4 sentences) that:
 
 Keep the tone warm and age-appropriate. Use the student's name: ${student?.display_name?.split(' ')[0] || 'the student'}.`;
 
-      // Call Supabase Edge Function for AI feedback
       const { data, error } = await supabase.functions.invoke('ai-feedback', {
         body: { prompt, studentId, sectionId: selectedSection, programId }
       });
 
       if (error) throw error;
 
-      const aiFeedbackText = data?.feedback || 'AI feedback is not available right now. Please check the Edge Function configuration.';
+      const aiFeedbackText = data?.feedback || 'AI feedback is not available right now.';
 
-      // Save AI feedback to database
       const { data: { user } } = await supabase.auth.getUser();
       const { data: savedFb } = await supabase.from('feedback').insert({
         program_id: programId,
@@ -146,17 +230,12 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
   const activeSub = submissions.find(s => s.section_id === selectedSection);
   const activeSection = sections.find(s => s.id === selectedSection);
 
-  // Build question label map from the section's age-differentiated questions
-  const getQuestionLabel = (questionId) => {
-    if (!activeSection) return questionId;
+  // Get age-appropriate questions for this section
+  const getQuestions = () => {
+    if (!activeSection) return [];
     const studentAge = student?.age || 16;
     const ageKey = String(studentAge <= 12 ? 10 : 16);
-    const questions = activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
-    if (Array.isArray(questions)) {
-      const q = questions.find(q => q.id === questionId);
-      if (q) return q.label;
-    }
-    return questionId;
+    return activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
   };
 
   const parentFeedback = existingFeedback.filter(f => f.feedback_type !== 'ai');
@@ -197,16 +276,13 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                 </span>
                 Last saved {new Date(activeSub.saved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(activeSub.saved_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
               </p>
-              {Object.entries(activeSub.answers || {}).map(([key, value], idx) => (
-                <div key={key} className="card" style={{ padding: '16px 20px', marginBottom: 8, background: 'var(--bg)' }}>
-                  <div style={{ fontWeight: 500, fontSize: '0.82rem', marginBottom: 6 }}>
-                    {idx + 1}. {getQuestionLabel(key)}
-                  </div>
-                  <div style={{ fontSize: '0.85rem', color: value ? 'var(--text)' : 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6 }}>
-                    {value || '(no answer yet)'}
-                  </div>
-                </div>
-              ))}
+
+              {/* Smart answer display — handles both regular and repeating questions */}
+              <AnswerDisplay
+                answers={activeSub.answers || {}}
+                questions={getQuestions()}
+                student={student}
+              />
 
               {activeSub.sources?.length > 0 && (
                 <div style={{ marginTop: 12, marginBottom: 16 }}>
@@ -219,7 +295,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                 </div>
               )}
 
-              {/* AI Feedback button */}
+              {/* AI Feedback */}
               {activeSub.status === 'submitted' && (
                 <div style={{ marginTop: 20, marginBottom: 16 }}>
                   <div className="eyebrow" style={{ marginBottom: 12 }}>AI Learning Coach</div>
@@ -249,12 +325,8 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                       </p>
                     </div>
                   ) : (
-                    <button
-                      className="btn-secondary"
-                      onClick={handleGetAiFeedback}
-                      disabled={aiLoading}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                    >
+                    <button className="btn-secondary" onClick={handleGetAiFeedback} disabled={aiLoading}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {aiLoading ? (
                         <>
                           <div className="loading-spinner" style={{ width: 16, height: 16 }} />
@@ -285,9 +357,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
               {parentFeedback.map((fb, i) => (
                 <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--accent)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>
-                      {fb.evaluator?.display_name || 'You'}
-                    </span>
+                    <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>{fb.evaluator?.display_name || 'You'}</span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
                       {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(fb.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
                     </span>

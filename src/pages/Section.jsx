@@ -4,6 +4,64 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
+// Repeating field group component (e.g., 5 business ideas)
+function RepeatingFieldGroup({ question, answers, onFieldChange, disabled, ideaNames }) {
+  const { id: groupId, count, fields } = question;
+  const items = Array.from({ length: count }, (_, i) => i + 1);
+
+  return (
+    <div>
+      {items.map(num => {
+        const ideaLabel = ideaNames?.[num - 1];
+        return (
+          <div key={`${groupId}_${num}`} className="card" style={{
+            padding: '20px 24px', marginBottom: 16,
+            border: '1px solid var(--border)', background: 'var(--bg)'
+          }}>
+            <div style={{
+              fontWeight: 600, fontSize: '0.92rem', marginBottom: 16,
+              paddingBottom: 12, borderBottom: '1px solid var(--border)'
+            }}>
+              {groupId === 'research' && ideaLabel
+                ? `Business ${num}: ${ideaLabel}`
+                : `Business Idea ${num}`
+              }
+            </div>
+            {fields.map(field => {
+              const key = `${groupId}_${num}_${field.id}`;
+              return (
+                <div className="form-group" key={key} style={{ marginBottom: 12 }}>
+                  <label className="form-label" style={{ fontSize: '0.82rem' }}>{field.label}</label>
+                  {field.type === 'number' ? (
+                    <input
+                      className="form-input"
+                      type="number"
+                      placeholder={field.placeholder || ''}
+                      value={answers[key] || ''}
+                      onChange={(e) => onFieldChange(key, e.target.value)}
+                      disabled={disabled}
+                      style={{ maxWidth: 200 }}
+                    />
+                  ) : (
+                    <textarea
+                      className="form-textarea"
+                      placeholder={field.placeholder || ''}
+                      value={answers[key] || ''}
+                      onChange={(e) => onFieldChange(key, e.target.value)}
+                      rows={2}
+                      disabled={disabled}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Section() {
   const { programId, sectionId } = useParams();
   const navigate = useNavigate();
@@ -14,10 +72,14 @@ export default function Section() {
   const [newSource, setNewSource] = useState('');
   const [status, setStatus] = useState('draft');
   const [saveState, setSaveState] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [loading, setLoading] = useState(true);
   const [feedbackList, setFeedbackList] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [ideaNames, setIdeaNames] = useState([]);
   const saveTimer = useRef(null);
   const submissionId = useRef(null);
+  const pendingSave = useRef(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -44,7 +106,7 @@ export default function Section() {
         setStatus(sub.status);
       }
 
-      // Fetch feedback for this student on this section
+      // Fetch feedback
       const { data: fb } = await supabase
         .from('feedback')
         .select('*, evaluator:evaluator_id(display_name)')
@@ -52,6 +114,32 @@ export default function Section() {
         .eq('student_id', user.id)
         .order('created_at', { ascending: false });
       setFeedbackList(fb || []);
+
+      // For Section 3 (research), fetch business names from Section 2
+      if (sec?.sort_order === 3) {
+        const { data: sec2 } = await supabase
+          .from('sections')
+          .select('id')
+          .eq('program_id', sec.program_id)
+          .eq('sort_order', 2)
+          .single();
+        if (sec2) {
+          const { data: ideaSub } = await supabase
+            .from('submissions')
+            .select('answers')
+            .eq('section_id', sec2.id)
+            .eq('user_id', user.id)
+            .eq('version', 1)
+            .maybeSingle();
+          if (ideaSub?.answers) {
+            const names = [];
+            for (let i = 1; i <= 5; i++) {
+              names.push(ideaSub.answers[`idea_${i}_name`] || `Idea ${i}`);
+            }
+            setIdeaNames(names);
+          }
+        }
+      }
 
       setLoading(false);
     };
@@ -61,35 +149,47 @@ export default function Section() {
   const save = useCallback(async (newAnswers, newSources) => {
     const { data: { user } } = await supabase.auth.getUser();
     setSaveState('saving');
+    setSaveError('');
 
-    if (submissionId.current) {
-      await supabase
-        .from('submissions')
-        .update({ answers: newAnswers, sources: newSources, saved_at: new Date().toISOString() })
-        .eq('id', submissionId.current);
-    } else {
-      const { data } = await supabase
-        .from('submissions')
-        .insert({
-          program_id: programId,
-          section_id: sectionId,
-          user_id: user.id,
-          version: 1,
-          status: 'draft',
-          answers: newAnswers,
-          sources: newSources
-        })
-        .select()
-        .single();
-      if (data) submissionId.current = data.id;
+    try {
+      if (submissionId.current) {
+        const { error } = await supabase
+          .from('submissions')
+          .update({ answers: newAnswers, sources: newSources, saved_at: new Date().toISOString() })
+          .eq('id', submissionId.current);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('submissions')
+          .insert({
+            program_id: programId,
+            section_id: sectionId,
+            user_id: user.id,
+            version: 1,
+            status: 'draft',
+            answers: newAnswers,
+            sources: newSources
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) submissionId.current = data.id;
+      }
+      setSaveState('saved');
+      pendingSave.current = null;
+      setTimeout(() => setSaveState(''), 3000);
+    } catch (err) {
+      console.error('Save failed:', err);
+      setSaveState('');
+      setSaveError('Your work could not be saved. Please check your connection and try again.');
+      pendingSave.current = { answers: newAnswers, sources: newSources };
     }
-    setSaveState('saved');
-    setTimeout(() => setSaveState(''), 3000);
   }, [programId, sectionId]);
 
   const handleChange = (questionId, value) => {
     const updated = { ...answers, [questionId]: value };
     setAnswers(updated);
+    setSaveError('');
 
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => save(updated, sources), 1500);
@@ -103,15 +203,90 @@ export default function Section() {
     save(answers, updated);
   };
 
-  const handleSubmit = async () => {
-    if (!submissionId.current) {
-      await save(answers, sources);
+  const handleRemoveSource = (index) => {
+    const updated = sources.filter((_, i) => i !== index);
+    setSources(updated);
+    save(answers, updated);
+  };
+
+  const handleRetry = () => {
+    if (pendingSave.current) {
+      save(pendingSave.current.answers, pendingSave.current.sources);
+    } else {
+      save(answers, sources);
     }
-    await supabase
-      .from('submissions')
-      .update({ status: 'submitted', submitted_at: new Date().toISOString() })
-      .eq('id', submissionId.current);
-    setStatus('submitted');
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+
+    // Flush pending autosave
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+
+    // Count answered fields
+    const ageVal = profile?.age || 16;
+    const ak = String(ageVal <= 12 ? 10 : 16);
+    const qs = section.age_variants?.[ak] || section.questions?.[ak] || section.questions || [];
+
+    let totalRequired = 0;
+    let totalAnswered = 0;
+    for (const q of (Array.isArray(qs) ? qs : [])) {
+      if (q.type === 'repeating') {
+        const reqFields = q.fields.filter(f => f.type !== 'number');
+        totalRequired += reqFields.length * q.count;
+        for (let n = 1; n <= q.count; n++) {
+          for (const f of reqFields) {
+            if (answers[`${q.id}_${n}_${f.id}`]?.trim()) totalAnswered++;
+          }
+        }
+      } else {
+        totalRequired++;
+        if (answers[q.id]?.trim()) totalAnswered++;
+      }
+    }
+
+    if (totalAnswered === 0) {
+      setSaveError('Please answer at least some questions before submitting.');
+      return;
+    }
+
+    if (totalAnswered < Math.ceil(totalRequired * 0.5)) {
+      const proceed = window.confirm(
+        `You have answered ${totalAnswered} of ${totalRequired} questions. Are you sure you want to submit?`
+      );
+      if (!proceed) return;
+    }
+
+    setSubmitting(true);
+    setSaveError('');
+
+    try {
+      // Save latest answers first
+      if (!submissionId.current) {
+        await save(answers, sources);
+      } else {
+        const { error: saveErr } = await supabase
+          .from('submissions')
+          .update({ answers, sources, saved_at: new Date().toISOString() })
+          .eq('id', submissionId.current);
+        if (saveErr) throw saveErr;
+      }
+
+      const { error: submitErr } = await supabase
+        .from('submissions')
+        .update({ status: 'submitted', submitted_at: new Date().toISOString() })
+        .eq('id', submissionId.current);
+      if (submitErr) throw submitErr;
+
+      setStatus('submitted');
+    } catch (err) {
+      console.error('Submit failed:', err);
+      setSaveError('Submission failed. Your answers are saved but could not be marked as submitted. Please try again.');
+    }
+    setSubmitting(false);
   };
 
   if (loading || !section) {
@@ -126,7 +301,22 @@ export default function Section() {
     ? new Date(section.target_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : null;
 
-  const answeredCount = questions.filter(q => answers[q.id]?.trim()).length;
+  // Count answered questions (including repeating fields)
+  let answeredCount = 0;
+  let totalCount = 0;
+  for (const q of (Array.isArray(questions) ? questions : [])) {
+    if (q.type === 'repeating') {
+      for (let n = 1; n <= q.count; n++) {
+        for (const f of q.fields) {
+          totalCount++;
+          if (answers[`${q.id}_${n}_${f.id}`]?.toString().trim()) answeredCount++;
+        }
+      }
+    } else {
+      totalCount++;
+      if (answers[q.id]?.trim()) answeredCount++;
+    }
+  }
 
   const parentFeedback = feedbackList.filter(f => f.feedback_type !== 'ai');
   const aiFeedback = feedbackList.filter(f => f.feedback_type === 'ai');
@@ -139,10 +329,16 @@ export default function Section() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div className="eyebrow">Section {section.sort_order} of 6</div>
-        {saveState && (
+        {saveState === 'saving' && (
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="loading-spinner" style={{ width: 12, height: 12 }} />
+            Saving...
+          </div>
+        )}
+        {saveState === 'saved' && (
           <div style={{ fontSize: '0.78rem', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--success)' }} />
-            {saveState === 'saving' ? 'Saving...' : 'Saved just now'}
+            Saved just now
           </div>
         )}
       </div>
@@ -153,16 +349,31 @@ export default function Section() {
         {targetDate && ` \u00b7 Target: ${targetDate}`}
       </p>
 
-      {/* Feedback from parents - shown prominently when submitted */}
+      {/* Save error banner */}
+      {saveError && (
+        <div style={{
+          padding: '12px 16px', marginBottom: 16, borderRadius: 8,
+          background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b',
+          fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+        }}>
+          <span>{saveError}</span>
+          <button onClick={handleRetry} style={{
+            background: '#991b1b', color: 'white', border: 'none', borderRadius: 6,
+            padding: '6px 14px', fontSize: '0.82rem', cursor: 'pointer'
+          }}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Parent feedback */}
       {status === 'submitted' && parentFeedback.length > 0 && (
         <div style={{ marginBottom: 24 }}>
           <div className="eyebrow" style={{ marginBottom: 12 }}>Feedback from your evaluator</div>
           {parentFeedback.map((fb, i) => (
             <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--accent)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>
-                  {fb.evaluator?.display_name || 'Parent'}
-                </span>
+                <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>{fb.evaluator?.display_name || 'Parent'}</span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
                   {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </span>
@@ -173,7 +384,7 @@ export default function Section() {
         </div>
       )}
 
-      {/* AI Feedback - shown when available */}
+      {/* AI Feedback */}
       {status === 'submitted' && aiFeedback.length > 0 && (
         <div style={{ marginBottom: 24 }}>
           <div className="eyebrow" style={{ marginBottom: 12 }}>AI Learning Coach</div>
@@ -182,9 +393,6 @@ export default function Section() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span style={{ fontSize: 16 }}>&#x1F916;</span>
                 <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>AI Coach</span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
-                  {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </span>
               </div>
               <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>
                 {fb.ai_feedback || fb.comment}
@@ -207,14 +415,8 @@ export default function Section() {
         <>
           <div className="eyebrow" style={{ marginBottom: 12, marginTop: 24 }}>Step 1 &mdash; Learn</div>
           {section.resources.map((res, i) => (
-            <a
-              key={i}
-              href={res.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="card"
-              style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px', marginBottom: 8, textDecoration: 'none' }}
-            >
+            <a key={i} href={res.url} target="_blank" rel="noopener noreferrer" className="card"
+              style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px', marginBottom: 8, textDecoration: 'none' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>
                 {res.icon === 'video' ? '\u25B6' : res.icon === 'document' ? '\uD83D\uDCC4' : '\uD83C\uDFDB\uFE0F'}
               </span>
@@ -231,11 +433,23 @@ export default function Section() {
       <div className="eyebrow" style={{ marginBottom: 12, marginTop: 32 }}>
         {section.resources?.length > 0 ? 'Step 2 \u2014 Complete your research' : 'Your work'}
       </div>
-      <div className="card">
-        {Array.isArray(questions) && questions.map((q, i) => {
-          if (q.type === 'repeating') return null;
+
+      {Array.isArray(questions) && questions.map((q, i) => {
+        if (q.type === 'repeating') {
           return (
-            <div className="form-group" key={q.id}>
+            <RepeatingFieldGroup
+              key={q.id}
+              question={q}
+              answers={answers}
+              onFieldChange={handleChange}
+              disabled={status === 'submitted'}
+              ideaNames={ideaNames}
+            />
+          );
+        }
+        return (
+          <div className="card" key={q.id} style={{ marginBottom: 8 }}>
+            <div className="form-group">
               <label className="form-label">{i + 1}. {q.label}</label>
               <textarea
                 className="form-textarea"
@@ -246,51 +460,63 @@ export default function Section() {
                 disabled={status === 'submitted'}
               />
             </div>
-          );
-        })}
+          </div>
+        );
+      })}
 
+      {/* Progress and sources */}
+      <div className="card" style={{ marginTop: 16 }}>
         <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginBottom: 20 }}>
-          Questions answered: {answeredCount} of {questions.filter(q => q.type !== 'repeating').length}
+          Questions answered: {answeredCount} of {totalCount}
+          {totalCount > 0 && (
+            <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
+              <div style={{
+                width: `${Math.round((answeredCount / totalCount) * 100)}%`,
+                height: '100%', borderRadius: 2,
+                background: answeredCount === totalCount ? 'var(--success)' : 'var(--accent)',
+                transition: 'width 0.3s ease'
+              }} />
+            </div>
+          )}
         </div>
 
-        {/* Sources */}
         <div className="form-group">
           <label className="form-label">Research sources</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              className="form-input"
-              type="url"
+            <input className="form-input" type="url"
               placeholder="Paste a link to where you found your information"
-              value={newSource}
-              onChange={(e) => setNewSource(e.target.value)}
+              value={newSource} onChange={(e) => setNewSource(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddSource()}
-              style={{ flex: 1 }}
-              disabled={status === 'submitted'}
-            />
-            <button className="btn-secondary" onClick={handleAddSource} disabled={status === 'submitted'}
-              style={{ padding: '10px 20px' }}>
-              Add
-            </button>
+              style={{ flex: 1 }} disabled={status === 'submitted'} />
+            <button className="btn-secondary" onClick={handleAddSource}
+              disabled={status === 'submitted'} style={{ padding: '10px 20px' }}>Add</button>
           </div>
           {sources.length > 0 && (
             <div style={{ marginTop: 8 }}>
               {sources.map((s, i) => (
-                <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text-mid)', padding: '4px 0' }}>
-                  {i + 1}. {s}
+                <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text-mid)', padding: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span>{i + 1}. <a href={s} target="_blank" rel="noopener" style={{ color: 'var(--text)' }}>
+                    {s.length > 60 ? s.substring(0, 57) + '...' : s}
+                  </a></span>
+                  {status !== 'submitted' && (
+                    <button onClick={() => handleRemoveSource(i)} style={{
+                      background: 'none', border: 'none', color: 'var(--text-mid)',
+                      cursor: 'pointer', fontSize: '0.75rem', padding: '2px 6px'
+                    }}>&times;</button>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Actions */}
         {status !== 'submitted' ? (
-          <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
-            <button className="btn-secondary" onClick={() => save(answers, sources)}>
-              Save draft
-            </button>
-            <button className="btn-primary" onClick={handleSubmit}>
-              Submit for review
+          <div style={{ display: 'flex', gap: 12, marginTop: 24, alignItems: 'center' }}>
+            <button className="btn-secondary" onClick={() => save(answers, sources)}
+              disabled={saveState === 'saving'}>Save draft</button>
+            <button className="btn-primary" onClick={handleSubmit}
+              disabled={submitting || saveState === 'saving'}>
+              {submitting ? 'Submitting...' : 'Submit for review'}
             </button>
           </div>
         ) : (
