@@ -46,11 +46,44 @@ export default function Dashboard() {
     return { label: 'In progress', className: 'badge-pending' };
   };
 
-  const completedCount = sections.filter(s => {
-    const sub = submissions.find(sub => sub.section_id === s.id);
-    return sub && (sub.status === 'submitted' || sub.status === 'final');
-  }).length;
-  const progress = sections.length > 0 ? Math.round((completedCount / sections.length) * 100) : 0;
+  // Calculate progress based on actual work done, not just submitted sections
+  // Each section contributes proportionally: submitted = full credit, draft with answers = partial credit
+  const ageKey = profile?.age?.toString() || '16';
+  const calculateProgress = () => {
+    if (sections.length === 0) return 0;
+    let totalWeight = 0;
+    let earnedWeight = 0;
+
+    sections.forEach(section => {
+      totalWeight += 1;
+      const sub = submissions.find(s => s.section_id === section.id);
+      if (!sub) return; // 0 credit
+
+      if (sub.status === 'submitted' || sub.status === 'final' || sub.status === 'reviewed') {
+        earnedWeight += 1; // Full credit for submitted
+      } else {
+        // Partial credit based on how many answers are filled
+        const answers = sub.answers || {};
+        const filledAnswers = Object.values(answers).filter(v => v && v.toString().trim().length > 0).length;
+        const questions = section.questions?.[ageKey] || section.questions?.['16'] || [];
+        let totalFields = 0;
+        questions.forEach(q => {
+          if (q.type === 'repeating') {
+            totalFields += (q.count || 5) * (q.fields?.length || 1);
+          } else {
+            totalFields += 1;
+          }
+        });
+        if (totalFields > 0) {
+          earnedWeight += Math.min(filledAnswers / totalFields, 0.9); // Cap draft at 90%
+        }
+      }
+    });
+
+    return totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
+  };
+
+  const progress = calculateProgress();
 
   const v1Date = program.schedule?.v1Deadline
     ? new Date(program.schedule.v1Deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
