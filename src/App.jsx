@@ -6,12 +6,14 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Section from './pages/Section';
+import StartHere from './pages/StartHere';
 import Checkin from './pages/Checkin';
 import ParentHome from './pages/ParentHome';
 import ParentProgram from './pages/ParentProgram';
 import ParentReview from './pages/ParentReview';
 import ParentEvaluate from './pages/ParentEvaluate';
 import AdminUsers from './pages/AdminUsers';
+import AdminPrograms from './pages/AdminPrograms';
 
 function Unauthorized() {
   const handleLogout = async () => {
@@ -119,12 +121,14 @@ function AuthenticatedApp() {
       <Route path="/" element={<Home />} />
       <Route path="/program/:programId" element={<Dashboard />} />
       <Route path="/program/:programId/section/:sectionId" element={<Section />} />
+      <Route path="/program/:programId/start" element={<StartHere />} />
       <Route path="/program/:programId/checkin" element={<Checkin />} />
       <Route path="/parent" element={<ParentHome />} />
       <Route path="/parent/program/:programId" element={<ParentProgram />} />
       <Route path="/parent/program/:programId/review/:studentId" element={<ParentReview />} />
       <Route path="/parent/program/:programId/evaluate/:studentId" element={<ParentEvaluate />} />
       <Route path="/admin/users" element={<AdminUsers />} />
+      <Route path="/admin/programs" element={<AdminPrograms />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

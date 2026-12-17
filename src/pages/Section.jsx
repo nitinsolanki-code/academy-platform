@@ -525,6 +525,19 @@ export default function Section() {
             <span style={{ fontSize: '0.82rem', color: 'var(--text-mid)', marginLeft: 12 }}>
               Your work has been submitted for review.
             </span>
+            <div style={{ marginTop: 16 }}>
+              <button className="btn-secondary" style={{ fontSize: '0.7rem', padding: '8px 16px' }}
+                onClick={async () => {
+                  if (!window.confirm('Unlock this section to make revisions? Your current answers will be preserved.')) return;
+                  const { error } = await supabase
+                    .from('submissions')
+                    .update({ status: 'draft' })
+                    .eq('id', submissionId.current);
+                  if (!error) setStatus('draft');
+                }}>
+                Unlock for revision
+              </button>
+            </div>
           </div>
         )}
       </div>
