@@ -199,6 +199,59 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Today's focus */}
+      {(() => {
+        const today = new Date();
+        const nextSection = sections.find(sec => {
+          const sub = submissions.find(s => s.section_id === sec.id);
+          return !sub || (sub.status !== 'submitted' && sub.status !== 'final' && sub.status !== 'reviewed');
+        });
+        const daysUntilV1 = program.schedule?.v1Deadline
+          ? Math.ceil((new Date(program.schedule.v1Deadline) - today) / 86400000)
+          : null;
+        if (!nextSection) return null;
+        return (
+          <div className="card" style={{
+            background: 'var(--bg-card)', border: '1px solid var(--border)',
+            padding: '20px 24px', marginBottom: 24
+          }}>
+            <div className="eyebrow" style={{ marginBottom: 8, color: 'var(--success)' }}>Today's focus</div>
+            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontWeight: 300, marginBottom: 6 }}>
+              {nextSection.title}
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontWeight: 300, marginBottom: 12 }}>
+              {daysUntilV1 !== null && daysUntilV1 > 0
+                ? `${daysUntilV1} day${daysUntilV1 !== 1 ? 's' : ''} until Version 1 is due.`
+                : daysUntilV1 === 0 ? 'Version 1 is due today!'
+                : 'Keep working at your own pace.'
+              }
+              {' '}
+              {(() => {
+                const sub = submissions.find(s => s.section_id === nextSection.id);
+                if (!sub) return 'You haven\'t started this section yet — jump in!';
+                const filled = Object.values(sub.answers || {}).filter(v => v && v.toString().trim()).length;
+                return `You have ${filled} answer${filled !== 1 ? 's' : ''} saved — keep going.`;
+              })()}
+            </p>
+            <button className="btn-primary" style={{ padding: '10px 20px', fontSize: '0.65rem' }}
+              onClick={() => navigate(`/program/${programId}/section/${nextSection.id}`)}>
+              Continue working
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Tools */}
+      <div className="card" style={{ padding: '14px 24px', marginBottom: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}
+        onClick={() => navigate(`/program/${programId}/calculator`)}>
+        <span style={{ fontSize: '1.2rem' }}>🧮</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 500, fontSize: '0.85rem' }}>Business Financial Calculator</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Will your business idea make money? Find out.</div>
+        </div>
+        <span style={{ color: 'var(--text-mid)' }}>→</span>
+      </div>
+
       {/* Section list */}
       <div className="eyebrow" style={{ marginBottom: 16 }}>My learning journey</div>
       {sections.map((section, i) => {

@@ -97,8 +97,14 @@ export default function ParentProgram() {
 
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="Home">
-      <div className="eyebrow" style={{ marginBottom: 16 }}>
-        {program.program_name} · {program.title}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 0 }}>
+          {program.program_name} · {program.title}
+        </div>
+        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+          onClick={() => navigate(`/admin/preview/${programId}`)}>
+          Preview as learner
+        </button>
       </div>
 
       {/* Sibling comparison — side by side stats */}

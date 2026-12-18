@@ -14,6 +14,8 @@ import ParentReview from './pages/ParentReview';
 import ParentEvaluate from './pages/ParentEvaluate';
 import AdminUsers from './pages/AdminUsers';
 import AdminPrograms from './pages/AdminPrograms';
+import AdminPreview from './pages/AdminPreview';
+import BusinessCalc from './pages/BusinessCalc';
 
 function Unauthorized() {
   const handleLogout = async () => {
@@ -129,6 +131,8 @@ function AuthenticatedApp() {
       <Route path="/parent/program/:programId/evaluate/:studentId" element={<ParentEvaluate />} />
       <Route path="/admin/users" element={<AdminUsers />} />
       <Route path="/admin/programs" element={<AdminPrograms />} />
+      <Route path="/admin/preview/:programId" element={<AdminPreview />} />
+      <Route path="/program/:programId/calculator" element={<BusinessCalc />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
