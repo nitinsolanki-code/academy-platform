@@ -1,3 +1,5 @@
+import StudyTimer from '../components/StudyTimer';
+import QuickNotes from '../components/QuickNotes';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
@@ -426,6 +428,15 @@ export default function Dashboard() {
           </div>
         </div>
       )}
-    </Layout>
+    
+      {/* Study tools */}
+      <div style={{ marginTop: 24 }}>
+        <StudyTimer />
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <QuickNotes programId={programId} />
+      </div>
+
+</Layout>
   );
 }
