@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { supabase, config } from './services/supabase';
 import { useUser } from './hooks/useUser';
+import ErrorBoundary from './components/ErrorBoundary';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -16,6 +17,7 @@ import AdminUsers from './pages/AdminUsers';
 import AdminPrograms from './pages/AdminPrograms';
 import AdminPreview from './pages/AdminPreview';
 import ParentDigest from './pages/ParentDigest';
+import FinalReport from './pages/FinalReport';
 import BusinessCalc from './pages/BusinessCalc';
 
 function Unauthorized() {
@@ -134,6 +136,8 @@ function AuthenticatedApp() {
       <Route path="/admin/programs" element={<AdminPrograms />} />
       <Route path="/admin/preview/:programId" element={<AdminPreview />} />
       <Route path="/parent/digest" element={<ParentDigest />} />
+      <Route path="/program/:programId/report" element={<FinalReport />} />
+      <Route path="/parent/program/:programId/report/:studentId" element={<FinalReport />} />
       <Route path="/program/:programId/calculator" element={<BusinessCalc />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -169,7 +173,7 @@ function App() {
     return <Login />;
   }
 
-  return <AuthenticatedApp />;
+  return <ErrorBoundary><AuthenticatedApp /></ErrorBoundary>;
 }
 
 export default App;

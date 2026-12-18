@@ -510,6 +510,16 @@ export default function ParentReview() {
           {/* Feedback form */}
           <div className="eyebrow" style={{ marginTop: 24, marginBottom: 12 }}>Add feedback</div>
           <div className="card">
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {['Great work on this section!', 'Good start — dig deeper on the research.', 'Try adding more detail to your answers.', 'Check your sources and make sure they support your points.', 'I can see you put real effort into this.', 'Let\'s talk about this section together.'].map(t => (
+                <button key={t} onClick={() => setFeedbackText(prev => prev ? prev + ' ' + t : t)}
+                  style={{
+                    padding: '5px 10px', fontSize: '0.72rem', fontWeight: 300, cursor: 'pointer',
+                    background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text-mid)',
+                    fontFamily: 'var(--font-sans)', borderRadius: 2
+                  }}>{t.substring(0, 30)}{t.length > 30 ? '...' : ''}</button>
+              ))}
+            </div>
             <div className="form-group">
               <label className="form-label">Section feedback for {student.display_name?.split(' ')[0]}</label>
               <textarea className="form-textarea" value={feedbackText}

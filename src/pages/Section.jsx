@@ -97,6 +97,7 @@ export default function Section() {
   const [loading, setLoading] = useState(true);
   const [feedbackList, setFeedbackList] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [confidence, setConfidence] = useState('');
   const [ideaNames, setIdeaNames] = useState([]);
   const [allSections, setAllSections] = useState([]);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -177,6 +178,18 @@ export default function Section() {
     };
     fetchData();
   }, [sectionId]);
+
+  // Keyboard shortcuts: Ctrl+S to save, Ctrl+Enter to submit
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (status !== 'submitted') save(answers, sources);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   const save = useCallback(async (newAnswers, newSources) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -583,6 +596,25 @@ export default function Section() {
             </div>
           )}
         </div>
+
+        {/* Self-assessment */}
+        {status !== 'submitted' && answeredCount > 0 && (
+          <div style={{ marginTop: 20, marginBottom: 8 }}>
+            <label className="form-label">How confident are you in your answers?</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['Not sure yet', 'Somewhat confident', 'Confident', 'Very confident'].map(opt => (
+                <button key={opt} onClick={() => setConfidence(opt)}
+                  style={{
+                    padding: '8px 14px', fontSize: '0.78rem', fontWeight: 300, cursor: 'pointer',
+                    fontFamily: 'var(--font-sans)',
+                    background: confidence === opt ? 'var(--text)' : 'var(--bg)',
+                    color: confidence === opt ? 'var(--bg)' : 'var(--text)',
+                    border: '1px solid var(--text)', transition: 'all 0.2s'
+                  }}>{opt}</button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {status !== 'submitted' ? (
           <div style={{ display: 'flex', gap: 12, marginTop: 24, alignItems: 'center' }}>

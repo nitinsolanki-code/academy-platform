@@ -173,7 +173,7 @@ export default function ParentProgram() {
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-mid)' }}>{getLastActivity(student.id)}</span>
               </div>
 
-              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+              <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
                 <button className="btn-secondary" style={{ flex: 1, padding: '10px 16px', fontSize: '0.65rem' }}
                   onClick={() => navigate(`/parent/program/${programId}/review/${student.id}`)}>
                   Review work
@@ -181,6 +181,10 @@ export default function ParentProgram() {
                 <button className="btn-primary" style={{ flex: 1, padding: '10px 16px', fontSize: '0.65rem' }}
                   onClick={() => navigate(`/parent/program/${programId}/evaluate/${student.id}`)}>
                   Evaluate
+                </button>
+                <button className="btn-secondary" style={{ flex: 1, padding: '10px 16px', fontSize: '0.65rem' }}
+                  onClick={() => navigate(`/parent/program/${programId}/report/${student.id}`)}>
+                  🏆 Report
                 </button>
               </div>
             </div>
