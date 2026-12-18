@@ -18,6 +18,7 @@ export default function Checkin() {
   const [submitted, setSubmitted] = useState(false);
 
   const [submitError, setSubmitError] = useState('');
+  const [sectionSummary, setSectionSummary] = useState(null);
 
   const handleSubmit = async () => {
     setSubmitError('');
@@ -44,7 +45,20 @@ export default function Checkin() {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
   });
 
-  return (
+  
+  useEffect(() => {
+    const fetchSummary = async () => {
+      if (!profile?.id || !programId) return;
+      const { data: secs } = await supabase.from('sections').select('id').eq('program_id', programId);
+      const { data: subs } = await supabase.from('submissions').select('section_id, status')
+        .eq('program_id', programId).eq('user_id', profile.id);
+      const submitted = (subs || []).filter(s => s.status === 'submitted').length;
+      setSectionSummary({ total: secs?.length || 0, submitted });
+    };
+    fetchSummary();
+  }, [profile?.id, programId]);
+
+return (
     <Layout userName={profile?.display_name} backTo={`/program/${programId}`} backLabel="Back to challenge">
       <h1 className="page-title" style={{ fontSize: '1.6rem' }}>Daily check-in</h1>
       <p className="page-subtitle" style={{ marginBottom: 24 }}>{today} · Takes about 2 minutes</p>
