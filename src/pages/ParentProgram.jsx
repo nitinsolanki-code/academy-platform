@@ -36,7 +36,7 @@ export default function ParentProgram() {
 
         const { data: checks } = await supabase
           .from('checkins').select('*').eq('program_id', programId).in('user_id', learnerIds)
-          .order('checkin_date', { ascending: false }).limit(14);
+          .order('checkin_date', { ascending: false }).limit(60);
         setAllCheckins(checks || []);
       }
 
@@ -58,6 +58,28 @@ export default function ParentProgram() {
     return sections.length > 0 ? Math.round((completed / sections.length) * 100) : 0;
   };
 
+  const getStreak = (studentId) => {
+    const dates = allCheckins
+      .filter(c => c.user_id === studentId)
+      .map(c => c.checkin_date)
+      .sort().reverse();
+    if (!dates.length) return 0;
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    if (dates[0] !== today && dates[0] !== yesterday) return 0;
+    let streak = 1;
+    for (let i = 1; i < dates.length; i++) {
+      const prev = new Date(dates[i - 1] + 'T12:00:00');
+      const curr = new Date(dates[i] + 'T12:00:00');
+      if ((prev - curr) / 86400000 === 1) streak++;
+      else break;
+    }
+    return streak;
+  };
+
+  const getCheckinCount = (studentId) => allCheckins.filter(c => c.user_id === studentId).length;
+  const getSubmittedCount = (studentId) => allSubmissions.filter(s => s.user_id === studentId && (s.status === 'submitted' || s.status === 'final')).length;
+
   const getLastActivity = (studentId) => {
     const studentCheckins = allCheckins.filter(c => c.user_id === studentId);
     const studentSubs = allSubmissions.filter(s => s.user_id === studentId);
@@ -73,24 +95,56 @@ export default function ParentProgram() {
     return latest.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
-  const getStatusBadge = (progress) => {
-    if (progress >= 70) return { label: 'On track', className: 'badge-submitted' };
-    if (progress >= 40) return { label: 'Needs encouragement', className: 'badge-pending' };
-    return { label: 'Behind', className: 'badge-pending' };
-  };
-
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="Home">
       <div className="eyebrow" style={{ marginBottom: 16 }}>
         {program.program_name} · {program.title}
       </div>
 
+      {/* Sibling comparison — side by side stats */}
+      {students.length > 1 && (
+        <div style={{ marginBottom: 28 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>At a glance</div>
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--text)' }}>
+                  <th style={{ padding: '12px 20px', textAlign: 'left', fontWeight: 500, fontSize: '0.72rem', letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text-mid)' }}></th>
+                  {students.map(s => (
+                    <th key={s.id} style={{ padding: '12px 16px', textAlign: 'center', fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontWeight: 300 }}>
+                      {s.display_name?.split(' ')[0]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: 'Progress', fn: (id) => `${getStudentProgress(id)}%` },
+                  { label: 'Sections submitted', fn: (id) => `${getSubmittedCount(id)} / ${sections.length}` },
+                  { label: 'Check-in streak', fn: (id) => { const s = getStreak(id); return s > 0 ? `${s} day${s > 1 ? 's' : ''} ${s >= 3 ? '🔥' : ''}` : '—'; } },
+                  { label: 'Total check-ins', fn: (id) => getCheckinCount(id) || '—' },
+                  { label: 'Last activity', fn: (id) => getLastActivity(id) },
+                ].map((row, ri) => (
+                  <tr key={row.label} style={{ borderBottom: ri < 4 ? '1px solid var(--border)' : 'none' }}>
+                    <td style={{ padding: '10px 20px', fontSize: '0.82rem', fontWeight: 300, color: 'var(--text-mid)' }}>{row.label}</td>
+                    {students.map(s => (
+                      <td key={s.id} style={{ padding: '10px 16px', textAlign: 'center', fontWeight: 400 }}>
+                        {row.fn(s.id)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Student cards */}
       <div style={{ display: 'grid', gridTemplateColumns: students.length > 1 ? '1fr 1fr' : '1fr', gap: 16, marginBottom: 32 }}>
         {students.map(student => {
           const progress = getStudentProgress(student.id);
-          const status = getStatusBadge(progress);
-          const lastActivity = getLastActivity(student.id);
+          const streak = getStreak(student.id);
 
           return (
             <div key={student.id} className="card">
@@ -98,7 +152,7 @@ export default function ParentProgram() {
                 {student.display_name}
               </h3>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginBottom: 16 }}>
-                {student.age ? `Age ${student.age}` : ''}
+                {student.age ? `Age ${student.age}` : ''}{streak > 0 ? ` · ${streak}-day streak ${streak >= 3 ? '🔥' : ''}` : ''}
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -106,12 +160,11 @@ export default function ParentProgram() {
                 <span style={{ fontSize: '0.82rem', fontWeight: 500, color: progress >= 60 ? 'var(--success)' : 'var(--warning)' }}>{progress}%</span>
               </div>
               <div style={{ height: 4, background: 'var(--bg-card)', marginBottom: 16 }}>
-                <div style={{ height: '100%', width: `${progress}%`, background: progress >= 60 ? 'var(--success)' : 'var(--warning)' }} />
+                <div style={{ height: '100%', width: `${progress}%`, background: progress >= 60 ? 'var(--success)' : 'var(--warning)', transition: 'width 0.5s ease' }} />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className={`badge ${status.className}`}>{status.label}</span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>{lastActivity}</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-mid)' }}>{getLastActivity(student.id)}</span>
               </div>
 
               <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

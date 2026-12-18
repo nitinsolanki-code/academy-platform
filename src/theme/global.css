@@ -592,6 +592,18 @@ a { color: var(--text); text-decoration: none; }
   .stat-value { font-size: 1.2rem; }
   .page-title { font-size: 1.5rem; }
   .app-tab { font-size: 12px; padding: 8px 12px; }
+  .section-item { padding: 14px 16px; gap: 12px; }
+  .btn-primary, .btn-secondary { padding: 12px 20px; font-size: 0.65rem; }
+  .form-textarea { font-size: 16px; min-height: 100px; }
+  .form-input { font-size: 16px; }
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="url"], input[type="date"], textarea, select {
+    font-size: 16px !important;
+  }
+  .app-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; gap: 4px; padding-bottom: 4px; }
+  .app-tab { white-space: nowrap; flex-shrink: 0; }
+  .app-table th { font-size: 0.6rem; padding: 10px 8px; }
+  .app-table td { font-size: 0.82rem; padding: 12px 8px; }
+  .doc-item { padding: 14px 16px; }
 }
 
 @media (max-width: 480px) {
@@ -600,4 +612,14 @@ a { color: var(--text); text-decoration: none; }
   .stats-grid { grid-template-columns: 1fr; }
   .card { padding: 16px 12px; }
   .page-title { font-size: 1.3rem; }
+  .btn-primary, .btn-secondary { padding: 10px 16px; width: 100%; justify-content: center; }
+  .section-item { padding: 12px 14px; }
+}
+
+/* Touch targets */
+@media (hover: none) and (pointer: coarse) {
+  .section-item { min-height: 56px; }
+  .btn-primary, .btn-secondary { min-height: 44px; }
+  .app-tab { min-height: 40px; }
+  .badge { padding: 5px 14px; }
 }

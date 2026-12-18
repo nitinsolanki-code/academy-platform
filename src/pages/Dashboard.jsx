@@ -12,23 +12,27 @@ export default function Dashboard() {
   const { submissions } = useSubmissions(programId);
   const [program, setProgram] = useState(null);
   const [sections, setSections] = useState([]);
+  const [checkins, setCheckins] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetch = async () => {
       const { data: prog } = await supabase
-        .from('programs')
-        .select('*')
-        .eq('id', programId)
-        .single();
+        .from('programs').select('*').eq('id', programId).single();
       setProgram(prog);
 
       const { data: secs } = await supabase
-        .from('sections')
-        .select('*')
-        .eq('program_id', programId)
-        .order('sort_order');
+        .from('sections').select('*').eq('program_id', programId).order('sort_order');
       setSections(secs || []);
+
+      // Fetch checkins for streak calculation
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data: checks } = await supabase
+        .from('checkins').select('checkin_date')
+        .eq('program_id', programId).eq('user_id', user.id)
+        .order('checkin_date', { ascending: false }).limit(30);
+      setCheckins(checks || []);
+
       setLoading(false);
     };
     fetch();
@@ -46,23 +50,56 @@ export default function Dashboard() {
     return { label: 'In progress', className: 'badge-pending' };
   };
 
-  // Calculate progress based on actual work done, not just submitted sections
-  // Each section contributes proportionally: submitted = full credit, draft with answers = partial credit
+  // Pacing: compare target_date to actual status
+  const getPacing = (section) => {
+    if (!section.target_date) return null;
+    const sub = submissions.find(s => s.section_id === section.id);
+    const target = new Date(section.target_date + 'T23:59:59');
+    const now = new Date();
+    const isSubmitted = sub?.status === 'submitted' || sub?.status === 'final' || sub?.status === 'reviewed';
+
+    if (isSubmitted) return { label: 'Done', color: 'var(--success)', icon: '✓' };
+    if (now > target && !isSubmitted) return { label: 'Overdue', color: 'var(--error)', icon: '!' };
+    const daysLeft = Math.ceil((target - now) / 86400000);
+    if (daysLeft <= 1 && !sub) return { label: 'Due today', color: 'var(--warning)', icon: '•' };
+    if (daysLeft <= 2 && !sub) return { label: 'Due soon', color: 'var(--warning)', icon: '•' };
+    return null;
+  };
+
+  // Streak calculation
+  const calculateStreak = () => {
+    if (!checkins.length) return 0;
+    const dates = checkins.map(c => c.checkin_date).sort().reverse();
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+
+    // Must have checked in today or yesterday to have an active streak
+    if (dates[0] !== today && dates[0] !== yesterday) return 0;
+
+    let streak = 1;
+    for (let i = 1; i < dates.length; i++) {
+      const prev = new Date(dates[i - 1] + 'T12:00:00');
+      const curr = new Date(dates[i] + 'T12:00:00');
+      const diff = (prev - curr) / 86400000;
+      if (diff === 1) streak++;
+      else break;
+    }
+    return streak;
+  };
+
+  // Progress calculation
   const ageKey = profile?.age?.toString() || '16';
   const calculateProgress = () => {
     if (sections.length === 0) return 0;
     let totalWeight = 0;
     let earnedWeight = 0;
-
     sections.forEach(section => {
       totalWeight += 1;
       const sub = submissions.find(s => s.section_id === section.id);
-      if (!sub) return; // 0 credit
-
+      if (!sub) return;
       if (sub.status === 'submitted' || sub.status === 'final' || sub.status === 'reviewed') {
-        earnedWeight += 1; // Full credit for submitted
+        earnedWeight += 1;
       } else {
-        // Partial credit based on how many answers are filled
         const answers = sub.answers || {};
         const filledAnswers = Object.values(answers).filter(v => v && v.toString().trim().length > 0).length;
         const questions = section.questions?.[ageKey] || section.questions?.['16'] || [];
@@ -75,28 +112,30 @@ export default function Dashboard() {
           }
         });
         if (totalFields > 0) {
-          earnedWeight += Math.min(filledAnswers / totalFields, 0.9); // Cap draft at 90%
+          earnedWeight += Math.min(filledAnswers / totalFields, 0.9);
         }
       }
     });
-
     return totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
   };
 
   const progress = calculateProgress();
+  const streak = calculateStreak();
+  const submittedCount = submissions.filter(s => s.status === 'submitted' || s.status === 'final' || s.status === 'reviewed').length;
+  const totalCheckins = checkins.length;
 
   const v1Date = program.schedule?.v1Deadline
     ? new Date(program.schedule.v1Deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : null;
-
   const maxReward = program.rewards?.tiers?.[0]?.amount;
+  const criteria = program.rubric?.criteria || [];
 
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="All Challenges">
       {/* Challenge banner */}
       <div style={{
         background: 'var(--text)', color: 'var(--bg)', padding: 32,
-        marginBottom: 32, animation: 'fadeUp 0.6s ease backwards'
+        marginBottom: 24, animation: 'fadeUp 0.6s ease backwards'
       }}>
         <div className="eyebrow" style={{ color: 'var(--accent)', marginBottom: 10 }}>
           {program.program_name || 'Program'}
@@ -132,10 +171,39 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Stats row — streaks, submissions, checkins */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 28 }}>
+        <div className="card" style={{ textAlign: 'center', padding: '16px 12px' }}>
+          <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', fontWeight: 300, color: streak >= 3 ? 'var(--success)' : 'var(--text)' }}>
+            {streak}
+          </div>
+          <div style={{ fontSize: '0.6rem', fontWeight: 500, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text-mid)' }}>
+            Day streak {streak >= 3 ? '🔥' : ''}
+          </div>
+        </div>
+        <div className="card" style={{ textAlign: 'center', padding: '16px 12px' }}>
+          <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', fontWeight: 300 }}>
+            {submittedCount}/{sections.length}
+          </div>
+          <div style={{ fontSize: '0.6rem', fontWeight: 500, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text-mid)' }}>
+            Sections done
+          </div>
+        </div>
+        <div className="card" style={{ textAlign: 'center', padding: '16px 12px' }}>
+          <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', fontWeight: 300 }}>
+            {totalCheckins}
+          </div>
+          <div style={{ fontSize: '0.6rem', fontWeight: 500, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text-mid)' }}>
+            Check-ins
+          </div>
+        </div>
+      </div>
+
       {/* Section list */}
       <div className="eyebrow" style={{ marginBottom: 16 }}>My learning journey</div>
       {sections.map((section, i) => {
         const status = getSectionStatus(section.id);
+        const pacing = getPacing(section);
         const targetDate = section.target_date
           ? new Date(section.target_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
           : null;
@@ -152,11 +220,14 @@ export default function Dashboard() {
             </span>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 500, fontSize: '0.88rem', marginBottom: 3 }}>{section.title}</div>
-              {targetDate && (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                  Target: {targetDate}
-                </div>
-              )}
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300, display: 'flex', gap: 12, alignItems: 'center' }}>
+                {targetDate && <span>Target: {targetDate}</span>}
+                {pacing && (
+                  <span style={{ color: pacing.color, fontWeight: 500, fontSize: '0.72rem' }}>
+                    {pacing.icon} {pacing.label}
+                  </span>
+                )}
+              </div>
             </div>
             <span className={`badge ${status.className}`}>{status.label}</span>
           </div>
@@ -179,6 +250,52 @@ export default function Dashboard() {
               Takes about 2 minutes. What did you work on today?
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Rubric preview */}
+      {criteria.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>How you'll be graded</div>
+          <div className="card" style={{ padding: 0 }}>
+            <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--border)', fontSize: '0.82rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+              Your final score: 40% AI analysis · 30% Dad · 30% Mom
+            </div>
+            {criteria.map((c, i) => (
+              <div key={c.name} style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                padding: '12px 24px',
+                borderBottom: i < criteria.length - 1 ? '1px solid var(--border)' : 'none',
+                fontSize: '0.85rem'
+              }}>
+                <span style={{ fontWeight: 300 }}>{c.name}</span>
+                <span style={{ fontWeight: 500, color: 'var(--text-mid)', fontSize: '0.82rem' }}>{c.maxPoints} pts</span>
+              </div>
+            ))}
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', padding: '14px 24px',
+              borderTop: '2px solid var(--text)', fontWeight: 500, fontSize: '0.88rem'
+            }}>
+              <span>Total</span>
+              <span>{criteria.reduce((sum, c) => sum + c.maxPoints, 0)} points</span>
+            </div>
+          </div>
+          {program.rewards?.tiers && (
+            <div className="card" style={{ marginTop: 8, padding: '16px 24px' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-mid)', marginBottom: 8, letterSpacing: 1, textTransform: 'uppercase' }}>
+                Reward tiers
+              </div>
+              {program.rewards.tiers.map((tier, i) => (
+                <div key={i} style={{
+                  display: 'flex', justifyContent: 'space-between', padding: '6px 0',
+                  fontSize: '0.85rem', fontWeight: 300
+                }}>
+                  <span>{tier.minScore}+ points — {tier.label || ''}</span>
+                  <span style={{ fontWeight: 500 }}>${tier.amount}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

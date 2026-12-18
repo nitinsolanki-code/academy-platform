@@ -4,12 +4,76 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
-// Renders answers for a section, grouping repeating fields into cards
-function AnswerDisplay({ answers, questions, student }) {
+// Per-question inline comment
+function QuestionComment({ questionId, sectionId, studentId, programId, existingComments }) {
+  const [text, setText] = useState('');
+  const [saved, setSaved] = useState(false);
+  const comments = existingComments.filter(c => {
+    try { const d = JSON.parse(c.comment); return d.questionId === questionId; } catch { return false; }
+  });
+
+  const handleSave = async () => {
+    if (!text.trim()) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    await supabase.from('feedback').insert({
+      program_id: programId, section_id: sectionId, student_id: studentId,
+      evaluator_id: user.id,
+      comment: JSON.stringify({ questionId, text: text.trim() }),
+      feedback_type: 'inline'
+    });
+    setText('');
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  return (
+    <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border)' }}>
+      {comments.map((c, i) => {
+        let parsed;
+        try { parsed = JSON.parse(c.comment); } catch { return null; }
+        return (
+          <div key={c.id || i} style={{
+            fontSize: '0.82rem', fontWeight: 300, color: 'var(--text-mid)',
+            padding: '6px 10px', background: 'rgba(212, 196, 176, 0.15)',
+            marginBottom: 4, borderLeft: '2px solid var(--accent)'
+          }}>
+            <span style={{ fontWeight: 500, fontSize: '0.75rem' }}>
+              {c.evaluator?.display_name?.split(' ')[0] || 'Parent'}:
+            </span>{' '}
+            {parsed.text}
+          </div>
+        );
+      })}
+      <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+        <input
+          type="text"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleSave()}
+          placeholder="Add a note on this answer..."
+          style={{
+            flex: 1, padding: '6px 10px', fontSize: '0.8rem', border: '1px solid var(--border)',
+            background: 'var(--bg)', fontFamily: 'var(--font-sans)', outline: 'none',
+            fontWeight: 300, color: 'var(--text)'
+          }}
+        />
+        <button onClick={handleSave} style={{
+          padding: '6px 12px', fontSize: '0.72rem', fontWeight: 500,
+          background: 'none', border: '1px solid var(--border)', cursor: 'pointer',
+          color: 'var(--text)', fontFamily: 'var(--font-sans)', letterSpacing: 1, textTransform: 'uppercase'
+        }}>
+          {saved ? '✓' : 'Note'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Renders answers for a section with inline comment support
+function AnswerDisplay({ answers, questions, student, sectionId, studentId, programId, inlineComments }) {
   if (!questions || !Array.isArray(questions)) return null;
 
   return questions.map((q, qi) => {
-    // Repeating field groups (business ideas, research)
     if (q.type === 'repeating') {
       const items = Array.from({ length: q.count }, (_, i) => i + 1);
       return (
@@ -49,6 +113,8 @@ function AnswerDisplay({ answers, questions, student }) {
                     </div>
                   );
                 })}
+                <QuestionComment questionId={`${q.id}_${num}`} sectionId={sectionId}
+                  studentId={studentId} programId={programId} existingComments={inlineComments} />
               </div>
             );
           })}
@@ -56,7 +122,6 @@ function AnswerDisplay({ answers, questions, student }) {
       );
     }
 
-    // Regular questions
     const value = answers[q.id];
     return (
       <div key={q.id} className="card" style={{ padding: '16px 20px', marginBottom: 8, background: 'var(--bg)' }}>
@@ -66,6 +131,8 @@ function AnswerDisplay({ answers, questions, student }) {
         <div style={{ fontSize: '0.85rem', color: value ? 'var(--text)' : 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6 }}>
           {value || '(no answer yet)'}
         </div>
+        <QuestionComment questionId={q.id} sectionId={sectionId}
+          studentId={studentId} programId={programId} existingComments={inlineComments} />
       </div>
     );
   });
@@ -76,11 +143,13 @@ export default function ParentReview() {
   const navigate = useNavigate();
   const { profile } = useUser();
   const [student, setStudent] = useState(null);
+  const [program, setProgram] = useState(null);
   const [sections, setSections] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [selectedSection, setSelectedSection] = useState(null);
   const [feedbackText, setFeedbackText] = useState('');
   const [existingFeedback, setExistingFeedback] = useState([]);
+  const [inlineComments, setInlineComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -90,6 +159,9 @@ export default function ParentReview() {
     const fetch = async () => {
       const { data: s } = await supabase.from('users').select('*').eq('id', studentId).single();
       setStudent(s);
+
+      const { data: prog } = await supabase.from('programs').select('*').eq('id', programId).single();
+      setProgram(prog);
 
       const { data: secs } = await supabase
         .from('sections').select('*').eq('program_id', programId).order('sort_order');
@@ -115,32 +187,103 @@ export default function ParentReview() {
         .eq('section_id', selectedSection)
         .eq('student_id', studentId)
         .order('created_at', { ascending: false });
-      setExistingFeedback(fb || []);
+      const all = fb || [];
+      setExistingFeedback(all.filter(f => f.feedback_type !== 'inline'));
+      setInlineComments(all.filter(f => f.feedback_type === 'inline'));
       setFeedbackSaved(false);
       setAiResult(null);
     };
     fetchFeedback();
   }, [selectedSection, studentId]);
 
+  // PDF export
+  const handleExportPDF = () => {
+    const printWindow = window.open('', '_blank');
+    const studentName = student?.display_name || 'Student';
+    const progTitle = program?.title || 'Program';
+
+    let html = `<!DOCTYPE html><html><head><title>${studentName} - ${progTitle}</title>
+    <style>
+      body { font-family: Georgia, serif; max-width: 700px; margin: 40px auto; color: #1A1C1E; line-height: 1.7; }
+      h1 { font-size: 1.8rem; font-weight: 300; border-bottom: 2px solid #1A1C1E; padding-bottom: 8px; }
+      h2 { font-size: 1.2rem; font-weight: 400; margin-top: 32px; color: #555; text-transform: uppercase; letter-spacing: 2px; font-size: 0.7rem; }
+      h3 { font-size: 1.1rem; font-weight: 400; margin-top: 24px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+      .question { font-weight: 600; font-size: 0.9rem; margin-top: 16px; }
+      .answer { font-weight: 300; font-size: 0.95rem; margin: 4px 0 12px; }
+      .meta { color: #888; font-size: 0.8rem; }
+      .sources a { color: #1A1C1E; }
+      .comment { font-size: 0.85rem; color: #666; border-left: 2px solid #D4C4B0; padding-left: 10px; margin: 8px 0; }
+      @media print { body { margin: 20px; } }
+    </style></head><body>`;
+
+    html += `<h1>${studentName}</h1>`;
+    html += `<p class="meta">${progTitle} · ${program?.program_name || 'Solanki Family Academy'}</p>`;
+    html += `<p class="meta">Exported ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>`;
+
+    for (const sec of sections) {
+      const sub = submissions.find(s => s.section_id === sec.id);
+      html += `<h2>Section ${sec.sort_order}</h2>`;
+      html += `<h3>${sec.title}</h3>`;
+
+      if (!sub) {
+        html += `<p class="meta">Not started</p>`;
+        continue;
+      }
+
+      const studentAge = student?.age || 16;
+      const ageKey = String(studentAge <= 12 ? 10 : 16);
+      const questions = sec.questions?.[ageKey] || sec.questions || [];
+
+      if (Array.isArray(questions)) {
+        for (const q of questions) {
+          if (q.type === 'repeating') {
+            for (let n = 1; n <= q.count; n++) {
+              const hasAnswer = q.fields.some(f => sub.answers?.[`${q.id}_${n}_${f.id}`]?.toString().trim());
+              if (!hasAnswer) continue;
+              html += `<div style="margin: 12px 0; padding: 12px; border: 1px solid #eee;">`;
+              const name = sub.answers?.[`${q.id}_${n}_name`] || `#${n}`;
+              html += `<div style="font-weight: 600; margin-bottom: 8px;">${q.id === 'idea' ? 'Business Idea' : 'Business'} ${n}: ${name}</div>`;
+              for (const f of q.fields) {
+                const val = sub.answers?.[`${q.id}_${n}_${f.id}`];
+                if (val?.toString().trim()) {
+                  html += `<div class="question">${f.label}</div>`;
+                  html += `<div class="answer">${f.type === 'number' ? '$' + Number(val).toLocaleString() : val}</div>`;
+                }
+              }
+              html += `</div>`;
+            }
+          } else {
+            html += `<div class="question">${q.label}</div>`;
+            html += `<div class="answer">${sub.answers?.[q.id] || '(no answer)'}</div>`;
+          }
+        }
+      }
+
+      if (sub.sources?.length) {
+        html += `<div class="sources"><strong>Sources:</strong><br/>`;
+        sub.sources.forEach((s, i) => { html += `${i + 1}. <a href="${s}">${s}</a><br/>`; });
+        html += `</div>`;
+      }
+
+      html += `<p class="meta">Status: ${sub.status} · Last saved: ${new Date(sub.saved_at).toLocaleDateString()}</p>`;
+    }
+
+    html += `</body></html>`;
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 500);
+  };
+
   const handleSaveFeedback = async () => {
     if (!feedbackText.trim() || !selectedSection) return;
     const { data: { user } } = await supabase.auth.getUser();
     const { data: newFb, error } = await supabase.from('feedback').insert({
-      program_id: programId,
-      section_id: selectedSection,
-      student_id: studentId,
-      evaluator_id: user.id,
-      comment: feedbackText,
-      feedback_type: 'parent'
+      program_id: programId, section_id: selectedSection, student_id: studentId,
+      evaluator_id: user.id, comment: feedbackText, feedback_type: 'parent'
     }).select('*, evaluator:evaluator_id(display_name)').single();
 
-    if (error) {
-      console.error('Feedback save error:', error);
-      return;
-    }
-    if (newFb) {
-      setExistingFeedback(prev => [newFb, ...prev]);
-    }
+    if (!error && newFb) setExistingFeedback(prev => [newFb, ...prev]);
     setFeedbackText('');
     setFeedbackSaved(true);
     setTimeout(() => setFeedbackSaved(false), 3000);
@@ -156,9 +299,7 @@ export default function ParentReview() {
     try {
       const studentAge = student?.age || 16;
       const ageKey = String(studentAge <= 12 ? 10 : 16);
-      const questions = activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
-
-      // Build Q&A pairs including repeating fields
+      const questions = activeSection.questions?.[ageKey] || activeSection.questions || [];
       let qaPairs = '';
       if (Array.isArray(questions)) {
         for (const q of questions) {
@@ -178,43 +319,21 @@ export default function ParentReview() {
         }
       }
 
-      const prompt = `You are a supportive learning coach reviewing a ${studentAge}-year-old student's work for a family learning academy.
-
-Section: ${activeSection.title}
-Objective: ${activeSection.description || 'Complete the research questions'}
-
-Student's answers:
-${qaPairs}
-
-Please provide brief, encouraging feedback (3-4 sentences) that:
-1. Highlights what the student did well
-2. Suggests one area for deeper thinking or improvement
-3. Asks a follow-up question to extend their learning
-
-Keep the tone warm and age-appropriate. Use the student's name: ${student?.display_name?.split(' ')[0] || 'the student'}.`;
+      const prompt = `You are a supportive learning coach reviewing a ${studentAge}-year-old student's work for a family learning academy.\n\nSection: ${activeSection.title}\nObjective: ${activeSection.description || 'Complete the research questions'}\n\nStudent's answers:\n${qaPairs}\n\nPlease provide brief, encouraging feedback (3-4 sentences) that:\n1. Highlights what the student did well\n2. Suggests one area for deeper thinking or improvement\n3. Asks a follow-up question to extend their learning\n\nKeep the tone warm and age-appropriate. Use the student's name: ${student?.display_name?.split(' ')[0] || 'the student'}.`;
 
       const { data, error } = await supabase.functions.invoke('ai-feedback', {
         body: { prompt, studentId, sectionId: selectedSection, programId }
       });
-
       if (error) throw error;
 
       const aiFeedbackText = data?.feedback || 'AI feedback is not available right now.';
-
       const { data: { user } } = await supabase.auth.getUser();
       const { data: savedFb } = await supabase.from('feedback').insert({
-        program_id: programId,
-        section_id: selectedSection,
-        student_id: studentId,
-        evaluator_id: user.id,
-        comment: 'AI-generated feedback',
-        ai_feedback: aiFeedbackText,
-        feedback_type: 'ai'
+        program_id: programId, section_id: selectedSection, student_id: studentId,
+        evaluator_id: user.id, comment: 'AI-generated feedback',
+        ai_feedback: aiFeedbackText, feedback_type: 'ai'
       }).select('*, evaluator:evaluator_id(display_name)').single();
-
-      if (savedFb) {
-        setExistingFeedback(prev => [savedFb, ...prev]);
-      }
+      if (savedFb) setExistingFeedback(prev => [savedFb, ...prev]);
       setAiResult(aiFeedbackText);
     } catch (err) {
       console.error('AI feedback error:', err);
@@ -230,12 +349,11 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
   const activeSub = submissions.find(s => s.section_id === selectedSection);
   const activeSection = sections.find(s => s.id === selectedSection);
 
-  // Get age-appropriate questions for this section
   const getQuestions = () => {
     if (!activeSection) return [];
     const studentAge = student?.age || 16;
     const ageKey = String(studentAge <= 12 ? 10 : 16);
-    return activeSection.age_variants?.[ageKey] || activeSection.questions?.[ageKey] || activeSection.questions || [];
+    return activeSection.questions?.[ageKey] || activeSection.questions || [];
   };
 
   const parentFeedback = existingFeedback.filter(f => f.feedback_type !== 'ai');
@@ -243,9 +361,15 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
 
   return (
     <Layout userName={profile?.display_name} backTo={`/parent/program/${programId}`} backLabel="Back to program">
-      <h1 className="page-title" style={{ fontSize: '1.6rem' }}>
-        {student.display_name}'s submissions
-      </h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <h1 className="page-title" style={{ fontSize: '1.6rem', marginBottom: 0 }}>
+          {student.display_name}'s submissions
+        </h1>
+        <button onClick={handleExportPDF} className="btn-secondary"
+          style={{ padding: '8px 16px', fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+          Export PDF
+        </button>
+      </div>
 
       {/* Section tabs */}
       <div className="app-tabs" style={{ marginBottom: 24 }}>
@@ -256,7 +380,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
               className={`app-tab ${selectedSection === sec.id ? 'active' : ''}`}
               onClick={() => setSelectedSection(sec.id)}>
               {sec.title.length > 20 ? sec.title.substring(0, 18) + '...' : sec.title}
-              {sub?.status === 'submitted' && ' \u2713'}
+              {sub?.status === 'submitted' && ' ✓'}
             </button>
           );
         })}
@@ -266,7 +390,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
       {activeSection && (
         <div>
           <div className="eyebrow" style={{ marginBottom: 8 }}>
-            Section {activeSection.sort_order} &middot; {activeSection.title}
+            Section {activeSection.sort_order} · {activeSection.title}
           </div>
           {activeSub ? (
             <>
@@ -277,11 +401,14 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                 Last saved {new Date(activeSub.saved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(activeSub.saved_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
               </p>
 
-              {/* Smart answer display — handles both regular and repeating questions */}
               <AnswerDisplay
                 answers={activeSub.answers || {}}
                 questions={getQuestions()}
                 student={student}
+                sectionId={selectedSection}
+                studentId={studentId}
+                programId={programId}
+                inlineComments={inlineComments}
               />
 
               {activeSub.sources?.length > 0 && (
@@ -303,7 +430,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                     aiFeedbackItems.map((fb, i) => (
                       <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--text-mid)', background: 'var(--bg)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                          <span style={{ fontSize: 16 }}>&#x1F916;</span>
+                          <span style={{ fontSize: 16 }}>🤖</span>
                           <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>AI Coach</span>
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
                             {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -316,28 +443,12 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                     ))
                   ) : aiResult ? (
                     <div className="card" style={{ padding: '16px 20px', borderLeft: '3px solid var(--text-mid)', background: 'var(--bg)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                        <span style={{ fontSize: 16 }}>&#x1F916;</span>
-                        <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>AI Coach</span>
-                      </div>
-                      <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>
-                        {aiResult}
-                      </p>
+                      <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{aiResult}</p>
                     </div>
                   ) : (
                     <button className="btn-secondary" onClick={handleGetAiFeedback} disabled={aiLoading}
                       style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {aiLoading ? (
-                        <>
-                          <div className="loading-spinner" style={{ width: 16, height: 16 }} />
-                          Analyzing responses...
-                        </>
-                      ) : (
-                        <>
-                          <span>&#x1F916;</span>
-                          Get AI feedback on this section
-                        </>
-                      )}
+                      {aiLoading ? (<><div className="loading-spinner" style={{ width: 16, height: 16 }} /> Analyzing...</>) : (<>🤖 Get AI feedback</>)}
                     </button>
                   )}
                 </div>
@@ -350,7 +461,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
             </div>
           )}
 
-          {/* Previous feedback history */}
+          {/* Previous feedback */}
           {parentFeedback.length > 0 && (
             <div style={{ marginTop: 20, marginBottom: 16 }}>
               <div className="eyebrow" style={{ marginBottom: 12 }}>Previous feedback</div>
@@ -359,7 +470,7 @@ Keep the tone warm and age-appropriate. Use the student's name: ${student?.displ
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontWeight: 500, fontSize: '0.82rem' }}>{fb.evaluator?.display_name || 'You'}</span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>
-                      {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(fb.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                      {new Date(fb.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </span>
                   </div>
                   <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7, margin: 0 }}>{fb.comment}</p>
