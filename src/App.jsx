@@ -25,6 +25,8 @@ import Settings from './pages/Settings';
 import HelpCenter from './pages/HelpCenter';
 import NotFound from './pages/NotFound';
 import GoalSetting from './pages/GoalSetting';
+import Leaderboard from './pages/Leaderboard';
+import Resources from './pages/Resources';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
@@ -154,6 +156,8 @@ function AuthenticatedApp() {
       <Route path="/settings" element={<Settings />} />
       <Route path="/help" element={<HelpCenter />} />
       <Route path="/goals/:programId" element={<GoalSetting />} />
+      <Route path="/leaderboard/:programId" element={<Leaderboard />} />
+      <Route path="/resources/:programId" element={<Resources />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
