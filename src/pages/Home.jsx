@@ -70,7 +70,14 @@ return (
                     <div>
                       <div className="stat-label">Maximum reward</div>
                       <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', fontWeight: 300 }}>
-                        ${prog.rewards.tiers?.[0]?.amount}
+                        {(() => {
+                          const tiers = prog.rewards.tiers || [];
+                          const maxVal = tiers.reduce((max, t) => {
+                            const val = t.amount || parseInt(String(t.reward || '').replace(/[^0-9]/g, '')) || t.value || 0;
+                            return Math.max(max, val);
+                          }, 0);
+                          return maxVal > 0 ? `$${maxVal}` : (prog.rewards.maxReward || '—');
+                        })()}
                       </div>
                     </div>
                   )}

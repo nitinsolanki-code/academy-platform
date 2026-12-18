@@ -376,7 +376,7 @@ export default function Section() {
     >
       {showConfetti && <Confetti />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <div className="eyebrow">Section {section.sort_order} of 6</div>
+        <div className="eyebrow">Section {section.sort_order} of {allSections.length || '?'}</div>
         {saveState === 'saving' && (
           <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <div className="loading-spinner" style={{ width: 12, height: 12 }} />
