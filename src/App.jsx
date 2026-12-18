@@ -23,6 +23,7 @@ import PresentationScheduler from './pages/PresentationScheduler';
 import ActivityFeed from './pages/ActivityFeed';
 import Settings from './pages/Settings';
 import HelpCenter from './pages/HelpCenter';
+import NotFound from './pages/NotFound';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
