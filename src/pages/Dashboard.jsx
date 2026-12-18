@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 import { useSubmissions } from '../hooks/useSubmissions';
+import Achievements from '../components/Achievements';
 
 export default function Dashboard() {
   const { programId } = useParams();
@@ -346,6 +347,11 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Achievements */}
+      <div style={{ marginTop: 32 }}>
+        <Achievements programId={programId} />
+      </div>
 
       {/* Rubric preview */}
       {criteria.length > 0 && (

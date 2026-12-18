@@ -1,5 +1,26 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef, useCallback } from 'react';
+
+// Celebration confetti
+function Confetti() {
+  const [particles] = useState(() => Array.from({ length: 40 }, (_, i) => ({
+    id: i, x: Math.random() * 100, delay: Math.random() * 0.5,
+    color: ['#C9A96E', '#4A7C59', '#D4C4B0', '#1A1C1E', '#8B3A3A'][Math.floor(Math.random() * 5)],
+    size: 4 + Math.random() * 6, duration: 1.5 + Math.random()
+  })));
+  return (
+    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 9999, overflow: 'hidden' }}>
+      {particles.map(p => (
+        <div key={p.id} style={{
+          position: 'absolute', left: `${p.x}%`, top: -10, width: p.size, height: p.size,
+          background: p.color, borderRadius: Math.random() > 0.5 ? '50%' : 0,
+          animation: `confettiFall ${p.duration}s ease-in ${p.delay}s forwards`
+        }} />
+      ))}
+      <style>{`@keyframes confettiFall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }`}</style>
+    </div>
+  );
+}
 import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
@@ -77,6 +98,9 @@ export default function Section() {
   const [feedbackList, setFeedbackList] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [ideaNames, setIdeaNames] = useState([]);
+  const [allSections, setAllSections] = useState([]);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [sessionStart] = useState(() => Date.now());
   const saveTimer = useRef(null);
   const submissionId = useRef(null);
   const pendingSave = useRef(null);
@@ -89,6 +113,14 @@ export default function Section() {
         .eq('id', sectionId)
         .single();
       setSection(sec);
+
+      // Fetch all sections for navigation
+      if (sec) {
+        const { data: allSecs } = await supabase
+          .from('sections').select('id, title, sort_order')
+          .eq('program_id', sec.program_id).order('sort_order');
+        setAllSections(allSecs || []);
+      }
 
       const { data: { user } } = await supabase.auth.getUser();
       const { data: sub } = await supabase
@@ -282,6 +314,8 @@ export default function Section() {
       if (submitErr) throw submitErr;
 
       setStatus('submitted');
+      setShowConfetti(true);
+      setTimeout(() => setShowConfetti(false), 3000);
     } catch (err) {
       console.error('Submit failed:', err);
       setSaveError('Submission failed. Your answers are saved but could not be marked as submitted. Please try again.');
@@ -327,6 +361,7 @@ export default function Section() {
       backTo={`/program/${programId}`}
       backLabel="Back to challenge"
     >
+      {showConfetti && <Confetti />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div className="eyebrow">Section {section.sort_order} of 6</div>
         {saveState === 'saving' && (
@@ -459,11 +494,15 @@ export default function Section() {
                 rows={3}
                 disabled={status === 'submitted'}
               />
-              {answers[q.id]?.trim() && (
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 4, textAlign: 'right' }}>
-                  {answers[q.id].trim().split(/\s+/).length} words
-                </div>
-              )}
+              {answers[q.id]?.trim() && (() => {
+                const wc = answers[q.id].trim().split(/\s+/).length;
+                const quality = wc >= 40 ? { label: 'Thorough', color: 'var(--success)' } : wc >= 15 ? { label: 'Good', color: 'var(--text-mid)' } : { label: 'Too short', color: 'var(--warning)' };
+                return (
+                  <div style={{ fontSize: '0.72rem', color: quality.color, marginTop: 4, textAlign: 'right' }}>
+                    {wc} words · {quality.label}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
@@ -576,6 +615,37 @@ export default function Section() {
           </div>
         )}
       </div>
+      {/* Session timer */}
+      <div style={{ textAlign: 'center', padding: '12px 0', marginTop: 16, fontSize: '0.75rem', color: 'var(--text-light)' }}>
+        Session time: {Math.floor((Date.now() - sessionStart) / 60000)} min
+      </div>
+
+      {/* Section navigation */}
+      {allSections.length > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, marginBottom: 16 }}>
+          {(() => {
+            const currentIdx = allSections.findIndex(s => s.id === sectionId);
+            const prev = currentIdx > 0 ? allSections[currentIdx - 1] : null;
+            const next = currentIdx < allSections.length - 1 ? allSections[currentIdx + 1] : null;
+            return (
+              <>
+                {prev ? (
+                  <button className="btn-secondary" style={{ padding: '10px 16px', fontSize: '0.7rem' }}
+                    onClick={() => navigate(`/program/${programId}/section/${prev.id}`)}>
+                    ← {prev.title}
+                  </button>
+                ) : <div />}
+                {next ? (
+                  <button className="btn-secondary" style={{ padding: '10px 16px', fontSize: '0.7rem' }}
+                    onClick={() => navigate(`/program/${programId}/section/${next.id}`)}>
+                    {next.title} →
+                  </button>
+                ) : <div />}
+              </>
+            );
+          })()}
+        </div>
+      )}
     </Layout>
   );
 }
