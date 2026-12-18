@@ -249,11 +249,11 @@ export default function ParentEvaluate() {
                   </div>
 
                   {program.rewards?.enabled && program.rewards?.tiers && (
-                    {compositeResult?.complete ? (
-                    <RewardTier score={compositeResult.raw} tiers={program.rewards.tiers} />
-                  ) : (
-                    <p style={{ fontSize: '0.78rem', color: 'var(--warning)', marginTop: 12 }}>AI score pending — reward will be calculated after AI assessment (40% AI + 30% Dad + 30% Mom)</p>
-                  )}
+                    compositeResult?.complete ? (
+                      <RewardTier score={compositeResult.raw} tiers={program.rewards.tiers} />
+                    ) : (
+                      <p style={{ fontSize: '0.78rem', color: 'var(--warning)', marginTop: 12 }}>AI score pending — reward will be calculated after AI assessment (40% AI + 30% Dad + 30% Mom)</p>
+                    )
                   )}
                 </div>
               )}
