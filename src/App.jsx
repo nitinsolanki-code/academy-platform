@@ -31,6 +31,7 @@ import Leaderboard from './pages/Leaderboard';
 import Resources from './pages/Resources';
 import Glossary from './pages/Glossary';
 import ProgressSnapshot from './pages/ProgressSnapshot';
+import TimeTracking from './pages/TimeTracking';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
@@ -164,6 +165,7 @@ function AuthenticatedApp() {
       <Route path="/resources/:programId" element={<Resources />} />
       <Route path="/glossary" element={<Glossary />} />
       <Route path="/snapshot/:programId" element={<ProgressSnapshot />} />
+      <Route path="/time/:programId" element={<TimeTracking />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
