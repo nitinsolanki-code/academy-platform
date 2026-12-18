@@ -27,6 +27,7 @@ import NotFound from './pages/NotFound';
 import GoalSetting from './pages/GoalSetting';
 import Leaderboard from './pages/Leaderboard';
 import Resources from './pages/Resources';
+import Glossary from './pages/Glossary';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
@@ -158,6 +159,7 @@ function AuthenticatedApp() {
       <Route path="/goals/:programId" element={<GoalSetting />} />
       <Route path="/leaderboard/:programId" element={<Leaderboard />} />
       <Route path="/resources/:programId" element={<Resources />} />
+      <Route path="/glossary" element={<Glossary />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
