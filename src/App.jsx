@@ -28,6 +28,7 @@ import GoalSetting from './pages/GoalSetting';
 import Leaderboard from './pages/Leaderboard';
 import Resources from './pages/Resources';
 import Glossary from './pages/Glossary';
+import ProgressSnapshot from './pages/ProgressSnapshot';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
@@ -160,6 +161,7 @@ function AuthenticatedApp() {
       <Route path="/leaderboard/:programId" element={<Leaderboard />} />
       <Route path="/resources/:programId" element={<Resources />} />
       <Route path="/glossary" element={<Glossary />} />
+      <Route path="/snapshot/:programId" element={<ProgressSnapshot />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
