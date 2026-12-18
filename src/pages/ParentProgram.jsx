@@ -111,6 +111,10 @@ export default function ParentProgram() {
             📥 Export
           </button>
           <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/leaderboard/${programId}`)}>
+            Leaderboard
+          </button>
+          <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
             onClick={() => navigate(`/admin/preview/${programId}`)}>
             👁️ Preview
           </button>

@@ -149,6 +149,10 @@ export default function Home() {
           onClick={() => navigate('/help')}>
           ❓ Help
         </button>
+        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+          onClick={() => navigate('/glossary')}>
+          Glossary
+        </button>
       </div>
     </Layout>
   );
