@@ -429,6 +429,16 @@ export default function ParentReview() {
                 Last saved {new Date(activeSub.saved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date(activeSub.saved_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
               </p>
 
+              {/* Version indicator */}
+              {activeSub.v1_snapshot && (
+                <div style={{ marginBottom: 16, padding: '12px 16px', background: 'rgba(74, 124, 89, 0.06)', borderRadius: 8, fontSize: '0.82rem' }}>
+                  <strong>Version 2</strong> — Revised from Version 1.
+                  <span style={{ color: 'var(--text-mid)', marginLeft: 8 }}>
+                    V1 submitted {activeSub.v1_submitted_at ? new Date(activeSub.v1_submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
+                  </span>
+                </div>
+              )}
+
               <AnswerDisplay
                 answers={activeSub.answers || {}}
                 questions={getQuestions()}
@@ -438,6 +448,37 @@ export default function ParentReview() {
                 programId={programId}
                 inlineComments={inlineComments}
               />
+
+              {/* V1 Comparison */}
+              {activeSub.v1_snapshot && (
+                <details style={{ marginTop: 20, marginBottom: 16 }}>
+                  <summary style={{ cursor: 'pointer', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-mid)', padding: '8px 0' }}>
+                    📋 Show Version 1 answers (for comparison)
+                  </summary>
+                  <div style={{ marginTop: 12, padding: '16px', background: 'rgba(26, 28, 30, 0.02)', borderRadius: 8, border: '1px dashed var(--border)' }}>
+                    <div className="eyebrow" style={{ marginBottom: 12 }}>Version 1 — Original submission</div>
+                    <AnswerDisplay
+                      answers={activeSub.v1_snapshot || {}}
+                      questions={getQuestions()}
+                      student={student}
+                      sectionId={selectedSection}
+                      studentId={studentId}
+                      programId={programId}
+                      inlineComments={{}}
+                    />
+                    {activeSub.v1_sources?.length > 0 && (
+                      <div style={{ marginTop: 8 }}>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>V1 Sources</div>
+                        {activeSub.v1_sources.map((s, i) => (
+                          <div key={i} style={{ fontSize: '0.78rem', color: 'var(--text-mid)', padding: '2px 0' }}>
+                            {i + 1}. <a href={s} target="_blank" rel="noopener" style={{ color: 'var(--text-mid)' }}>{s}</a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
 
               {activeSub.sources?.length > 0 && (
                 <div style={{ marginTop: 12, marginBottom: 16 }}>
