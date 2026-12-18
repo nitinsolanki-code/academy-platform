@@ -199,6 +199,27 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* V1 Countdown */}
+      {program.schedule?.v1Deadline && (() => {
+        const deadline = new Date(program.schedule.v1Deadline + 'T17:00:00');
+        const now = new Date();
+        const diff = deadline - now;
+        if (diff <= 0) return null;
+        const days = Math.floor(diff / 86400000);
+        const hours = Math.floor((diff % 86400000) / 3600000);
+        return days <= 14 ? (
+          <div style={{
+            textAlign: 'center', padding: '14px 20px', marginBottom: 20,
+            background: days <= 2 ? 'var(--error-bg)' : days <= 5 ? 'var(--warning-bg)' : 'var(--success-bg)',
+            border: `1px solid ${days <= 2 ? 'var(--error)' : days <= 5 ? 'var(--warning)' : 'var(--success)'}`,
+            fontSize: '0.85rem', fontWeight: 300
+          }}>
+            <strong>{days}d {hours}h</strong> until Version 1 is due
+            {days <= 2 ? ' — finish strong!' : days <= 5 ? ' — keep up the pace' : ''}
+          </div>
+        ) : null;
+      })()}
+
       {/* Today's focus */}
       {(() => {
         const today = new Date();
@@ -282,7 +303,27 @@ export default function Dashboard() {
                 )}
               </div>
             </div>
-            <span className={`badge ${status.className}`}>{status.label}</span>
+            <div style={{ textAlign: 'right', minWidth: 80 }}>
+              <span className={`badge ${status.className}`}>{status.label}</span>
+              {(() => {
+                const sub = submissions.find(s => s.section_id === section.id);
+                if (!sub || sub.status === 'submitted' || sub.status === 'final' || sub.status === 'reviewed') return null;
+                const filled = Object.values(sub.answers || {}).filter(v => v && v.toString().trim()).length;
+                const qs = section.questions?.[ageKey] || section.questions?.['16'] || [];
+                let total = 0;
+                (Array.isArray(qs) ? qs : []).forEach(q => {
+                  if (q.type === 'repeating') total += (q.count || 5) * (q.fields?.length || 1);
+                  else total += 1;
+                });
+                if (total === 0) return null;
+                const pct = Math.round((filled / total) * 100);
+                return (
+                  <div style={{ height: 3, background: 'var(--border)', marginTop: 6, overflow: 'hidden', width: 80 }}>
+                    <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent-warm)', transition: 'width 0.3s' }} />
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         );
       })}

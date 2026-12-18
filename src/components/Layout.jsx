@@ -1,8 +1,15 @@
 import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { supabase, config } from '../services/supabase';
 
 export default function Layout({ children, userName, backTo, backLabel }) {
   const navigate = useNavigate();
+  const [dark, setDark] = useState(() => localStorage.getItem('academy-dark') === 'true');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    localStorage.setItem('academy-dark', dark);
+  }, [dark]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -20,6 +27,10 @@ export default function Layout({ children, userName, backTo, backLabel }) {
           </span>
         </div>
         <div className="app-user">
+          <button onClick={() => setDark(!dark)} title={dark ? 'Light mode' : 'Dark mode'}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px 8px', marginRight: 8 }}>
+            {dark ? '☀️' : '🌙'}
+          </button>
           <span className="app-user-name">{userName}</span>
           <button className="app-signout" onClick={handleSignOut}>
             Sign Out

@@ -15,6 +15,7 @@ import ParentEvaluate from './pages/ParentEvaluate';
 import AdminUsers from './pages/AdminUsers';
 import AdminPrograms from './pages/AdminPrograms';
 import AdminPreview from './pages/AdminPreview';
+import ParentDigest from './pages/ParentDigest';
 import BusinessCalc from './pages/BusinessCalc';
 
 function Unauthorized() {
@@ -132,6 +133,7 @@ function AuthenticatedApp() {
       <Route path="/admin/users" element={<AdminUsers />} />
       <Route path="/admin/programs" element={<AdminPrograms />} />
       <Route path="/admin/preview/:programId" element={<AdminPreview />} />
+      <Route path="/parent/digest" element={<ParentDigest />} />
       <Route path="/program/:programId/calculator" element={<BusinessCalc />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

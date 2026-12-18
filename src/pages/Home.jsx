@@ -117,6 +117,11 @@ export default function Home() {
           <div className="eyebrow" style={{ marginBottom: 16 }}>Administration</div>
           <div className="card" style={{ padding: 0 }}>
             <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}
+              onClick={() => navigate('/parent/digest')}>
+              <span className="doc-name">📋 Daily briefing</span>
+              <span className="doc-action">→</span>
+            </div>
+            <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}
               onClick={() => navigate('/parent')}>
               <span className="doc-name">View all programs</span>
               <span className="doc-action">→</span>

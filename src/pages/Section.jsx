@@ -459,10 +459,45 @@ export default function Section() {
                 rows={3}
                 disabled={status === 'submitted'}
               />
+              {answers[q.id]?.trim() && (
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 4, textAlign: 'right' }}>
+                  {answers[q.id].trim().split(/\s+/).length} words
+                </div>
+              )}
             </div>
           </div>
         );
       })}
+
+      {/* Completion checklist */}
+      {status !== 'submitted' && totalCount > 0 && (
+        <div className="card" style={{ marginTop: 16, padding: '16px 20px', background: 'var(--bg-card)' }}>
+          <div className="eyebrow" style={{ marginBottom: 10 }}>Ready to submit?</div>
+          {[
+            { label: 'Answer all questions', done: answeredCount === totalCount, detail: `${answeredCount}/${totalCount} answered` },
+            { label: 'Add at least one research source', done: sources.length > 0, detail: `${sources.length} source${sources.length !== 1 ? 's' : ''}` },
+            { label: 'Review your answers for quality', done: answeredCount > 0, detail: answeredCount > 0 ? 'Check for complete sentences' : '' },
+          ].map((item, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', fontSize: '0.85rem', fontWeight: 300 }}>
+              <span style={{ width: 18, height: 18, borderRadius: 2, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', background: item.done ? 'var(--success-bg)' : 'transparent', color: item.done ? 'var(--success)' : 'var(--text-light)' }}>
+                {item.done ? '✓' : ''}
+              </span>
+              <span style={{ flex: 1, color: item.done ? 'var(--text)' : 'var(--text-mid)' }}>{item.label}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{item.detail}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Print section */}
+      {status === 'submitted' && (
+        <div style={{ marginTop: 16, textAlign: 'right' }}>
+          <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+            onClick={() => window.print()}>
+            🖨️ Print this section
+          </button>
+        </div>
+      )}
 
       {/* Progress and sources */}
       <div className="card" style={{ marginTop: 16 }}>
