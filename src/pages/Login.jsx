@@ -19,7 +19,10 @@ export default function Login() {
     });
 
     if (error) {
-      setError(error.message);
+      const msg = error.message === 'Invalid login credentials'
+        ? 'Email or password is incorrect. Try again or use Forgot password below.'
+        : error.message;
+      setError(msg);
     }
     setLoading(false);
   };
@@ -115,6 +118,12 @@ export default function Login() {
           textAlign: 'center',
           margin: '0 0 8px',
         }}>Welcome</h1>
+        <p style={{
+          fontSize: '0.82rem', fontWeight: 300, color: 'var(--text-mid)',
+          marginTop: 4, marginBottom: 20, letterSpacing: 0.3,
+        }}>
+          Winter break learning, made by Dad
+        </p>
 
         <p style={{
           fontSize: '0.85rem',

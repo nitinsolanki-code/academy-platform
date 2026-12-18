@@ -811,3 +811,47 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   white-space: nowrap;
   border: 0;
 }
+
+
+/* Button active/pressed states */
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+/* Smooth link/button transitions */
+a, button {
+  transition: opacity 0.15s, transform 0.1s;
+}
+
+/* Better scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-light);
+}
+
+/* Textarea focus glow */
+textarea:focus {
+  border-color: var(--text-mid);
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--text-mid);
+  outline: none;
+}

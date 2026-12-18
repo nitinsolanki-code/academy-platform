@@ -10,18 +10,7 @@ export default function Home() {
   const { profile } = useUser();
   const { programs, loading } = usePrograms();
 
-  if (loading) {
-    return <Layout userName={profile?.display_name}>
-      {showTour && <WelcomeTour name={profile?.display_name || 'there'} isParent={profile?.role === 'admin' || profile?.role === 'evaluator'} onComplete={dismissTour} />}<div className="loading"><div className="loading-spinner" /></div></Layout>;
-  }
-
-  const isParent = programs.some(p => p.roles?.includes('admin') || p.roles?.includes('evaluator'));
-  const isLearner = programs.some(p => p.roles?.includes('learner'));
-
-  const activePrograms = programs.filter(p => p.status === 'active');
-  const completedPrograms = programs.filter(p => p.status === 'completed');
-
-    const [showTour, setShowTour] = useState(() => {
+  const [showTour, setShowTour] = useState(() => {
     try { return !localStorage.getItem('academy-tour-done'); } catch { return false; }
   });
 
@@ -29,6 +18,23 @@ export default function Home() {
     setShowTour(false);
     try { localStorage.setItem('academy-tour-done', '1'); } catch {}
   };
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  if (loading) {
+    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+  }
+
+  const isParent = programs.some(p => p.roles?.includes('admin') || p.roles?.includes('evaluator'));
+  const isLearner = programs.some(p => p.roles?.includes('learner'));
+
+  const activePrograms = programs.filter(p => p.status === 'active');
+  const completedPrograms = programs.filter(p => p.status === 'completed');
 
 return (
     <Layout userName={profile?.display_name}>

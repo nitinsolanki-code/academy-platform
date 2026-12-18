@@ -134,6 +134,15 @@ export default function Dashboard() {
   const maxReward = program.rewards?.tiers?.[0]?.amount;
   const criteria = program.rubric?.criteria || [];
 
+  const getEncouragement = (pct) => {
+    if (pct === 0) return 'Time to get started! Open your first section below.';
+    if (pct < 25) return 'Great start! Keep the momentum going.';
+    if (pct < 50) return 'You are making solid progress. Keep it up!';
+    if (pct < 75) return 'More than halfway there. You are doing amazing!';
+    if (pct < 100) return 'Almost done! The finish line is in sight.';
+    return 'All sections complete! Time to review and polish.';
+  };
+
   const getSectionDifficulty = (sec) => {
     const ageKey = String((profile?.age || 16) <= 12 ? 10 : 16);
     const qs = sec.questions?.[ageKey] || sec.questions || [];
