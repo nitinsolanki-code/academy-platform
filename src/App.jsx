@@ -34,6 +34,12 @@ import ProgressSnapshot from './pages/ProgressSnapshot';
 import TimeTracking from './pages/TimeTracking';
 import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
+import CoachingToday from './pages/CoachingToday';
+import CoachingChat from './pages/CoachingChat';
+import BeliefRegister from './pages/BeliefRegister';
+import CoachingJournal from './pages/CoachingJournal';
+import Commitments from './pages/Commitments';
+import CoachingProfile from './pages/CoachingProfile';
 
 function Unauthorized() {
   const handleLogout = async () => {
@@ -166,6 +172,13 @@ function AuthenticatedApp() {
       <Route path="/glossary" element={<Glossary />} />
       <Route path="/snapshot/:programId" element={<ProgressSnapshot />} />
       <Route path="/time/:programId" element={<TimeTracking />} />
+      {/* Personal Mastery / Coaching */}
+      <Route path="/coaching" element={<CoachingToday />} />
+      <Route path="/coaching/chat" element={<CoachingChat />} />
+      <Route path="/coaching/beliefs" element={<BeliefRegister />} />
+      <Route path="/coaching/journal" element={<CoachingJournal />} />
+      <Route path="/coaching/commitments" element={<Commitments />} />
+      <Route path="/coaching/profile" element={<CoachingProfile />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

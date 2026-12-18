@@ -137,6 +137,19 @@ return (
         </div>
       )}
 
+      {/* Personal Mastery — admin only */}
+      {isParent && (
+        <div style={{ marginTop: 40 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>Personal Mastery</div>
+          <div className="card" style={{ cursor: 'pointer', borderLeft: '3px solid var(--accent)', background: 'rgba(201, 169, 110, 0.04)' }}
+            onClick={() => navigate('/coaching')}>
+            <h2 className="card-title" style={{ fontSize: '1.3rem' }}>My Coaching Dashboard</h2>
+            <p className="card-meta">Daily practice, AI coach, belief register, and personal growth tracking.</p>
+            <span className="badge badge-active" style={{ marginTop: 12 }}>Active</span>
+          </div>
+        </div>
+      )}
+
       {isParent && (
         <div style={{ marginTop: 40 }}>
           <div className="eyebrow" style={{ marginBottom: 16 }}>Administration</div>
