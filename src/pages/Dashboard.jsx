@@ -274,6 +274,17 @@ export default function Dashboard() {
         <span style={{ color: 'var(--text-mid)' }}>→</span>
       </div>
 
+      {/* Journal link */}
+      <div className="card" style={{ padding: '14px 24px', marginBottom: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}
+        onClick={() => navigate(`/program/${programId}/journal`)}>
+        <span style={{ fontSize: '1.2rem' }}>📝</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 500, fontSize: '0.85rem' }}>My Journal</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Reflect on what you're learning and how you're feeling.</div>
+        </div>
+        <span style={{ color: 'var(--text-mid)' }}>→</span>
+      </div>
+
       {/* Section list */}
       <div className="eyebrow" style={{ marginBottom: 16 }}>My learning journey</div>
       {sections.map((section, i) => {

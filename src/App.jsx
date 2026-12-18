@@ -18,6 +18,8 @@ import AdminPrograms from './pages/AdminPrograms';
 import AdminPreview from './pages/AdminPreview';
 import ParentDigest from './pages/ParentDigest';
 import FinalReport from './pages/FinalReport';
+import Journal from './pages/Journal';
+import PresentationScheduler from './pages/PresentationScheduler';
 import BusinessCalc from './pages/BusinessCalc';
 
 function Unauthorized() {
@@ -139,6 +141,8 @@ function AuthenticatedApp() {
       <Route path="/program/:programId/report" element={<FinalReport />} />
       <Route path="/parent/program/:programId/report/:studentId" element={<FinalReport />} />
       <Route path="/program/:programId/calculator" element={<BusinessCalc />} />
+      <Route path="/program/:programId/journal" element={<Journal />} />
+      <Route path="/parent/program/:programId/presentations" element={<PresentationScheduler />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

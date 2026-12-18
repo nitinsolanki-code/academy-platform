@@ -218,8 +218,14 @@ export default function ParentProgram() {
         </table>
       </div>
 
-      {/* Milestones */}
-      <div className="eyebrow" style={{ marginTop: 32, marginBottom: 16 }}>Milestones</div>
+      {/* Schedule presentations */}
+      <div style={{ marginTop: 32, marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="eyebrow" style={{ marginBottom: 0 }}>Milestones</div>
+        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+          onClick={() => navigate(`/parent/program/${programId}/presentations`)}>
+          📅 Schedule presentations
+        </button>
+      </div>
       <div className="card" style={{ padding: 0 }}>
         {program.schedule && (
           <>

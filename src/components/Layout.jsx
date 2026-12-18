@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { supabase, config } from '../services/supabase';
+import NotificationCenter from './NotificationCenter';
 
 export default function Layout({ children, userName, backTo, backLabel }) {
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ export default function Layout({ children, userName, backTo, backLabel }) {
           </span>
         </div>
         <div className="app-user">
+          <NotificationCenter />
           <button onClick={() => setDark(!dark)} title={dark ? 'Light mode' : 'Dark mode'}
             style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '4px 8px', marginRight: 8 }}>
             {dark ? '☀️' : '🌙'}
