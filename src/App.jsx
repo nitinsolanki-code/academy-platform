@@ -20,6 +20,10 @@ import ParentDigest from './pages/ParentDigest';
 import FinalReport from './pages/FinalReport';
 import Journal from './pages/Journal';
 import PresentationScheduler from './pages/PresentationScheduler';
+import ActivityFeed from './pages/ActivityFeed';
+import Settings from './pages/Settings';
+import HelpCenter from './pages/HelpCenter';
+import DataExport from './pages/DataExport';
 import BusinessCalc from './pages/BusinessCalc';
 
 function Unauthorized() {
@@ -143,6 +147,10 @@ function AuthenticatedApp() {
       <Route path="/program/:programId/calculator" element={<BusinessCalc />} />
       <Route path="/program/:programId/journal" element={<Journal />} />
       <Route path="/parent/program/:programId/presentations" element={<PresentationScheduler />} />
+      <Route path="/parent/program/:programId/activity" element={<ActivityFeed />} />
+      <Route path="/parent/program/:programId/export" element={<DataExport />} />
+      <Route path="/settings" element={<Settings />} />
+      <Route path="/help" element={<HelpCenter />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

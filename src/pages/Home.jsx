@@ -139,6 +139,17 @@ export default function Home() {
           </div>
         </div>
       )}
+      {/* Quick links */}
+      <div style={{ marginTop: 40, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+          onClick={() => navigate('/settings')}>
+          ⚙️ Settings
+        </button>
+        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
+          onClick={() => navigate('/help')}>
+          ❓ Help
+        </button>
+      </div>
     </Layout>
   );
 }

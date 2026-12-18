@@ -101,10 +101,20 @@ export default function ParentProgram() {
         <div className="eyebrow" style={{ marginBottom: 0 }}>
           {program.program_name} · {program.title}
         </div>
-        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
-          onClick={() => navigate(`/admin/preview/${programId}`)}>
-          Preview as learner
-        </button>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/parent/program/${programId}/activity`)}>
+            📰 Activity
+          </button>
+          <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/parent/program/${programId}/export`)}>
+            📥 Export
+          </button>
+          <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/admin/preview/${programId}`)}>
+            👁️ Preview
+          </button>
+        </div>
       </div>
 
       {/* Sibling comparison — side by side stats */}
