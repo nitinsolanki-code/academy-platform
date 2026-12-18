@@ -744,3 +744,29 @@ a { color: var(--text); text-decoration: none; }
   font-size: 0.6rem; font-weight: 500;
   letter-spacing: 1px; text-transform: uppercase;
 }
+
+
+/* Page transitions */
+.page-enter {
+  animation: pageEnter 0.25s ease-out;
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Smooth card hover */
+.card {
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.card:hover {
+  border-color: var(--text-light);
+}
+
+/* Focus visible styles */
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
