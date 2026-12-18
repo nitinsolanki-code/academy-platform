@@ -1,6 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import ProgressRing from '../components/ProgressRing';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -49,7 +51,7 @@ export default function ParentProgram() {
   }, [programId]);
 
   if (loading || !program) {
-    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+    return <Layout userName={profile?.display_name}><LoadingSkeleton type="list" /></Layout>;
   }
 
   const getStudentProgress = (studentId) => {
@@ -113,6 +115,10 @@ export default function ParentProgram() {
           <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
             onClick={() => navigate(`/leaderboard/${programId}`)}>
             Leaderboard
+          </button>
+          <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/snapshot/${programId}`)}>
+            Snapshot
           </button>
           <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
             onClick={() => navigate(`/admin/preview/${programId}`)}>

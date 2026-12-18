@@ -1,4 +1,5 @@
 import StudyTimer from '../components/StudyTimer';
+import LoadingSkeleton from '../components/LoadingSkeleton';
 import QuickNotes from '../components/QuickNotes';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
@@ -42,7 +43,7 @@ export default function Dashboard() {
   }, [programId]);
 
   if (loading || !program) {
-    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+    return <Layout userName={profile?.display_name}><LoadingSkeleton type="dashboard" /></Layout>;
   }
 
   const getSectionStatus = (sectionId) => {
@@ -438,6 +439,26 @@ export default function Dashboard() {
         </div>
       )}
     
+      {/* Quick links */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 16 }}>
+        <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+          onClick={() => navigate(`/time/${programId}`)}>
+          Time log
+        </button>
+        <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+          onClick={() => navigate(`/goals/${programId}`)}>
+          Goals
+        </button>
+        <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+          onClick={() => navigate(`/resources/${programId}`)}>
+          Resources
+        </button>
+        <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.6rem' }}
+          onClick={() => navigate('/glossary')}>
+          Glossary
+        </button>
+      </div>
+
       {/* Study tools */}
       <div style={{ marginTop: 24 }}>
         <StudyTimer />

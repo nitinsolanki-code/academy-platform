@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import WelcomeTour from '../components/WelcomeTour';
 import { useUser } from '../hooks/useUser';
 import { usePrograms } from '../hooks/usePrograms';
 
@@ -9,7 +11,8 @@ export default function Home() {
   const { programs, loading } = usePrograms();
 
   if (loading) {
-    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+    return <Layout userName={profile?.display_name}>
+      {showTour && <WelcomeTour name={profile?.display_name || 'there'} isParent={profile?.role === 'admin' || profile?.role === 'evaluator'} onComplete={dismissTour} />}<div className="loading"><div className="loading-spinner" /></div></Layout>;
   }
 
   const isParent = programs.some(p => p.roles?.includes('admin') || p.roles?.includes('evaluator'));
@@ -18,7 +21,16 @@ export default function Home() {
   const activePrograms = programs.filter(p => p.status === 'active');
   const completedPrograms = programs.filter(p => p.status === 'completed');
 
-  return (
+    const [showTour, setShowTour] = useState(() => {
+    try { return !localStorage.getItem('academy-tour-done'); } catch { return false; }
+  });
+
+  const dismissTour = () => {
+    setShowTour(false);
+    try { localStorage.setItem('academy-tour-done', '1'); } catch {}
+  };
+
+return (
     <Layout userName={profile?.display_name}>
       <h1 className="page-title" style={{ fontWeight: 300 }}>
         Welcome, <em>{profile?.display_name?.split(' ')[0]}</em>.

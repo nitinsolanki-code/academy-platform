@@ -1,6 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import EmptyState from '../components/EmptyState';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -87,7 +89,7 @@ export default function ActivityFeed() {
   });
 
   if (loading) {
-    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+    return <Layout userName={profile?.display_name}><LoadingSkeleton type="list" /></Layout>;
   }
 
   const filters = [
