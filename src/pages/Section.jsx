@@ -235,7 +235,7 @@ export default function Section() {
     let totalAnswered = 0;
     for (const q of (Array.isArray(qs) ? qs : [])) {
       if (q.type === 'repeating') {
-        const reqFields = q.fields.filter(f => f.type !== 'number');
+        const reqFields = q.fields; // All fields count toward submission completeness
         totalRequired += reqFields.length * q.count;
         for (let n = 1; n <= q.count; n++) {
           for (const f of reqFields) {

@@ -290,7 +290,7 @@ export default function Dashboard() {
                   display: 'flex', justifyContent: 'space-between', padding: '6px 0',
                   fontSize: '0.85rem', fontWeight: 300
                 }}>
-                  <span>{tier.minScore}+ points — {tier.label || ''}</span>
+                  <span>{tier.minScore ?? tier.min ?? 0}+ points — {tier.label || ''}</span>
                   <span style={{ fontWeight: 500 }}>${tier.amount}</span>
                 </div>
               ))}

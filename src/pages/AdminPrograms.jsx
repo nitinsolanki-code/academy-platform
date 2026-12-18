@@ -106,7 +106,7 @@ export default function AdminPrograms() {
     fetch();
   }, []);
 
-  const learners = allUsers.filter(u => u.role === 'learner');
+  const learners = allUsers.filter(u => u.role === 'learner' || u.role === 'student' || (u.age && u.age < 18));
   const parents = allUsers.filter(u => u.role === 'admin' || u.role === 'evaluator');
 
   const addSection = () => {

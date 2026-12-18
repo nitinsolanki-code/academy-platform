@@ -6,9 +6,10 @@ import { useUser } from '../hooks/useUser';
 
 function RewardTier({ score, tiers }) {
   if (!tiers?.length) return null;
-  // tiers: [{ minScore: 90, amount: 200 }, { minScore: 80, amount: 150 }, ...]
-  const sorted = [...tiers].sort((a, b) => b.minScore - a.minScore);
-  const matched = sorted.find(t => score >= t.minScore);
+  // Support both { min: 90 } and { minScore: 90 } field names
+  const getMin = (t) => t.minScore ?? t.min ?? 0;
+  const sorted = [...tiers].sort((a, b) => getMin(b) - getMin(a));
+  const matched = sorted.find(t => score >= getMin(t));
   const reward = matched ? matched.amount : sorted[sorted.length - 1]?.amount || 0;
 
   return (
@@ -130,20 +131,21 @@ export default function ParentEvaluate() {
   const myTotalScore = Object.values(scores).reduce((sum, s) => sum + (parseInt(s) || 0), 0);
   const bothParentsSubmitted = submitted && otherParentEval;
 
-  // Composite score: 40% AI + 30% Dad + 30% Mom
+  // Composite score: 40% AI + 30% Dad + 30% Mom — do NOT round before reward tier check
   const computeComposite = () => {
     if (!bothParentsSubmitted) return null;
     const myScore = existingEval?.total_score || myTotalScore;
     const otherScore = otherParentEval?.total_score || 0;
-    const ai = aiScore || 0;
-    // If no AI score yet, use just parent average
-    if (!aiScore) {
-      return Math.round((myScore + otherScore) / 2);
+    if (!aiScore && aiScore !== 0) {
+      // AI hasn't scored yet — return parent scores but flag as incomplete
+      return { value: (myScore + otherScore) / 2, complete: false, raw: (myScore + otherScore) / 2 };
     }
-    return Math.round(ai * 0.4 + myScore * 0.3 + otherScore * 0.3);
+    const raw = aiScore * 0.4 + myScore * 0.3 + otherScore * 0.3;
+    return { value: Math.round(raw), complete: true, raw };
   };
 
-  const composite = computeComposite();
+  const compositeResult = computeComposite();
+  const composite = compositeResult?.value ?? null;
 
   return (
     <Layout userName={profile?.display_name} backTo={`/parent/program/${programId}`} backLabel="Back to program">
@@ -240,14 +242,18 @@ export default function ParentEvaluate() {
                   textAlign: 'center'
                 }}>
                   <div style={{ fontSize: '0.6rem', fontWeight: 500, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
-                    Composite score {aiScore ? '(40% AI · 30% Dad · 30% Mom)' : '(Parent average — AI pending)'}
+                    Composite score {compositeResult?.complete ? '(40% AI · 30% Dad · 30% Mom)' : '(Parent average only — AI pending)'}
                   </div>
                   <div style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', fontWeight: 300 }}>
                     {composite}
                   </div>
 
                   {program.rewards?.enabled && program.rewards?.tiers && (
-                    <RewardTier score={composite} tiers={program.rewards.tiers} />
+                    {compositeResult?.complete ? (
+                    <RewardTier score={compositeResult.raw} tiers={program.rewards.tiers} />
+                  ) : (
+                    <p style={{ fontSize: '0.78rem', color: 'var(--warning)', marginTop: 12 }}>AI score pending — reward will be calculated after AI assessment (40% AI + 30% Dad + 30% Mom)</p>
+                  )}
                   )}
                 </div>
               )}
@@ -308,9 +314,15 @@ export default function ParentEvaluate() {
                 onChange={(e) => setImprovements(e.target.value)}
                 placeholder="Brief constructive feedback..." />
             </div>
-            <button className="btn-primary" onClick={handleSubmit} style={{ marginTop: 12 }}>
+            <button className="btn-primary" onClick={handleSubmit} style={{ marginTop: 12 }}
+              disabled={criteria.length > 0 && criteria.some(c => !scores[c.name] && scores[c.name] !== 0)}>
               Submit evaluation
             </button>
+            {criteria.length > 0 && criteria.some(c => !scores[c.name] && scores[c.name] !== 0) && (
+              <p style={{ fontSize: '0.78rem', color: 'var(--warning)', fontWeight: 300, marginTop: 8 }}>
+                Please score all {criteria.length} criteria before submitting.
+              </p>
+            )}
             <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300, marginTop: 12 }}>
               🔒 Your scores will remain private until the other parent also submits their evaluation.
             </p>

@@ -17,17 +17,26 @@ export default function Checkin() {
   const [helpDetails, setHelpDetails] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
+  const [submitError, setSubmitError] = useState('');
+
   const handleSubmit = async () => {
+    setSubmitError('');
     const { data: { user } } = await supabase.auth.getUser();
-    await supabase.from('checkins').insert({
+    const { error } = await supabase.from('checkins').insert({
       program_id: programId,
       user_id: user.id,
+      checkin_date: new Date().toISOString().split('T')[0],
       accomplished,
       time_spent: timeSpent,
       learned,
       needs_help: needsHelp,
       help_details: needsHelp ? helpDetails : null
     });
+    if (error) {
+      console.error('Check-in save error:', error);
+      setSubmitError('Your check-in could not be saved. Please try again.');
+      return;
+    }
     setSubmitted(true);
   };
 
@@ -123,7 +132,14 @@ export default function Checkin() {
             </div>
           )}
 
-          <button className="btn-primary" style={{ marginTop: 12 }} onClick={handleSubmit}>
+          {submitError && (
+            <div style={{
+              padding: '12px 16px', marginBottom: 12, background: 'var(--error-bg)',
+              border: '1px solid var(--error)', color: 'var(--error)', fontSize: '0.85rem'
+            }}>{submitError}</div>
+          )}
+          <button className="btn-primary" style={{ marginTop: 12 }} onClick={handleSubmit}
+            disabled={!accomplished.trim() || !timeSpent}>
             Submit check-in
           </button>
         </div>

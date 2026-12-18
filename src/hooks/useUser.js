@@ -30,23 +30,9 @@ export function useUser() {
             .single();
 
           if (emailProfile) {
-            // Link: update users + participants table IDs to match the
-            // current auth user so future lookups work directly
-            const oldId = emailProfile.id;
-            const { data: updated } = await supabase
-              .from('users')
-              .update({ id: user.id })
-              .eq('email', user.email)
-              .select()
-              .single();
-
-            // Also update participants to point to the new auth ID
-            await supabase
-              .from('participants')
-              .update({ user_id: user.id })
-              .eq('user_id', oldId);
-
-            existingProfile = updated || emailProfile;
+            // Read-only match: use the profile as-is for display/authorization
+            // but do NOT modify user IDs in the database (security risk)
+            existingProfile = emailProfile;
           }
         }
 
