@@ -133,6 +133,15 @@ export default function Dashboard() {
   const maxReward = program.rewards?.tiers?.[0]?.amount;
   const criteria = program.rubric?.criteria || [];
 
+  const getSectionDifficulty = (sec) => {
+    const ageKey = String((profile?.age || 16) <= 12 ? 10 : 16);
+    const qs = sec.questions?.[ageKey] || sec.questions || [];
+    const count = Array.isArray(qs) ? qs.length : 0;
+    if (count <= 3) return { level: 'Easy', time: '15-20 min', dots: 1 };
+    if (count <= 6) return { level: 'Medium', time: '25-35 min', dots: 2 };
+    return { level: 'Challenging', time: '40-60 min', dots: 3 };
+  };
+
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="All Challenges">
       {/* Challenge banner */}
