@@ -4,6 +4,26 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
+// Escape HTML to prevent XSS in PDF export
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Validate URL for PDF export — only allow http/https
+function safeUrl(url) {
+  if (!url) return '#';
+  try {
+    const u = new URL(url);
+    return ['http:', 'https:'].includes(u.protocol) ? escapeHtml(url) : '#';
+  } catch { return '#'; }
+}
+
 // Per-question inline comment
 function QuestionComment({ questionId, sectionId, studentId, programId, existingComments }) {
   const [text, setText] = useState('');
@@ -216,14 +236,14 @@ export default function ParentReview() {
       @media print { body { margin: 20px; } }
     </style></head><body>`;
 
-    html += `<h1>${studentName}</h1>`;
-    html += `<p class="meta">${progTitle} · ${program?.program_name || 'Solanki Family Academy'}</p>`;
+    html += `<h1>${escapeHtml(studentName)}</h1>`;
+    html += `<p class="meta">${escapeHtml(progTitle)} · ${escapeHtml(program?.program_name || 'Solanki Family Academy')}</p>`;
     html += `<p class="meta">Exported ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>`;
 
     for (const sec of sections) {
       const sub = submissions.find(s => s.section_id === sec.id);
       html += `<h2>Section ${sec.sort_order}</h2>`;
-      html += `<h3>${sec.title}</h3>`;
+      html += `<h3>${escapeHtml(sec.title)}</h3>`;
 
       if (!sub) {
         html += `<p class="meta">Not started</p>`;
@@ -242,26 +262,26 @@ export default function ParentReview() {
               if (!hasAnswer) continue;
               html += `<div style="margin: 12px 0; padding: 12px; border: 1px solid #eee;">`;
               const name = sub.answers?.[`${q.id}_${n}_name`] || `#${n}`;
-              html += `<div style="font-weight: 600; margin-bottom: 8px;">${q.id === 'idea' ? 'Business Idea' : 'Business'} ${n}: ${name}</div>`;
+              html += `<div style="font-weight: 600; margin-bottom: 8px;">${q.id === 'idea' ? 'Business Idea' : 'Business'} ${n}: ${escapeHtml(name)}</div>`;
               for (const f of q.fields) {
                 const val = sub.answers?.[`${q.id}_${n}_${f.id}`];
                 if (val?.toString().trim()) {
-                  html += `<div class="question">${f.label}</div>`;
-                  html += `<div class="answer">${f.type === 'number' ? '$' + Number(val).toLocaleString() : val}</div>`;
+                  html += `<div class="question">${escapeHtml(f.label)}</div>`;
+                  html += `<div class="answer">${f.type === 'number' ? '$' + Number(val).toLocaleString() : escapeHtml(val)}</div>`;
                 }
               }
               html += `</div>`;
             }
           } else {
-            html += `<div class="question">${q.label}</div>`;
-            html += `<div class="answer">${sub.answers?.[q.id] || '(no answer)'}</div>`;
+            html += `<div class="question">${escapeHtml(q.label)}</div>`;
+            html += `<div class="answer">${escapeHtml(sub.answers?.[q.id] || '(no answer)')}</div>`;
           }
         }
       }
 
       if (sub.sources?.length) {
         html += `<div class="sources"><strong>Sources:</strong><br/>`;
-        sub.sources.forEach((s, i) => { html += `${i + 1}. <a href="${s}">${s}</a><br/>`; });
+        sub.sources.forEach((s, i) => { html += `${i + 1}. <a href="${safeUrl(s)}">${escapeHtml(s)}</a><br/>`; });
         html += `</div>`;
       }
 
@@ -275,15 +295,23 @@ export default function ParentReview() {
     setTimeout(() => printWindow.print(), 500);
   };
 
+  const [feedbackError, setFeedbackError] = useState('');
+
   const handleSaveFeedback = async () => {
     if (!feedbackText.trim() || !selectedSection) return;
+    setFeedbackError('');
     const { data: { user } } = await supabase.auth.getUser();
     const { data: newFb, error } = await supabase.from('feedback').insert({
       program_id: programId, section_id: selectedSection, student_id: studentId,
       evaluator_id: user.id, comment: feedbackText, feedback_type: 'parent'
     }).select('*, evaluator:evaluator_id(display_name)').single();
 
-    if (!error && newFb) setExistingFeedback(prev => [newFb, ...prev]);
+    if (error) {
+      console.error('Feedback save error:', error);
+      setFeedbackError('Feedback could not be saved. Please try again.');
+      return;
+    }
+    if (newFb) setExistingFeedback(prev => [newFb, ...prev]);
     setFeedbackText('');
     setFeedbackSaved(true);
     setTimeout(() => setFeedbackSaved(false), 3000);
@@ -489,6 +517,9 @@ export default function ParentReview() {
                 placeholder={`What did ${student.display_name?.split(' ')[0]} do well? What could be improved?`} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {feedbackError && (
+                <div style={{ padding: '10px 14px', marginBottom: 10, background: 'var(--error-bg)', border: '1px solid var(--error)', color: 'var(--error)', fontSize: '0.82rem' }}>{feedbackError}</div>
+              )}
               <button className="btn-primary" onClick={handleSaveFeedback}>Save feedback</button>
               {feedbackSaved && (
                 <span style={{ fontSize: '0.82rem', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 6 }}>

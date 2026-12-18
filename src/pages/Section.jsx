@@ -450,7 +450,7 @@ export default function Section() {
         return (
           <div className="card" key={q.id} style={{ marginBottom: 8 }}>
             <div className="form-group">
-              <label className="form-label">{i + 1}. {q.label}</label>
+              <label className="form-label">{i + 1}. {q.label || q.text}</label>
               <textarea
                 className="form-textarea"
                 placeholder={q.placeholder}

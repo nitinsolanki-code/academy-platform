@@ -171,13 +171,13 @@ export default function AdminPrograms() {
         // Parse questions from text (one per line)
         const parse16 = sec.questions16.trim().split('\n').filter(q => q.trim()).map((q, qi) => ({
           id: `q${qi + 1}`,
-          text: q.trim(),
+          label: q.trim(),
           type: 'text',
           placeholder: 'Explain in your own words...'
         }));
         const parse10 = sec.questions10.trim() ? sec.questions10.trim().split('\n').filter(q => q.trim()).map((q, qi) => ({
           id: `q${qi + 1}`,
-          text: q.trim(),
+          label: q.trim(),
           type: 'text',
           placeholder: 'Explain in your own words...'
         })) : parse16; // If no age-10 questions, use same as 16
