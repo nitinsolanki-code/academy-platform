@@ -4,6 +4,7 @@ import { supabase, config } from './services/supabase';
 import { useUser } from './hooks/useUser';
 import ErrorBoundary from './components/ErrorBoundary';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
+import ConnectionStatus from './components/ConnectionStatus';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -198,7 +199,8 @@ function App() {
   }
 
   return <ErrorBoundary>
-      <KeyboardShortcuts /><AuthenticatedApp /></ErrorBoundary>;
+      <KeyboardShortcuts />
+      <ConnectionStatus /><AuthenticatedApp /></ErrorBoundary>;
 }
 
 export default App;
