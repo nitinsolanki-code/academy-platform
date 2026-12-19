@@ -4,282 +4,346 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
-const PLAY_LOOP = [
-  { letter: 'P', word: 'Pause', desc: 'Notice the situation and your feelings. Orient attention.' },
-  { letter: 'L', word: 'Look', desc: 'Separate facts, interpretations, emotions, and uncertainty.' },
-  { letter: 'A', word: 'Act', desc: 'Choose one next move aligned with values and reality.' },
-  { letter: 'Y', word: 'Yield', desc: 'Accept outcomes you cannot control. Review, adapt, move forward.' },
-];
+// Deterministic recommendation engine (spec section 1.5)
+async function getRecommendation(userId) {
+  // 1. Check for unfinished session
+  const { data: lastMessages } = await supabase
+    .from('coaching_messages')
+    .select('session_id, session_mode, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  // 2. Check coaching profile completeness (discovery status)
+  const { data: profile } = await supabase
+    .from('coaching_profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  // 3. Check discovery completion
+  const discoveryComplete = profile?.vision && profile?.values?.length > 0
+    && profile?.transformation_objectives?.length > 0;
+  const discoverySession = profile?.life_ratings?.discoverySession || 0;
+
+  // 4. Check weekly review status
+  const { data: lastReview } = await supabase
+    .from('weekly_reviews')
+    .select('created_at, week_number')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  const daysSinceReview = lastReview?.[0]
+    ? Math.floor((Date.now() - new Date(lastReview[0].created_at).getTime()) / 86400000)
+    : null;
+
+  // 5. Check active commitments
+  const { data: activeCommitments } = await supabase
+    .from('commitments')
+    .select('id, title, due_date, status, learning')
+    .eq('user_id', userId)
+    .in('status', ['planned', 'in_progress'])
+    .order('due_date', { ascending: true })
+    .limit(3);
+
+  // 6. Check last approved insight
+  const { data: lastInsight } = await supabase
+    .from('coaching_messages')
+    .select('content, created_at, session_mode')
+    .eq('user_id', userId)
+    .eq('role', 'assistant')
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  // 7. Get current module
+  const currentWeek = lastReview?.[0]?.week_number
+    ? lastReview[0].week_number + 1
+    : 1;
+  const { data: currentModule } = await supabase
+    .from('coaching_modules')
+    .select('*')
+    .eq('week_number', Math.min(currentWeek, 12))
+    .maybeSingle();
+
+  // --- PRIORITY RULES ---
+
+  // No profile at all → first discovery
+  if (!profile) {
+    return {
+      type: 'discovery',
+      session: 1,
+      title: "Let's begin your transformation",
+      subtitle: 'Discovery session 1 of 6 — Understanding you',
+      context: "You've spent time learning personal development. We'll start by understanding what you want to change and where the gap between your abilities and your actions may be.",
+      opening: 'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?',
+      duration: '25 minutes',
+      shortDuration: '5 minutes',
+    };
+  }
+
+  // Discovery incomplete → next discovery milestone
+  if (!discoveryComplete && discoverySession < 6) {
+    const nextSession = discoverySession + 1;
+    const discoveryTitles = [
+      '', 'Understanding you', 'Identity and self-image', 'Potential and internal interference',
+      'Success and failure', 'Personal power and action', 'Your transformation strategy'
+    ];
+    const discoveryOpenings = [
+      '',
+      'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?',
+      'You described wanting to feel powerful and confident. What would a genuinely confident version of you do differently in an ordinary business or social situation?',
+      'You mentioned that you sometimes beat yourself in tennis more than the opponent beats you. Can you walk me through a specific moment where that happened?',
+      'When an opportunity doesn\'t work out, what do you tend to conclude about the decision, and what do you conclude about yourself?',
+      'What meaningful action are you not taking right now, where the barrier might be uncertainty rather than lack of ability or resources?',
+      'Based on our conversations, here are the areas you said you want to develop. Which feels most consequential now, and what have I misunderstood?',
+    ];
+    return {
+      type: 'discovery',
+      session: nextSession,
+      title: discoveryTitles[nextSession] || 'Discovery',
+      subtitle: `Discovery session ${nextSession} of 6`,
+      context: null,
+      opening: discoveryOpenings[nextSession],
+      duration: '25 minutes',
+      shortDuration: '5 minutes',
+    };
+  }
+
+  // Weekly review due (7+ days since last)
+  if (daysSinceReview === null || daysSinceReview >= 7) {
+    return {
+      type: 'weekly_review',
+      title: 'Weekly review',
+      subtitle: `Week ${currentWeek}`,
+      context: 'Time to reflect on your week — what worked, what was difficult, and what patterns appeared.',
+      opening: 'What did you do this week that you respect yourself for, regardless of outcome?',
+      duration: '30 minutes',
+      shortDuration: '10 minutes',
+    };
+  }
+
+  // Active experiment due or not yet discussed
+  const dueCommitment = activeCommitments?.find(c => {
+    if (!c.due_date) return !c.learning;
+    return new Date(c.due_date) <= new Date() && !c.learning;
+  });
+  if (dueCommitment) {
+    return {
+      type: 'follow_up',
+      title: 'Follow up on your experiment',
+      subtitle: currentModule?.title || `Week ${currentWeek}`,
+      context: `Last time, you agreed to: "${dueCommitment.title}". Let's discuss what happened.`,
+      opening: `How did it go with ${dueCommitment.title.toLowerCase()}? What did you notice?`,
+      duration: '10 minutes',
+      shortDuration: '5 minutes',
+      commitmentId: dueCommitment.id,
+    };
+  }
+
+  // Current module daily practice
+  if (currentModule) {
+    const dayOfWeek = new Date().getDay();
+    const cardIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const dailyCards = currentModule.daily_cards || [];
+    const todayCard = dailyCards[cardIndex] || dailyCards[0] || null;
+
+    return {
+      type: 'module',
+      title: currentModule.title,
+      subtitle: `Week ${currentWeek} · ${currentModule.objectives?.join(', ') || ''}`,
+      context: todayCard,
+      opening: todayCard
+        ? `Today's focus: ${todayCard}. What situation would be a good place to practice this?`
+        : `This week is about ${currentModule.title.toLowerCase()}. What's on your mind?`,
+      duration: '10 minutes',
+      shortDuration: '5 minutes',
+      reinforce: currentModule.reinforce_message,
+    };
+  }
+
+  // Fallback
+  return {
+    type: 'open',
+    title: 'Your coaching session',
+    subtitle: 'Open conversation',
+    context: null,
+    opening: 'What is one situation where you would like to show up differently today?',
+    duration: '10 minutes',
+    shortDuration: '5 minutes',
+  };
+}
 
 export default function CoachingToday() {
   const navigate = useNavigate();
   const { profile } = useUser();
-  const [coachingProfile, setCoachingProfile] = useState(null);
-  const [morningCheckin, setMorningCheckin] = useState(null);
-  const [eveningCheckin, setEveningCheckin] = useState(null);
-  const [activeCommitments, setActiveCommitments] = useState([]);
+  const [rec, setRec] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [checkinForm, setCheckinForm] = useState({ type: null });
-  const [saving, setSaving] = useState(false);
-
-  const today = new Date().toISOString().split('T')[0];
-  const hour = new Date().getHours();
-  const isEvening = hour >= 17;
+  const [activeCommitment, setActiveCommitment] = useState(null);
 
   useEffect(() => {
-    fetchData();
+    const load = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const recommendation = await getRecommendation(user.id);
+      setRec(recommendation);
+
+      // Get one active commitment for the "next move" block
+      const { data: commits } = await supabase
+        .from('commitments')
+        .select('id, title, status, due_date')
+        .eq('user_id', user.id)
+        .in('status', ['planned', 'in_progress'])
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (commits?.length) setActiveCommitment(commits[0]);
+
+      setLoading(false);
+    };
+    load();
   }, []);
 
-  const fetchData = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const [profileRes, morningRes, eveningRes, commitmentsRes] = await Promise.all([
-      supabase.from('coaching_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-      supabase.from('daily_checkins').select('*').eq('user_id', user.id).eq('checkin_date', today).eq('checkin_type', 'morning').maybeSingle(),
-      supabase.from('daily_checkins').select('*').eq('user_id', user.id).eq('checkin_date', today).eq('checkin_type', 'evening').maybeSingle(),
-      supabase.from('commitments').select('*').eq('user_id', user.id).in('status', ['planned', 'in_progress']).order('created_at', { ascending: false }).limit(5),
-    ]);
-
-    setCoachingProfile(profileRes.data);
-    setMorningCheckin(morningRes.data);
-    setEveningCheckin(eveningRes.data);
-    setActiveCommitments(commitmentsRes.data || []);
-    setLoading(false);
-  };
-
-  const startCheckin = (type) => {
-    setCheckinForm({
-      type,
-      feeling: '',
-      energy_level: 7,
-      todays_intention: '',
-      obstacle_anticipated: '',
-      if_then_plan: '',
-      evening_win: '',
-      evening_learning: '',
-      evening_self_treatment: '',
-      evening_gratitude: '',
+  const startSession = (duration) => {
+    const params = new URLSearchParams({
+      type: rec.type,
+      opening: rec.opening || '',
+      title: rec.title || '',
+      duration: duration || 'standard',
     });
-  };
-
-  const saveCheckin = async () => {
-    setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    const payload = {
-      user_id: user.id,
-      checkin_date: today,
-      checkin_type: checkinForm.type,
-      feeling: checkinForm.feeling,
-      energy_level: checkinForm.energy_level,
-    };
-
-    if (checkinForm.type === 'morning') {
-      payload.todays_intention = checkinForm.todays_intention;
-      payload.obstacle_anticipated = checkinForm.obstacle_anticipated;
-      payload.if_then_plan = checkinForm.if_then_plan;
-    } else {
-      payload.evening_win = checkinForm.evening_win;
-      payload.evening_learning = checkinForm.evening_learning;
-      payload.evening_self_treatment = checkinForm.evening_self_treatment;
-      payload.evening_gratitude = checkinForm.evening_gratitude;
-    }
-
-    const { error } = await supabase.from('daily_checkins').upsert(payload, {
-      onConflict: 'user_id,checkin_date,checkin_type'
-    });
-
-    if (!error) {
-      setCheckinForm({ type: null });
-      fetchData();
-    }
-    setSaving(false);
+    if (rec.session) params.set('discovery', rec.session);
+    if (rec.commitmentId) params.set('commitmentId', rec.commitmentId);
+    navigate(`/coaching/chat?${params.toString()}`);
   };
 
   if (loading) {
     return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
   }
 
-  const firstName = profile?.display_name?.split(' ')[0] || 'there';
+  const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = profile?.display_name?.split(' ')[0] || 'there';
 
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="Home">
-      {/* Header */}
-      <h1 className="page-title" style={{ fontWeight: 300, fontSize: '1.8rem' }}>
-        {greeting}, <em>{firstName}</em>.
+      {/* Greeting */}
+      <h1 style={{
+        fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.8rem',
+        margin: '0 0 32px', color: 'var(--text)'
+      }}>
+        {greeting}, <em>{firstName}.</em>
       </h1>
 
-      {coachingProfile?.north_star && (
-        <p style={{
-          fontFamily: 'var(--font-serif)', fontSize: '0.95rem', fontWeight: 300,
-          color: 'var(--text-mid)', fontStyle: 'italic', marginBottom: 32, lineHeight: 1.6
+      {/* Recommended session */}
+      <div style={{
+        background: 'var(--text)', color: 'var(--bg)',
+        padding: '32px', borderRadius: 12, marginBottom: 24,
+      }}>
+        {rec.subtitle && (
+          <div style={{
+            fontSize: '0.65rem', fontWeight: 600, letterSpacing: '2px',
+            textTransform: 'uppercase', opacity: 0.5, marginBottom: 12,
+          }}>
+            {rec.subtitle}
+          </div>
+        )}
+        <h2 style={{
+          fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.5rem',
+          margin: '0 0 12px', color: 'var(--bg)',
         }}>
-          {coachingProfile.north_star}
+          {rec.title}
+        </h2>
+
+        {rec.context && (
+          <p style={{
+            fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6,
+            opacity: 0.7, margin: '0 0 20px',
+          }}>
+            {rec.context}
+          </p>
+        )}
+
+        <p style={{
+          fontSize: '0.95rem', fontWeight: 300, lineHeight: 1.6,
+          margin: '0 0 24px', fontStyle: 'italic',
+        }}>
+          "{rec.opening}"
         </p>
-      )}
 
-      {/* PLAY Loop Card */}
-      <div className="card" style={{ background: 'var(--text)', color: 'var(--bg)', padding: '28px 32px', marginBottom: 24 }}>
-        <div className="eyebrow" style={{ color: 'rgba(252,250,247,0.5)', marginBottom: 16 }}>The PLAY Loop</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
-          {PLAY_LOOP.map(p => (
-            <div key={p.letter}>
-              <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', fontWeight: 300, marginBottom: 4 }}>{p.letter}</div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 6 }}>{p.word}</div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 300, opacity: 0.7, lineHeight: 1.4 }}>{p.desc}</div>
-            </div>
-          ))}
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <button onClick={() => startSession('standard')} style={{
+            padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
+            letterSpacing: '2px', textTransform: 'uppercase',
+            background: 'var(--bg)', color: 'var(--text)',
+            border: 'none', cursor: 'pointer', borderRadius: 4,
+          }}>
+            Begin · {rec.duration}
+          </button>
+          <button onClick={() => startSession('short')} style={{
+            padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
+            letterSpacing: '2px', textTransform: 'uppercase',
+            background: 'transparent', color: 'var(--bg)',
+            border: '1px solid rgba(252,250,247,0.3)', cursor: 'pointer', borderRadius: 4,
+          }}>
+            I have {rec.shortDuration}
+          </button>
         </div>
       </div>
 
-      {/* Morning / Evening Check-in */}
-      {checkinForm.type ? (
-        <div className="card" style={{ borderLeft: '3px solid var(--text)', marginBottom: 24 }}>
-          <div className="eyebrow" style={{ marginBottom: 16 }}>
-            {checkinForm.type === 'morning' ? '☀️ Morning Check-in' : '🌙 Evening Reflection'}
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">How are you feeling right now?</label>
-            <textarea className="form-textarea" rows={2} placeholder="Be honest, not evaluative..."
-              value={checkinForm.feeling} onChange={e => setCheckinForm(f => ({ ...f, feeling: e.target.value }))} />
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">Energy level (1–10)</label>
-            <input type="range" min="1" max="10" value={checkinForm.energy_level}
-              onChange={e => setCheckinForm(f => ({ ...f, energy_level: parseInt(e.target.value) }))}
-              style={{ width: '100%' }} />
-            <div style={{ textAlign: 'center', fontSize: '1.2rem', fontFamily: 'var(--font-serif)' }}>{checkinForm.energy_level}</div>
-          </div>
-
-          {checkinForm.type === 'morning' ? (
-            <>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">Today's one meaningful action</label>
-                <textarea className="form-textarea" rows={2} placeholder="What is the one thing that would make today worthwhile?"
-                  value={checkinForm.todays_intention} onChange={e => setCheckinForm(f => ({ ...f, todays_intention: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">Possible obstacle</label>
-                <textarea className="form-textarea" rows={2} placeholder="What might get in the way?"
-                  value={checkinForm.obstacle_anticipated} onChange={e => setCheckinForm(f => ({ ...f, obstacle_anticipated: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">If that happens, I will...</label>
-                <textarea className="form-textarea" rows={2} placeholder="Your if-then plan"
-                  value={checkinForm.if_then_plan} onChange={e => setCheckinForm(f => ({ ...f, if_then_plan: e.target.value }))} />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">Today's small win</label>
-                <textarea className="form-textarea" rows={2} placeholder="What went well, however small?"
-                  value={checkinForm.evening_win} onChange={e => setCheckinForm(f => ({ ...f, evening_win: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">What did I learn?</label>
-                <textarea className="form-textarea" rows={2} placeholder="Something I noticed about myself..."
-                  value={checkinForm.evening_learning} onChange={e => setCheckinForm(f => ({ ...f, evening_learning: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">How did I treat myself today?</label>
-                <textarea className="form-textarea" rows={2} placeholder="Was I harsh or compassionate with myself?"
-                  value={checkinForm.evening_self_treatment} onChange={e => setCheckinForm(f => ({ ...f, evening_self_treatment: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">One thing I appreciate today</label>
-                <textarea className="form-textarea" rows={2} placeholder="Independent of achievement..."
-                  value={checkinForm.evening_gratitude} onChange={e => setCheckinForm(f => ({ ...f, evening_gratitude: e.target.value }))} />
-              </div>
-            </>
-          )}
-
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button className="btn-primary" onClick={saveCheckin} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn-secondary" onClick={() => setCheckinForm({ type: null })}>Cancel</button>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
-          {!morningCheckin && (
-            <button className="btn-primary" onClick={() => startCheckin('morning')} style={{ flex: 1 }}>
-              ☀️ Morning Check-in
-            </button>
-          )}
-          {morningCheckin && !isEvening && (
-            <div className="card" style={{ flex: 1, padding: '16px 20px' }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>Today's intention</div>
-              <p style={{ fontSize: '0.9rem', fontWeight: 300, margin: 0 }}>{morningCheckin.todays_intention || 'Set this morning'}</p>
+      {/* Active commitment / next move */}
+      {activeCommitment && (
+        <div style={{
+          padding: '16px 20px', border: '1px solid var(--border)',
+          borderRadius: 8, marginBottom: 16,
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        }}>
+          <div>
+            <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>
+              Your next move
             </div>
-          )}
-          {isEvening && !eveningCheckin && (
-            <button className="btn-primary" onClick={() => startCheckin('evening')} style={{ flex: 1 }}>
-              🌙 Evening Reflection
+            <div style={{ fontSize: '0.9rem', fontWeight: 400 }}>{activeCommitment.title}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '6px 12px' }}
+              onClick={() => startSession('short')}>
+              Discuss
             </button>
-          )}
-          {eveningCheckin && (
-            <div className="card" style={{ flex: 1, padding: '16px 20px' }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--success)', marginBottom: 8 }}>✓ Day complete</div>
-              <p style={{ fontSize: '0.9rem', fontWeight: 300, margin: 0 }}>{eveningCheckin.evening_win || 'Reflected'}</p>
-            </div>
-          )}
+            <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '6px 12px' }}
+              onClick={async () => {
+                await supabase.from('commitments').update({ status: 'completed' }).eq('id', activeCommitment.id);
+                setActiveCommitment(null);
+              }}>
+              Done
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Talk to Coach */}
-      <div className="card" style={{ cursor: 'pointer', borderLeft: '3px solid var(--text)', marginBottom: 24 }}
-        onClick={() => navigate('/coaching/chat')}>
-        <div className="eyebrow" style={{ marginBottom: 8 }}>AI Coach</div>
-        <h2 className="card-title" style={{ fontSize: '1.2rem' }}>Talk to my coach</h2>
-        <p className="card-meta">A difficult situation, a decision, a recurring reaction, or a weekly review.</p>
+      {/* Secondary actions */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 32 }}>
+        <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}
+          onClick={() => navigate('/coaching/chat?type=open&opening=What+is+on+your+mind?')}>
+          Talk about something else
+        </button>
+        <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}
+          onClick={() => {}}>
+          Pause for today
+        </button>
       </div>
 
-      {/* Active Commitments */}
-      {activeCommitments.length > 0 && (
-        <div style={{ marginBottom: 24 }}>
-          <div className="eyebrow" style={{ marginBottom: 12 }}>Active Commitments</div>
-          {activeCommitments.map(c => (
-            <div key={c.id} className="card" style={{ padding: '16px 20px', marginBottom: 8, cursor: 'pointer' }}
-              onClick={() => navigate('/coaching/commitments')}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 400 }}>{c.title}</span>
-                <span className={`badge ${c.status === 'in_progress' ? 'badge-active' : ''}`} style={{ fontSize: '0.6rem' }}>
-                  {c.status.replace('_', ' ')}
-                </span>
-              </div>
-              {c.life_area && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 4 }}>{c.life_area}</div>}
-            </div>
-          ))}
+      {/* Discreet records link */}
+      <div style={{ textAlign: 'center', paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+        <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)' }}>
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/profile')}>My coaching records</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/beliefs')}>Beliefs</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/commitments')}>Commitments</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
         </div>
-      )}
-
-      {/* Quick Links */}
-      <div className="eyebrow" style={{ marginBottom: 12 }}>My Tools</div>
-      <div className="card" style={{ padding: 0 }}>
-        {[
-          { label: 'Belief Register', path: '/coaching/beliefs', icon: '🔍' },
-          { label: 'Experience Journal', path: '/coaching/journal', icon: '📓' },
-          { label: 'Commitments', path: '/coaching/commitments', icon: '🎯' },
-          { label: 'My Life', path: '/coaching/profile', icon: '🧭' },
-          { label: 'Weekly Review', path: '/coaching/review', icon: '📊' },
-        ].map((item, i) => (
-          <div key={item.path}
-            className="doc-item"
-            style={{
-              padding: '16px 24px', cursor: 'pointer',
-              borderBottom: i < 4 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-            }}
-            onClick={() => navigate(item.path)}>
-            <span className="doc-name">{item.icon} {item.label}</span>
-            <span className="doc-action">→</span>
-          </div>
-        ))}
+        <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 8 }}>
+          Your coach is AI. You decide what to explore and what is remembered. This is not therapy.
+        </div>
       </div>
     </Layout>
   );
