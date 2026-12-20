@@ -70,19 +70,18 @@ serve(async (req) => {
       instructions += `\n\nParticipant context: ${JSON.stringify(profile)}`
     }
 
-    // Create ephemeral token via OpenAI REST API
-    const response = await fetch('https://api.openai.com/v1/realtime/sessions', {
+    // Create ephemeral client secret via OpenAI GA endpoint
+    const response = await fetch('https://api.openai.com/v1/realtime/client_secrets', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${openaiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-realtime-2',
-        voice: 'ash',
-        instructions,
-        input_audio_transcription: {
-          model: 'whisper-1',
+        session: {
+          model: 'gpt-realtime-2',
+          type: 'realtime',
+          instructions,
         },
       }),
     })
@@ -117,8 +116,9 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        client_secret: data.client_secret,
-        session_id: data.id,
+        client_secret: { value: data.value },
+        session_id: data.session?.id,
+        expires_at: data.expires_at,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
