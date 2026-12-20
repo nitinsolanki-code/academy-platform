@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { ConversationProvider } from '@elevenlabs/react';
 import { supabase, config } from './services/supabase';
 import { useUser } from './hooks/useUser';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -144,6 +145,7 @@ function AuthenticatedApp() {
   }
 
   return (
+    <ConversationProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/program/:programId" element={<Dashboard />} />
@@ -183,6 +185,7 @@ function AuthenticatedApp() {
       <Route path="/coaching/profile" element={<CoachingProfile />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </ConversationProvider>
   );
 }
 

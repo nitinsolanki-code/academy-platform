@@ -78,7 +78,7 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-realtime-preview',
+        model: 'gpt-4o-realtime-preview-2024-12-17',
         voice: 'ash',
         instructions,
         input_audio_transcription: {
@@ -87,12 +87,30 @@ serve(async (req) => {
       }),
     })
 
-    const data = await response.json()
+    // Handle non-JSON responses
+    const responseText = await response.text()
+    console.log('OpenAI response status:', response.status, 'body:', responseText.substring(0, 500))
 
     if (!response.ok) {
-      console.error('OpenAI session error:', JSON.stringify(data))
+      let errorMsg = responseText
+      try {
+        const errorData = JSON.parse(responseText)
+        errorMsg = errorData.error?.message || responseText
+      } catch {}
+      console.error('OpenAI session error:', errorMsg)
       return new Response(
-        JSON.stringify({ error: data.error?.message || 'Failed to create session' }),
+        JSON.stringify({ error: errorMsg }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    let data
+    try {
+      data = JSON.parse(responseText)
+    } catch {
+      console.error('Failed to parse OpenAI response:', responseText)
+      return new Response(
+        JSON.stringify({ error: 'Invalid response from OpenAI' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
