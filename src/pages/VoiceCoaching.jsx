@@ -94,13 +94,109 @@ export default function VoiceCoaching() {
     return prompt;
   };
 
-  // Start ElevenLabs session
+  const peerConnectionRef = useRef(null);
+  const audioElementRef = useRef(null);
+  const [openaiSpeaking, setOpenaiSpeaking] = useState(false);
+
+  // Start session — route by provider
   const startSession = async () => {
+    if (provider === 'openai') {
+      await startOpenAI();
+    } else {
+      await startElevenLabs();
+    }
+  };
+
+  // === OpenAI Realtime WebRTC ===
+  const startOpenAI = async () => {
     try {
-      // Request microphone permission
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      // Get signed URL from our edge function
+      const tokenResponse = await supabase.functions.invoke('realtime-token', {
+        body: {
+          sessionType,
+          discoveryNum,
+          duration,
+          profile: coachingProfile ? {
+            vision: coachingProfile.vision,
+            identity: coachingProfile.identity_statement,
+            northStar: coachingProfile.north_star,
+            values: coachingProfile.values,
+          } : null,
+        },
+      });
+
+      if (tokenResponse.error || tokenResponse.data?.error) {
+        throw new Error(tokenResponse.data?.error || 'Failed to get session token');
+      }
+
+      const { client_secret } = tokenResponse.data;
+      const pc = new RTCPeerConnection();
+      peerConnectionRef.current = pc;
+
+      const audioEl = document.createElement('audio');
+      audioEl.autoplay = true;
+      audioElementRef.current = audioEl;
+
+      pc.ontrack = (event) => {
+        audioEl.srcObject = event.streams[0];
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+
+      const dc = pc.createDataChannel('oai-events');
+
+      dc.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'response.audio.started') setOpenaiSpeaking(true);
+          if (msg.type === 'response.done') setOpenaiSpeaking(false);
+          if (msg.type === 'input_audio_buffer.speech_started') setOpenaiSpeaking(false);
+        } catch {}
+      };
+
+      dc.onopen = () => {
+        setIsSessionActive(true);
+        if (opening) {
+          dc.send(JSON.stringify({
+            type: 'response.create',
+            response: {
+              modalities: ['text', 'audio'],
+              instructions: `Start by saying this naturally: "${opening}"`,
+            }
+          }));
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      const sdpResponse = await fetch('https://api.openai.com/v1/realtime?model=gpt-realtime-2', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${client_secret.value}`,
+          'Content-Type': 'application/sdp',
+        },
+        body: offer.sdp,
+      });
+
+      if (!sdpResponse.ok) throw new Error('Failed to connect to OpenAI Realtime');
+
+      const answer = { type: 'answer', sdp: await sdpResponse.text() };
+      await pc.setRemoteDescription(answer);
+
+    } catch (err) {
+      console.error('OpenAI connection error:', err);
+      setIsSessionActive(false);
+    }
+  };
+
+  // === ElevenLabs ===
+  const startElevenLabs = async () => {
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+
       const agentResponse = await supabase.functions.invoke('elevenlabs-agent', {
         body: {
           systemPrompt: buildPrompt(),
@@ -112,17 +208,8 @@ export default function VoiceCoaching() {
 
       if (agentResponse.error || agentResponse.data?.error) {
         console.error('Agent creation failed:', agentResponse.data?.error);
-        // Fallback: try with just the agent ID if we have one
         if (agentResponse.data?.agent_id) {
-          await conversation.startSession({
-            agentId: agentResponse.data.agent_id,
-            overrides: {
-              agent: {
-                prompt: { prompt: buildPrompt() },
-                firstMessage: opening || "Welcome. Let's begin today's session.",
-              },
-            },
-          });
+          await conversation.startSession({ agentId: agentResponse.data.agent_id });
           return;
         }
         throw new Error(agentResponse.data?.error || 'Failed to create agent');
@@ -133,31 +220,35 @@ export default function VoiceCoaching() {
       if (signed_url) {
         await conversation.startSession({ signedUrl: signed_url });
       } else if (agent_id) {
-        await conversation.startSession({
-          agentId: agent_id,
-          overrides: {
-            agent: {
-              prompt: { prompt: buildPrompt() },
-              firstMessage: opening || "Welcome. Let's begin today's session.",
-            },
-          },
-        });
+        await conversation.startSession({ agentId: agent_id });
       }
     } catch (err) {
-      console.error('Start session error:', err);
+      console.error('ElevenLabs start error:', err);
     }
   };
 
-  // End session and save transcript
+  // End session
   const endSession = async () => {
-    await conversation.endSession();
+    if (provider === 'openai') {
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+        peerConnectionRef.current = null;
+      }
+      if (audioElementRef.current) {
+        audioElementRef.current.srcObject = null;
+      }
+    } else {
+      await conversation.endSession();
+    }
     clearInterval(timerRef.current);
     setIsSessionActive(false);
     navigate('/coaching');
   };
 
-  const isSpeaking = conversation.isSpeaking;
-  const status = conversation.status; // 'connected', 'disconnected', 'connecting'
+  const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
+  const status = provider === 'openai'
+    ? (isSessionActive ? 'connected' : 'disconnected')
+    : conversation.status;
 
   return (
     <Layout userName={profile?.display_name}>
@@ -173,7 +264,7 @@ export default function VoiceCoaching() {
 
         {isSessionActive && (
           <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32 }}>
-            {formatTime(elapsedTime)} · ElevenLabs
+            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
           </div>
         )}
 
