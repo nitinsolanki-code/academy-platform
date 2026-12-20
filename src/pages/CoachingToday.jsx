@@ -29,7 +29,7 @@ async function getRecommendation(userId) {
   // 4. Check weekly review status
   const { data: lastReview } = await supabase
     .from('weekly_reviews')
-    .select('created_at, week_number')
+    .select('created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(1);
@@ -41,35 +41,23 @@ async function getRecommendation(userId) {
   // 5. Check active commitments
   const { data: activeCommitments } = await supabase
     .from('commitments')
-    .select('id, title, due_date, status, learning')
+    .select('*')
     .eq('user_id', userId)
     .in('status', ['planned', 'in_progress'])
-    .order('due_date', { ascending: true })
-    .limit(3);
+    .order('due_date', { ascending: true });
 
-  // 6. Check last approved insight
-  const { data: lastInsight } = await supabase
-    .from('coaching_messages')
-    .select('content, created_at, session_mode')
-    .eq('user_id', userId)
-    .eq('role', 'assistant')
-    .order('created_at', { ascending: false })
-    .limit(1);
-
-  // 7. Get current module
-  const currentWeek = lastReview?.[0]?.week_number
-    ? lastReview[0].week_number + 1
-    : 1;
+  // 6. Get current module
+  const currentWeek = Math.min(12, Math.max(1,
+    Math.ceil((Date.now() - new Date('2027-01-06').getTime()) / (7 * 86400000))
+  ));
   const { data: currentModule } = await supabase
     .from('coaching_modules')
     .select('*')
-    .eq('week_number', Math.min(currentWeek, 12))
+    .eq('week_number', Math.max(1, Math.min(12, currentWeek)))
     .maybeSingle();
 
-  // --- PRIORITY RULES ---
-
-  // No profile at all → first discovery
-  if (!profile) {
+  // Priority 1: First-time user → Discovery Session 1
+  if (!profile && discoverySession === 0) {
     return {
       type: 'discovery',
       session: 1,
@@ -82,21 +70,24 @@ async function getRecommendation(userId) {
     };
   }
 
-  // Discovery incomplete → next discovery milestone
+  // Priority 2: Incomplete discovery
   if (!discoveryComplete && discoverySession < 6) {
     const nextSession = discoverySession + 1;
-    const discoveryTitles = [
-      '', 'Understanding you', 'Identity and self-image', 'Potential and internal interference',
-      'Success and failure', 'Personal power and action', 'Your transformation strategy'
-    ];
+    const discoveryTitles = {
+      2: 'Identity and self-image',
+      3: 'Internal interference',
+      4: 'Success and failure',
+      5: 'Personal power',
+      6: 'Transformation strategy',
+    };
     const discoveryOpenings = [
       '',
       'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?',
-      'You described wanting to feel powerful and confident. What would a genuinely confident version of you do differently in an ordinary business or social situation?',
-      'You mentioned that you sometimes beat yourself in tennis more than the opponent beats you. Can you walk me through a specific moment where that happened?',
-      'When an opportunity doesn\'t work out, what do you tend to conclude about the decision, and what do you conclude about yourself?',
-      'What meaningful action are you not taking right now, where the barrier might be uncertainty rather than lack of ability or resources?',
-      'Based on our conversations, here are the areas you said you want to develop. Which feels most consequential now, and what have I misunderstood?',
+      'When do you feel most naturally confident — without having to try?',
+      'Think of a time when you were performing well and then something knocked you off. What happened to your attention?',
+      'Tell me about a setback that still bothers you. What happened, and what did you make it mean about you?',
+      'What is one meaningful action you have been avoiding? What do you think would actually happen if you did it?',
+      'Looking at what we have explored together — what matters most to you right now?',
     ];
     return {
       type: 'discovery',
@@ -110,7 +101,7 @@ async function getRecommendation(userId) {
     };
   }
 
-  // Weekly review due (7+ days since last)
+  // Weekly review due
   if (daysSinceReview === null || daysSinceReview >= 7) {
     return {
       type: 'weekly_review',
@@ -123,7 +114,7 @@ async function getRecommendation(userId) {
     };
   }
 
-  // Active experiment due or not yet discussed
+  // Active experiment due
   const dueCommitment = activeCommitments?.find(c => {
     if (!c.due_date) return !c.learning;
     return new Date(c.due_date) <= new Date() && !c.learning;
@@ -180,6 +171,8 @@ export default function CoachingToday() {
   const [rec, setRec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeCommitment, setActiveCommitment] = useState(null);
+  const [showModeSelect, setShowModeSelect] = useState(false);
+  const [pendingDuration, setPendingDuration] = useState(null);
 
   useEffect(() => {
     const load = async () => {
@@ -188,7 +181,6 @@ export default function CoachingToday() {
       const recommendation = await getRecommendation(user.id);
       setRec(recommendation);
 
-      // Get one active commitment for the "next move" block
       const { data: commits } = await supabase
         .from('commitments')
         .select('id, title, status, due_date')
@@ -203,7 +195,7 @@ export default function CoachingToday() {
     load();
   }, []);
 
-  const startSession = (duration) => {
+  const buildParams = (duration) => {
     const params = new URLSearchParams({
       type: rec.type,
       opening: rec.opening || '',
@@ -212,7 +204,22 @@ export default function CoachingToday() {
     });
     if (rec.session) params.set('discovery', rec.session);
     if (rec.commitmentId) params.set('commitmentId', rec.commitmentId);
-    navigate(`/coaching/chat?${params.toString()}`);
+    return params;
+  };
+
+  const startSession = (duration, mode) => {
+    const params = buildParams(duration);
+    if (mode === 'text') {
+      navigate(`/coaching/chat?${params.toString()}`);
+    } else {
+      params.set('provider', mode); // 'openai' or 'elevenlabs'
+      navigate(`/coaching/voice?${params.toString()}`);
+    }
+  };
+
+  const handleBegin = (duration) => {
+    setPendingDuration(duration);
+    setShowModeSelect(true);
   };
 
   if (loading) {
@@ -269,24 +276,72 @@ export default function CoachingToday() {
           "{rec.opening}"
         </p>
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button onClick={() => startSession('standard')} style={{
-            padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
-            letterSpacing: '2px', textTransform: 'uppercase',
-            background: 'var(--bg)', color: 'var(--text)',
-            border: 'none', cursor: 'pointer', borderRadius: 4,
-          }}>
-            Begin · {rec.duration}
-          </button>
-          <button onClick={() => startSession('short')} style={{
-            padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
-            letterSpacing: '2px', textTransform: 'uppercase',
-            background: 'transparent', color: 'var(--bg)',
-            border: '1px solid rgba(252,250,247,0.3)', cursor: 'pointer', borderRadius: 4,
-          }}>
-            I have {rec.shortDuration}
-          </button>
-        </div>
+        {!showModeSelect ? (
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button onClick={() => handleBegin('standard')} style={{
+              padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
+              letterSpacing: '2px', textTransform: 'uppercase',
+              background: 'var(--bg)', color: 'var(--text)',
+              border: 'none', cursor: 'pointer', borderRadius: 4,
+            }}>
+              Begin · {rec.duration}
+            </button>
+            <button onClick={() => handleBegin('short')} style={{
+              padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
+              letterSpacing: '2px', textTransform: 'uppercase',
+              background: 'transparent', color: 'var(--bg)',
+              border: '1px solid rgba(252,250,247,0.3)', cursor: 'pointer', borderRadius: 4,
+            }}>
+              I have {rec.shortDuration}
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div style={{
+              fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+              textTransform: 'uppercase', opacity: 0.5, marginBottom: 12,
+            }}>
+              How would you like to coach?
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button onClick={() => startSession(pendingDuration, 'openai')} style={{
+                padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
+                letterSpacing: '1.5px', textTransform: 'uppercase',
+                background: 'var(--bg)', color: 'var(--text)',
+                border: 'none', cursor: 'pointer', borderRadius: 4,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span style={{ fontSize: '1.1rem' }}>🎙</span> Voice · OpenAI
+              </button>
+              <button onClick={() => startSession(pendingDuration, 'elevenlabs')} style={{
+                padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
+                letterSpacing: '1.5px', textTransform: 'uppercase',
+                background: 'var(--bg)', color: 'var(--text)',
+                border: 'none', cursor: 'pointer', borderRadius: 4,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span style={{ fontSize: '1.1rem' }}>🎙</span> Voice · ElevenLabs
+              </button>
+              <button onClick={() => startSession(pendingDuration, 'text')} style={{
+                padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
+                letterSpacing: '1.5px', textTransform: 'uppercase',
+                background: 'transparent', color: 'var(--bg)',
+                border: '1px solid rgba(252,250,247,0.3)', cursor: 'pointer', borderRadius: 4,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span style={{ fontSize: '1.1rem' }}>💬</span> Text
+              </button>
+            </div>
+            <button onClick={() => setShowModeSelect(false)} style={{
+              marginTop: 12, padding: '6px 12px', fontSize: '0.65rem',
+              background: 'transparent', color: 'rgba(252,250,247,0.4)',
+              border: 'none', cursor: 'pointer', textTransform: 'uppercase',
+              letterSpacing: '1px',
+            }}>
+              Back
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Active commitment / next move */}
@@ -304,7 +359,7 @@ export default function CoachingToday() {
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '6px 12px' }}
-              onClick={() => startSession('short')}>
+              onClick={() => handleBegin('short')}>
               Discuss
             </button>
             <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '6px 12px' }}
@@ -321,7 +376,16 @@ export default function CoachingToday() {
       {/* Secondary actions */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 32 }}>
         <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}
-          onClick={() => navigate('/coaching/chat?type=open&opening=What+is+on+your+mind?')}>
+          onClick={() => {
+            setPendingDuration('standard');
+            const params = new URLSearchParams({
+              type: 'open',
+              opening: 'What is on your mind?',
+              title: 'Open conversation',
+              duration: 'standard',
+            });
+            navigate(`/coaching/chat?${params.toString()}`);
+          }}>
           Talk about something else
         </button>
         <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}

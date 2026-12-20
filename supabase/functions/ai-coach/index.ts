@@ -97,7 +97,7 @@ serve(async (req) => {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-4-6',
         max_tokens: 1024,
         system: fullSystem,
         messages: conversationMessages,
@@ -105,6 +105,20 @@ serve(async (req) => {
     })
 
     const data = await response.json()
+
+    // If the API returned an error, return it for debugging
+    if (data.error) {
+      console.error('Anthropic API error:', JSON.stringify(data.error))
+      return new Response(
+        JSON.stringify({
+          response: `Coach is temporarily unavailable: ${data.error.message || 'unknown error'}`,
+          drafts: [],
+          session_status: 'error',
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     let aiText = data.content?.[0]?.text || "I'm here. Tell me more."
 
     // Parse drafts from response if present

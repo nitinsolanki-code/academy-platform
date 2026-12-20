@@ -40,6 +40,7 @@ import BeliefRegister from './pages/BeliefRegister';
 import CoachingJournal from './pages/CoachingJournal';
 import Commitments from './pages/Commitments';
 import CoachingProfile from './pages/CoachingProfile';
+import VoiceCoaching from './pages/VoiceCoaching';
 
 function Unauthorized() {
   const handleLogout = async () => {
@@ -175,6 +176,7 @@ function AuthenticatedApp() {
       {/* Personal Mastery / Coaching */}
       <Route path="/coaching" element={<CoachingToday />} />
       <Route path="/coaching/chat" element={<CoachingChat />} />
+      <Route path="/coaching/voice" element={<VoiceCoaching />} />
       <Route path="/coaching/beliefs" element={<BeliefRegister />} />
       <Route path="/coaching/journal" element={<CoachingJournal />} />
       <Route path="/coaching/commitments" element={<Commitments />} />
