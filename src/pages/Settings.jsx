@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import CoachConfig from '../components/CoachConfig';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -137,6 +138,14 @@ export default function Settings() {
       {/* Danger zone */}
       <div className="card" style={{ borderColor: 'var(--error)' }}>
         <div className="eyebrow" style={{ marginBottom: 16, color: 'var(--error)' }}>Account</div>
+        {/* Coach Configuration — only for nitin@solanki.co */}
+        {user?.email === 'nitin@solanki.co' && (
+          <div style={{ marginBottom: 40 }}>
+            <div style={{ height: 1, background: 'var(--border)', margin: '32px 0' }} />
+            <CoachConfig />
+          </div>
+        )}
+
         <button onClick={async () => { await supabase.auth.signOut(); navigate('/'); }}
           style={{
             padding: '10px 24px', fontSize: '0.7rem', fontWeight: 500,
