@@ -473,7 +473,34 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     await generateSummary();
   };
 
-  const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
+  // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
+  const lastMessageRef = useRef(null);
+  useEffect(() => {
+    if (provider !== 'elevenlabs' || !conversation.message) return;
+    const msg = conversation.message;
+    // Avoid duplicates
+    if (JSON.stringify(msg) === JSON.stringify(lastMessageRef.current)) return;
+    lastMessageRef.current = msg;
+    console.log('ElevenLabs conversation.message:', JSON.stringify(msg)?.substring(0, 300));
+    // Try to extract transcript from whatever format the message is
+    if (typeof msg === 'string') {
+      transcriptRef.current.push({ role: 'assistant', content: msg, timestamp: Date.now() });
+    } else if (msg?.message) {
+      transcriptRef.current.push({
+        role: msg.source === 'user' ? 'user' : 'assistant',
+        content: msg.message,
+        timestamp: Date.now(),
+      });
+    } else if (msg?.content) {
+      transcriptRef.current.push({
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        content: msg.content,
+        timestamp: Date.now(),
+      });
+    }
+  }, [conversation.message, provider]);
+
+    const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
   const status = provider === 'openai'
     ? (isSessionActive ? 'connected' : 'disconnected')
     : conversation.status;
