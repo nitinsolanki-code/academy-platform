@@ -37,7 +37,7 @@ serve(async (req) => {
   }
 
   try {
-    const { sessionType, discoveryNum, profile, duration } = await req.json()
+    const { sessionType, discoveryNum, profile, duration, pastContext } = await req.json()
 
     const openaiKey = Deno.env.get('OPENAI_API_KEY')
     if (!openaiKey) {
@@ -67,7 +67,15 @@ serve(async (req) => {
     }
 
     if (profile) {
-      instructions += `\n\nParticipant context: ${JSON.stringify(profile)}`
+      instructions += `\n\nPARTICIPANT PROFILE:`
+      if (profile.vision) instructions += `\nVision: ${profile.vision}`
+      if (profile.identity) instructions += `\nIdentity: ${profile.identity}`
+      if (profile.northStar) instructions += `\nNorth Star: ${profile.northStar}`
+      if (profile.values?.length) instructions += `\nValues: ${profile.values.join(', ')}`
+    }
+
+    if (pastContext) {
+      instructions += `\n\n${pastContext}`
     }
 
     // Create ephemeral client secret via OpenAI GA endpoint

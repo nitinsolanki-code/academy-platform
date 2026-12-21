@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useConversation } from '@elevenlabs/react';
 import Layout from '../components/Layout';
@@ -21,7 +21,14 @@ export default function VoiceCoaching() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [coachingProfile, setCoachingProfile] = useState(null);
+  const [pastContext, setPastContext] = useState('');
+  const [showSummary, setShowSummary] = useState(false);
+  const [summary, setSummary] = useState('');
+  const [generatingSummary, setGeneratingSummary] = useState(false);
   const timerRef = useRef(null);
+
+  // Transcript collection
+  const transcriptRef = useRef([]);
 
   // ElevenLabs conversation hook
   const conversation = useConversation({
@@ -31,26 +38,63 @@ export default function VoiceCoaching() {
     },
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
-      setIsSessionActive(false);
     },
     onError: (error) => {
       console.error('ElevenLabs error:', error);
     },
     onMessage: (message) => {
-      console.log('ElevenLabs message:', message);
+      // Capture transcript from ElevenLabs
+      if (message?.role && message?.content) {
+        transcriptRef.current.push({
+          role: message.role === 'agent' ? 'assistant' : 'user',
+          content: message.content,
+          timestamp: Date.now(),
+        });
+      }
     },
   });
 
-  // Load coaching profile
+  // Load coaching profile + past sessions
   useEffect(() => {
-    const loadProfile = async () => {
+    const loadContext = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase.from('coaching_profiles').select('*').eq('user_id', user.id).maybeSingle();
-        setCoachingProfile(data);
+      if (!user) return;
+
+      // Load profile
+      const { data: profileData } = await supabase
+        .from('coaching_profiles').select('*')
+        .eq('user_id', user.id).maybeSingle();
+      setCoachingProfile(profileData);
+
+      // Load last 3 sessions for context
+      const { data: recentMessages } = await supabase
+        .from('coaching_messages')
+        .select('role, content, session_id, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      if (recentMessages?.length) {
+        // Group by session, take last 3 sessions
+        const sessions = {};
+        for (const msg of recentMessages) {
+          if (!sessions[msg.session_id]) sessions[msg.session_id] = [];
+          sessions[msg.session_id].push(msg);
+        }
+        const sessionKeys = Object.keys(sessions).slice(0, 3);
+        let context = 'RECENT SESSION HISTORY (for continuity):\n';
+        for (const key of sessionKeys) {
+          const msgs = sessions[key].reverse();
+          const date = new Date(msgs[0].created_at).toLocaleDateString();
+          context += `\n--- Session ${date} ---\n`;
+          for (const m of msgs.slice(0, 6)) {
+            context += `${m.role === 'user' ? 'Participant' : 'Coach'}: ${m.content.substring(0, 200)}\n`;
+          }
+        }
+        setPastContext(context);
       }
     };
-    loadProfile();
+    loadContext();
   }, []);
 
   // Timer
@@ -67,28 +111,44 @@ export default function VoiceCoaching() {
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
-  // Build coaching system prompt for overrides
+  // Build coaching system prompt
   const buildPrompt = () => {
-    let prompt = `You are the Personal Mastery coach in Solanki Academy. Be direct, respectful, warm and constructively skeptical. Lead the interaction. Ask one focused question at a time. Keep responses conversational — speak naturally, no lists or markdown. Use PLAY flexibly: Pause (notice), Look (facts vs story), Act (one next move), Yield (review without judgment).`;
+    let prompt = `You are the Personal Mastery coach in Solanki Academy. Be direct, respectful, warm and constructively skeptical. Lead the interaction. Ask one focused question at a time. Keep responses conversational — speak naturally, no lists or markdown. Use PLAY flexibly: Pause (notice), Look (facts vs story), Act (one next move), Yield (review without judgment).
+
+When a belief/pattern appears: quote what the participant said, label it as hypothesis, ask if it fits, look for evidence both ways, propose a manageable experiment. Never diagnose, infer childhood causes, or label skepticism as resistance.
+
+Do not promise healing, manifestation, money, or a partner. For legal/financial/medical matters, separate reflection from professional support.
+
+You are speaking out loud in a voice conversation. Keep responses concise and natural — like a real coaching session. Speak in complete but short sentences.`;
 
     if (sessionType === 'discovery') {
       const prompts = {
-        '1': ` This is Discovery Session 1: Understanding the participant. Ask what transformation would look like in behavior and experience, not just external results.`,
-        '2': ` Discovery Session 2: Identity and self-image. Explore self-concept vs observable behavior.`,
-        '3': ` Discovery Session 3: Potential and internal interference. Separate event from interpretation.`,
-        '4': ` Discovery Session 4: Success and failure. How does the participant evaluate setbacks?`,
-        '5': ` Discovery Session 5: Personal power and action. What meaningful action is being avoided?`,
-        '6': ` Discovery Session 6: Transformation strategy. Synthesize findings and agree priorities.`,
+        '1': `\n\nThis is Discovery Session 1: Understanding the participant. Ask what transformation would look like in behavior and experience, not just external results.`,
+        '2': `\n\nDiscovery Session 2: Identity and self-image. Explore self-concept vs observable behavior.`,
+        '3': `\n\nDiscovery Session 3: Potential and internal interference. Separate event from interpretation.`,
+        '4': `\n\nDiscovery Session 4: Success and failure. How does the participant evaluate setbacks?`,
+        '5': `\n\nDiscovery Session 5: Personal power and action. What meaningful action is being avoided?`,
+        '6': `\n\nDiscovery Session 6: Transformation strategy. Synthesize findings and agree priorities.`,
       };
       prompt += prompts[discoveryNum] || prompts['1'];
     }
 
     if (duration === 'short') {
-      prompt += ` This is a short session (5 minutes). Be concise. One question, one insight, one action.`;
+      prompt += `\n\nThis is a short session (5 minutes). Be concise. One question, one insight, one action. Wrap up naturally after 3-4 exchanges.`;
     }
 
-    if (coachingProfile?.vision) {
-      prompt += ` Participant context: vision: ${coachingProfile.vision}, values: ${JSON.stringify(coachingProfile.values || [])}`;
+    // Inject coaching profile
+    if (coachingProfile) {
+      prompt += `\n\nPARTICIPANT PROFILE:`;
+      if (coachingProfile.vision) prompt += `\nVision: ${coachingProfile.vision}`;
+      if (coachingProfile.identity_statement) prompt += `\nIdentity: ${coachingProfile.identity_statement}`;
+      if (coachingProfile.north_star) prompt += `\nNorth Star: ${coachingProfile.north_star}`;
+      if (coachingProfile.values?.length) prompt += `\nValues: ${coachingProfile.values.join(', ')}`;
+    }
+
+    // Inject past session context
+    if (pastContext) {
+      prompt += `\n\n${pastContext}`;
     }
 
     return prompt;
@@ -96,6 +156,7 @@ export default function VoiceCoaching() {
 
   const peerConnectionRef = useRef(null);
   const audioElementRef = useRef(null);
+  const dataChannelRef = useRef(null);
   const [openaiSpeaking, setOpenaiSpeaking] = useState(false);
 
   // Start session — route by provider
@@ -117,6 +178,7 @@ export default function VoiceCoaching() {
           sessionType,
           discoveryNum,
           duration,
+          pastContext: pastContext || null,
           profile: coachingProfile ? {
             vision: coachingProfile.vision,
             identity: coachingProfile.identity_statement,
@@ -146,13 +208,32 @@ export default function VoiceCoaching() {
       stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
       const dc = pc.createDataChannel('oai-events');
+      dataChannelRef.current = dc;
 
       dc.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
+          // Track speaking state
           if (msg.type === 'response.audio.started') setOpenaiSpeaking(true);
           if (msg.type === 'response.done') setOpenaiSpeaking(false);
           if (msg.type === 'input_audio_buffer.speech_started') setOpenaiSpeaking(false);
+
+          // Capture transcripts
+          if (msg.type === 'conversation.item.input_audio_transcription.completed') {
+            transcriptRef.current.push({
+              role: 'user',
+              content: msg.transcript || '',
+              timestamp: Date.now(),
+            });
+          }
+          if (msg.type === 'response.audio_transcript.done') {
+            transcriptRef.current.push({
+              role: 'assistant',
+              content: msg.transcript || '',
+              timestamp: Date.now(),
+            });
+          }
         } catch {}
       };
 
@@ -227,8 +308,61 @@ export default function VoiceCoaching() {
     }
   };
 
+  // Save transcript to database
+  const saveTranscript = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user || !transcriptRef.current.length) return;
+
+    const messages = transcriptRef.current.map(t => ({
+      user_id: user.id,
+      session_id: sessionId,
+      role: t.role,
+      content: t.content,
+      session_mode: sessionType,
+    }));
+
+    const { error } = await supabase.from('coaching_messages').insert(messages);
+    if (error) console.error('Failed to save transcript:', error);
+    else console.log(`Saved ${messages.length} transcript messages`);
+  };
+
+  // Generate session summary
+  const generateSummary = async () => {
+    if (!transcriptRef.current.length) {
+      setSummary('No conversation was captured in this session.');
+      return;
+    }
+
+    setGeneratingSummary(true);
+
+    const transcript = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .join('\n');
+
+    try {
+      const response = await supabase.functions.invoke('ai-coach', {
+        body: {
+          messages: [
+            {
+              role: 'system',
+              content: 'Summarize this coaching session in 2-3 sentences. What was the key topic? What insight emerged? What action was identified? Be specific, not generic.',
+            },
+            { role: 'user', content: `Session transcript:\n${transcript}` },
+          ],
+        },
+      });
+
+      setSummary(response.data?.response || 'Session completed.');
+    } catch {
+      setSummary('Session completed. Transcript saved.');
+    } finally {
+      setGeneratingSummary(false);
+    }
+  };
+
   // End session
   const endSession = async () => {
+    // Close connections
     if (provider === 'openai') {
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
@@ -242,13 +376,72 @@ export default function VoiceCoaching() {
     }
     clearInterval(timerRef.current);
     setIsSessionActive(false);
-    navigate('/coaching');
+
+    // Save transcript and show summary
+    await saveTranscript();
+    setShowSummary(true);
+    await generateSummary();
   };
 
   const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
   const status = provider === 'openai'
     ? (isSessionActive ? 'connected' : 'disconnected')
     : conversation.status;
+
+  // Post-session summary screen
+  if (showSummary) {
+    return (
+      <Layout userName={profile?.display_name}>
+        <div style={{
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          minHeight: '60vh', justifyContent: 'center', maxWidth: 520, margin: '0 auto',
+        }}>
+          <div style={{
+            fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16,
+          }}>
+            Session Complete
+          </div>
+
+          <div style={{
+            fontSize: '1.1rem', fontWeight: 300, color: 'var(--text)',
+            marginBottom: 8, textAlign: 'center',
+          }}>
+            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
+          </div>
+
+          <div style={{
+            fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32,
+          }}>
+            {transcriptRef.current.length} exchanges captured
+          </div>
+
+          <div style={{
+            background: 'var(--card-bg, #f7f5f0)', borderRadius: 12, padding: 24,
+            marginBottom: 32, width: '100%', lineHeight: 1.6,
+          }}>
+            {generatingSummary ? (
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>
+                Generating session summary...
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.9rem', color: 'var(--text)' }}>
+                {summary}
+              </div>
+            )}
+          </div>
+
+          <button
+            className="btn-primary"
+            onClick={() => navigate('/coaching')}
+            style={{ padding: '14px 40px', fontSize: '0.85rem' }}
+          >
+            Back to Today
+          </button>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout userName={profile?.display_name}>
