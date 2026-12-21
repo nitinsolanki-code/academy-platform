@@ -138,8 +138,8 @@ export default function Settings() {
       {/* Danger zone */}
       <div className="card" style={{ borderColor: 'var(--error)' }}>
         <div className="eyebrow" style={{ marginBottom: 16, color: 'var(--error)' }}>Account</div>
-        {/* Coach Configuration — only for nitin@solanki.co */}
-        {user?.email === 'nitin@solanki.co' && (
+        {/* Coach Configuration — only for Nitin */}
+        {(user?.email === 'nitin@solanki.co' || user?.email === 'nitin.k.solanki@gmail.com') && (
           <div style={{ marginBottom: 40 }}>
             <div style={{ height: 1, background: 'var(--border)', margin: '32px 0' }} />
             <CoachConfig />
