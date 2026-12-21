@@ -44,6 +44,9 @@ serve(async (req) => {
         agent: {
           prompt: {
             prompt: systemPrompt || 'You are a personal mastery coach.',
+            llm: provider === 'openai' ? (model || 'gpt-5.5') : (model || 'claude-sonnet-4-6'),
+            temperature: 0.7,
+            max_tokens: -1,
           },
           first_message: firstMessage || "Welcome. Let's begin today's coaching session.",
           language: 'en',
@@ -107,6 +110,8 @@ serve(async (req) => {
     }
 
     agentConfig.conversation_config.agent.prompt.prompt = voicePrompt
+    // Ensure LLM model selection carries through even when voicePrompt replaces the system prompt
+    agentConfig.conversation_config.agent.prompt.llm = provider === 'openai' ? (model || 'gpt-5.5') : (model || 'claude-sonnet-4-6')
 
     // Create the agent
     const createResponse = await fetch('https://api.elevenlabs.io/v1/convai/agents/create', {
