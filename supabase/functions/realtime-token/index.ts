@@ -37,7 +37,7 @@ serve(async (req) => {
   }
 
   try {
-    const { sessionType, discoveryNum, profile, duration, pastContext } = await req.json()
+    const { sessionType, discoveryNum, profile, duration, pastContext, intensity, coachingStyle, commitments } = await req.json()
 
     const openaiKey = Deno.env.get('OPENAI_API_KEY')
     if (!openaiKey) {
@@ -62,6 +62,27 @@ serve(async (req) => {
       instructions += discoveryInstructions[discoveryNum] || discoveryInstructions['1']
     }
 
+    // Coaching intensity
+    const intensityMap: Record<string, string> = {
+      gentle: `\n\nCOACHING INTENSITY: Be patient and empathetic. Let them set the pace. Validate before challenging.`,
+      balanced: `\n\nCOACHING INTENSITY: Balance warmth with directness. Validate, then ask the harder question.`,
+      challenging: `\n\nCOACHING INTENSITY: Be direct and intellectually challenging. When you notice comfort-zone behavior, say so. Ask "Is this advancing your objective, or is it a more comfortable activity than what you're avoiding?" Be supportive but do not simply validate everything.`,
+    }
+    if (intensity && intensityMap[intensity]) {
+      instructions += intensityMap[intensity]
+    }
+
+    // Coaching style
+    const styleMap: Record<string, string> = {
+      adaptive: `\n\nCOACHING STYLE: Move between styles as needed — transformational for beliefs, performance for action, spiritual for presence, accountability for commitments.`,
+      performance: `\n\nCOACHING STYLE: Focus on decisions, execution and business performance.`,
+      transformational: `\n\nCOACHING STYLE: Focus on challenging limiting beliefs and expanding perception.`,
+      spiritual: `\n\nCOACHING STYLE: Focus on presence, acceptance and detachment from outcomes.`,
+    }
+    if (coachingStyle && styleMap[coachingStyle]) {
+      instructions += styleMap[coachingStyle]
+    }
+
     if (duration === 'short') {
       instructions += `\n\nThis is a short session (5 minutes). Be concise. One question, one insight, one action. Wrap up naturally after 3-4 exchanges.`
     }
@@ -76,6 +97,13 @@ serve(async (req) => {
 
     if (pastContext) {
       instructions += `\n\n${pastContext}`
+    }
+
+    if (commitments?.length) {
+      instructions += `\n\nACTIVE COMMITMENTS (follow up):`
+      for (const c of commitments.slice(0, 5)) {
+        instructions += `\n- ${c.action || c.content} (${c.life_area || 'general'})`
+      }
     }
 
     // Create ephemeral client secret via OpenAI GA endpoint

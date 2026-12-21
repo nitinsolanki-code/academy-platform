@@ -25,6 +25,8 @@ export default function VoiceCoaching() {
   const [showSummary, setShowSummary] = useState(false);
   const [summary, setSummary] = useState('');
   const [generatingSummary, setGeneratingSummary] = useState(false);
+  const [coachConfig, setCoachConfig] = useState(null);
+  const [commitments, setCommitments] = useState([]);
   const timerRef = useRef(null);
 
   // Transcript collection
@@ -65,6 +67,19 @@ export default function VoiceCoaching() {
         .from('coaching_profiles').select('*')
         .eq('user_id', user.id).maybeSingle();
       setCoachingProfile(profileData);
+
+      // Load coaching config
+      const { data: configData } = await supabase
+        .from('coaching_config').select('*')
+        .eq('user_id', user.id).maybeSingle();
+      if (configData) setCoachConfig(configData);
+
+      // Load active commitments
+      const { data: commitData } = await supabase
+        .from('commitments').select('action, life_area, status')
+        .eq('user_id', user.id).eq('status', 'active')
+        .limit(5);
+      if (commitData) setCommitments(commitData);
 
       // Load last 3 sessions for context
       const { data: recentMessages } = await supabase
@@ -178,7 +193,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           sessionType,
           discoveryNum,
           duration,
+          intensity: coachConfig?.coaching_intensity || 'challenging',
+          coachingStyle: coachConfig?.coaching_style || 'adaptive',
           pastContext: pastContext || null,
+          commitments: commitments || [],
           profile: coachingProfile ? {
             vision: coachingProfile.vision,
             identity: coachingProfile.identity_statement,
@@ -315,6 +333,19 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           firstMessage: opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?",
           sessionType,
           discoveryNum,
+          duration,
+          provider: coachConfig?.ai_provider || 'anthropic',
+          model: coachConfig?.ai_model || '',
+          intensity: coachConfig?.coaching_intensity || 'challenging',
+          coachingStyle: coachConfig?.coaching_style || 'adaptive',
+          profile: coachingProfile ? {
+            vision: coachingProfile.vision,
+            identity: coachingProfile.identity_statement,
+            northStar: coachingProfile.north_star,
+            values: coachingProfile.values,
+          } : null,
+          pastContext: pastContext || null,
+          commitments: commitments || [],
         },
       });
 
