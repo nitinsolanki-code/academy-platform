@@ -472,15 +472,16 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         console.log('Fetching ElevenLabs transcript for:', conversationIdRef.current);
         try {
           // Wait a moment for ElevenLabs to process the transcript
-          await new Promise(r => setTimeout(r, 2000));
+          await new Promise(r => setTimeout(r, 5000));
           const { data: txData, error: txError } = await supabase.functions.invoke('elevenlabs-transcript', {
             body: { conversationId: conversationIdRef.current },
           });
           if (txData?.transcript?.length) {
             console.log('ElevenLabs transcript fetched:', txData.messageCount, 'exchanges');
+            console.log('ElevenLabs transcript data:', JSON.stringify(txData).substring(0, 500));
             transcriptRef.current = txData.transcript;
           } else {
-            console.log('ElevenLabs transcript empty or error:', txError || txData?.error);
+            console.log('ElevenLabs transcript empty or error:', JSON.stringify(txData)?.substring(0, 300), txError);
           }
         } catch (err) {
           console.error('Failed to fetch ElevenLabs transcript:', err);

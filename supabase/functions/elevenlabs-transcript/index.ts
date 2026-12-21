@@ -42,6 +42,9 @@ serve(async (req) => {
     }
 
     const data = await response.json()
+    console.log('ElevenLabs raw conversation keys:', Object.keys(data))
+    console.log('ElevenLabs transcript field:', JSON.stringify(data.transcript)?.substring(0, 500))
+    console.log('ElevenLabs metadata:', JSON.stringify(data.metadata)?.substring(0, 300))
     const transcript = (data.transcript || []).map((turn) => ({
       role: turn.role === 'agent' ? 'assistant' : 'user',
       content: turn.message || turn.text || '',
