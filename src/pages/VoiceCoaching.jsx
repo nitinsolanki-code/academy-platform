@@ -46,7 +46,35 @@ export default function VoiceCoaching() {
     },
     onMessage: (message) => {
       // Capture transcript from ElevenLabs
-      if (message?.role && message?.content) {
+      // SDK sends: user_transcript, agent_response, or {source, message} format
+      console.log('ElevenLabs message:', JSON.stringify(message)?.substring(0, 200));
+
+      // Format 1: user_transcript event
+      if (message?.type === 'user_transcript' && message?.user_transcription_event?.user_transcript) {
+        transcriptRef.current.push({
+          role: 'user',
+          content: message.user_transcription_event.user_transcript,
+          timestamp: Date.now(),
+        });
+      }
+      // Format 2: agent_response event
+      else if (message?.type === 'agent_response' && message?.agent_response_event?.agent_response) {
+        transcriptRef.current.push({
+          role: 'assistant',
+          content: message.agent_response_event.agent_response,
+          timestamp: Date.now(),
+        });
+      }
+      // Format 3: source/message format (some SDK versions)
+      else if (message?.source && message?.message) {
+        transcriptRef.current.push({
+          role: message.source === 'ai' || message.source === 'agent' ? 'assistant' : 'user',
+          content: message.message,
+          timestamp: Date.now(),
+        });
+      }
+      // Format 4: role/content format (fallback)
+      else if (message?.role && message?.content) {
         transcriptRef.current.push({
           role: message.role === 'agent' ? 'assistant' : 'user',
           content: message.content,
