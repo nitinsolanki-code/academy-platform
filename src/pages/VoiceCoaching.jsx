@@ -31,11 +31,13 @@ export default function VoiceCoaching() {
 
   // Transcript collection
   const transcriptRef = useRef([]);
+  const conversationIdRef = useRef(null);
 
   // ElevenLabs conversation hook
   const conversation = useConversation({
-    onConnect: () => {
-      console.log('ElevenLabs connected');
+    onConnect: (props) => {
+      console.log('ElevenLabs connected', props?.conversationId || '');
+      if (props?.conversationId) conversationIdRef.current = props.conversationId;
       setIsSessionActive(true);
     },
     onDisconnect: () => {
@@ -48,6 +50,8 @@ export default function VoiceCoaching() {
       // Capture transcript from ElevenLabs
       // SDK sends: user_transcript, agent_response, or {source, message} format
       console.log('ElevenLabs message:', JSON.stringify(message)?.substring(0, 200));
+      // Capture conversation_id if present
+      if (message?.conversation_id) conversationIdRef.current = message.conversation_id;
 
       // Format 1: user_transcript event
       if (message?.type === 'user_transcript' && message?.user_transcription_event?.user_transcript) {
@@ -463,6 +467,25 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       }
     } else {
       await conversation.endSession();
+      // Fetch full transcript from ElevenLabs API after session ends
+      if (conversationIdRef.current) {
+        console.log('Fetching ElevenLabs transcript for:', conversationIdRef.current);
+        try {
+          // Wait a moment for ElevenLabs to process the transcript
+          await new Promise(r => setTimeout(r, 2000));
+          const { data: txData, error: txError } = await supabase.functions.invoke('elevenlabs-transcript', {
+            body: { conversationId: conversationIdRef.current },
+          });
+          if (txData?.transcript?.length) {
+            console.log('ElevenLabs transcript fetched:', txData.messageCount, 'exchanges');
+            transcriptRef.current = txData.transcript;
+          } else {
+            console.log('ElevenLabs transcript empty or error:', txError || txData?.error);
+          }
+        } catch (err) {
+          console.error('Failed to fetch ElevenLabs transcript:', err);
+        }
+      }
     }
     clearInterval(timerRef.current);
     setIsSessionActive(false);
