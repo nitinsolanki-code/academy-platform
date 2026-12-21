@@ -214,12 +214,19 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         try {
           const msg = JSON.parse(event.data);
 
+          // Log events that contain transcript or text content
+          if (msg.type?.includes('transcript') || msg.type?.includes('text') ||
+              msg.type?.includes('speech') || msg.type?.includes('audio') ||
+              msg.type?.includes('response.done') || msg.type?.includes('conversation.item')) {
+            console.log('OpenAI event:', msg.type, msg.transcript?.substring?.(0, 80) || msg.text?.substring?.(0, 80) || '');
+          }
+
           // Track speaking state
           if (msg.type === 'response.audio.started') setOpenaiSpeaking(true);
           if (msg.type === 'response.done') setOpenaiSpeaking(false);
           if (msg.type === 'input_audio_buffer.speech_started') setOpenaiSpeaking(false);
 
-          // Capture transcripts
+          // Capture user transcripts
           if (msg.type === 'conversation.item.input_audio_transcription.completed') {
             transcriptRef.current.push({
               role: 'user',
@@ -227,10 +234,12 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               timestamp: Date.now(),
             });
           }
-          if (msg.type === 'response.audio_transcript.done') {
+          // Capture coach transcripts — try multiple event types
+          if (msg.type === 'response.audio_transcript.done' ||
+              msg.type === 'response.text.done') {
             transcriptRef.current.push({
               role: 'assistant',
-              content: msg.transcript || '',
+              content: msg.transcript || msg.text || '',
               timestamp: Date.now(),
             });
           }
@@ -239,6 +248,17 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
       dc.onopen = () => {
         setIsSessionActive(true);
+
+        // Enable input audio transcription
+        dc.send(JSON.stringify({
+          type: 'session.update',
+          session: {
+            input_audio_transcription: {
+              model: 'gpt-realtime-whisper',
+            },
+          },
+        }));
+
         if (opening) {
           dc.send(JSON.stringify({
             type: 'response.create',
