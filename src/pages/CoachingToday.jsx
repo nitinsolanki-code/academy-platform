@@ -424,11 +424,11 @@ export default function CoachingToday() {
             });
             navigate(`/coaching/chat?${params.toString()}`);
           }}>
-          Talk about something else
+          What's on my mind
         </button>
         <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}
-          onClick={() => {}}>
-          Pause for today
+          onClick={() => { const params = new URLSearchParams({ type: 'situational', opening: 'What situation are you preparing for or responding to?', title: 'Situational coaching', duration: 'standard' }); navigate('/coaching/chat?' + params.toString()); }}>
+          Prepare for something
         </button>
       </div>
 
@@ -444,6 +444,8 @@ export default function CoachingToday() {
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/programs')}>Programs</span>
         </div>
         <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 8 }}>
           Your coach is AI. You decide what to explore and what is remembered. This is not therapy.
