@@ -31,7 +31,7 @@ export default function MyPrograms() {
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { initPrograms(); }, []);
+  useEffect(() => { if (user) initPrograms(); }, [user]);
 
   const initPrograms = async () => {
     if (!user) return;
