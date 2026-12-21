@@ -227,19 +227,30 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           if (msg.type === 'input_audio_buffer.speech_started') setOpenaiSpeaking(false);
 
           // Capture user transcripts
-          if (msg.type === 'conversation.item.input_audio_transcription.completed') {
+          if (msg.type === 'conversation.item.input_audio_transcription.completed' ||
+              msg.type === 'conversation.item.input_audio_transcription.done') {
             transcriptRef.current.push({
               role: 'user',
               content: msg.transcript || '',
               timestamp: Date.now(),
             });
           }
-          // Capture coach transcripts — try multiple event types
-          if (msg.type === 'response.audio_transcript.done' ||
-              msg.type === 'response.text.done') {
+          // Capture user speech from conversation.item.done with transcript
+          if (msg.type === 'conversation.item.done' && msg.item?.role === 'user') {
+            const audioPart = msg.item?.content?.find(c => c.transcript);
+            if (audioPart?.transcript) {
+              transcriptRef.current.push({
+                role: 'user',
+                content: audioPart.transcript,
+                timestamp: Date.now(),
+              });
+            }
+          }
+          // Capture coach transcripts (correct event name from logs)
+          if (msg.type === 'response.output_audio_transcript.done') {
             transcriptRef.current.push({
               role: 'assistant',
-              content: msg.transcript || msg.text || '',
+              content: msg.transcript || '',
               timestamp: Date.now(),
             });
           }
