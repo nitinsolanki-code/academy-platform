@@ -11,13 +11,16 @@ export default function CoachConfig() {
     coaching_style: 'adaptive',
   });
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase.from('coaching_config').select('*').eq('user_id', user.id).maybeSingle();
+      const { data, error: loadErr } = await supabase.from('coaching_config').select('*').eq('user_id', user.id).maybeSingle();
+      if (loadErr) console.error('Failed to load coaching config:', loadErr);
       if (data) {
         setConfig({
           ai_provider: data.ai_provider || 'anthropic',
@@ -34,18 +37,22 @@ export default function CoachConfig() {
   }, []);
 
   const save = async () => {
+    setSaving(true);
+    setError(null);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setError('Not authenticated'); setSaving(false); return; }
 
-    const { error } = await supabase.from('coaching_config').upsert({
-      user_id: user.id,
-      ...config,
-      updated_at: new Date().toISOString(),
+    const { error: saveErr } = await supabase.from('coaching_config').upsert({
+      user_id: user.id, ...config, updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id' });
 
-    if (!error) {
+    setSaving(false);
+    if (saveErr) {
+      console.error('Failed to save coaching config:', saveErr);
+      setError('Save failed: ' + saveErr.message);
+    } else {
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      setTimeout(() => setSaved(false), 2500);
     }
   };
 
@@ -57,57 +64,38 @@ export default function CoachConfig() {
     background: 'var(--bg)', color: 'var(--text)',
     appearance: 'none', cursor: 'pointer',
   };
-
   const labelStyle = {
     fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
-    textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6,
-    display: 'block',
+    textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6, display: 'block',
   };
-
-  const descStyle = {
-    fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 4, lineHeight: 1.4,
-  };
+  const descStyle = { fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 4, lineHeight: 1.4 };
 
   return (
     <div style={{ maxWidth: 480 }}>
       <h3 style={{ fontSize: '1rem', fontWeight: 400, marginBottom: 24 }}>Coach Configuration</h3>
-
       <div style={{ display: 'grid', gap: 20 }}>
-
-        {/* AI Provider */}
         <div>
           <label style={labelStyle}>AI Provider</label>
           <select style={selectStyle} value={config.ai_provider}
-            onChange={e => setConfig(c => ({ ...c, ai_provider: e.target.value }))}>
+            onChange={e => setConfig(c => ({ ...c, ai_provider: e.target.value, ai_model: '' }))}>
             <option value="anthropic">Anthropic (Claude)</option>
             <option value="openai">OpenAI (GPT)</option>
           </select>
           <div style={descStyle}>Which intelligence powers your coaching sessions</div>
         </div>
-
-        {/* AI Model */}
         <div>
           <label style={labelStyle}>AI Model</label>
           <select style={selectStyle} value={config.ai_model}
             onChange={e => setConfig(c => ({ ...c, ai_model: e.target.value }))}>
             <option value="">Default</option>
             {config.ai_provider === 'anthropic' ? (
-              <>
-                <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
-                <option value="claude-opus-4-6">Claude Opus 4.6</option>
-              </>
+              <><option value="claude-sonnet-4-6">Claude Sonnet 4.6</option><option value="claude-opus-4-6">Claude Opus 4.6</option></>
             ) : (
-              <>
-                <option value="gpt-5.5">GPT-5.5</option>
-                <option value="gpt-5.5-pro">GPT-5.5 Pro</option>
-                <option value="gpt-5.4-mini">GPT-5.4 Mini</option>
-              </>
+              <><option value="gpt-5.5">GPT-5.5</option><option value="gpt-5.5-pro">GPT-5.5 Pro</option><option value="gpt-5.4-mini">GPT-5.4 Mini</option></>
             )}
           </select>
           <div style={descStyle}>Leave as default or choose a specific model</div>
         </div>
-
-        {/* Voice Provider */}
         <div>
           <label style={labelStyle}>Voice Provider</label>
           <select style={selectStyle} value={config.voice_provider}
@@ -117,8 +105,6 @@ export default function CoachConfig() {
           </select>
           <div style={descStyle}>ElevenLabs uses the AI provider above. OpenAI Realtime uses its own GPT model directly.</div>
         </div>
-
-        {/* Coaching Intensity */}
         <div>
           <label style={labelStyle}>Coaching Intensity</label>
           <select style={selectStyle} value={config.coaching_intensity}
@@ -128,20 +114,16 @@ export default function CoachConfig() {
             <option value="challenging">Challenging — intellectually demanding, calls it like it sees it</option>
           </select>
         </div>
-
-        {/* Coaching Style */}
         <div>
           <label style={labelStyle}>Coaching Style</label>
           <select style={selectStyle} value={config.coaching_style}
             onChange={e => setConfig(c => ({ ...c, coaching_style: e.target.value }))}>
             <option value="adaptive">Adaptive — moves between styles as needed</option>
             <option value="performance">Performance — execution, decisions, business outcomes</option>
-            <option value="transformational">Transformational — beliefs, identity, what's possible</option>
+            <option value="transformational">Transformational — beliefs, identity, what is possible</option>
             <option value="spiritual">Spiritual — presence, acceptance, detachment from outcomes</option>
           </select>
         </div>
-
-        {/* Default Duration */}
         <div>
           <label style={labelStyle}>Default Session Duration</label>
           <select style={selectStyle} value={config.default_duration}
@@ -152,10 +134,15 @@ export default function CoachConfig() {
             <option value={45}>45 minutes</option>
           </select>
         </div>
-
-        <button className="btn-primary" onClick={save}
-          style={{ padding: '12px 32px', fontSize: '0.85rem', width: 'fit-content' }}>
-          {saved ? 'Saved ✓' : 'Save Configuration'}
+        {error && (
+          <div style={{ padding: '10px 14px', fontSize: '0.82rem', borderRadius: 6,
+            background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca' }}>
+            {error}
+          </div>
+        )}
+        <button className="btn-primary" onClick={save} disabled={saving}
+          style={{ padding: '12px 32px', fontSize: '0.85rem', width: 'fit-content', opacity: saving ? 0.6 : 1 }}>
+          {saving ? 'Saving...' : saved ? 'Saved \u2713' : 'Save Configuration'}
         </button>
       </div>
     </div>

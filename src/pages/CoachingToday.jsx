@@ -171,6 +171,7 @@ export default function CoachingToday() {
   const [rec, setRec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeCommitment, setActiveCommitment] = useState(null);
+  const [stats, setStats] = useState({ totalSessions: 0, thisWeek: 0, totalMinutes: 0, streak: 0 });
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [pendingDuration, setPendingDuration] = useState(null);
 
@@ -189,6 +190,22 @@ export default function CoachingToday() {
         .order('created_at', { ascending: false })
         .limit(1);
       if (commits?.length) setActiveCommitment(commits[0]);
+
+      // Load coaching stats
+      const { data: allSessions } = await supabase
+        .from('coaching_sessions').select('id, session_date, coaching_context')
+        .eq('user_id', user.id).order('session_date', { ascending: false });
+      if (allSessions) {
+        const now = new Date();
+        const weekAgo = new Date(now.getTime() - 7 * 86400000);
+        const thisWeek = allSessions.filter(s => new Date(s.session_date) > weekAgo).length;
+        let totalMins = 0;
+        allSessions.forEach(s => {
+          const ctx = s.coaching_context;
+          if (ctx && typeof ctx === 'object' && ctx.duration) totalMins += Math.round(ctx.duration / 60);
+        });
+        setStats({ totalSessions: allSessions.length, thisWeek, totalMinutes: totalMins, streak: 0 });
+      }
 
       setLoading(false);
     };
@@ -239,6 +256,27 @@ export default function CoachingToday() {
       }}>
         {greeting}, <em>{firstName}.</em>
       </h1>
+
+      {/* Quick stats */}
+      {stats.totalSessions > 0 && (
+        <div style={{
+          display: 'flex', gap: 16, marginBottom: 24,
+          padding: '12px 0', borderBottom: '1px solid var(--border)',
+        }}>
+          <div style={{ flex: 1, textAlign: 'center' }}>
+            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.totalSessions}</div>
+            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>Sessions</div>
+          </div>
+          <div style={{ flex: 1, textAlign: 'center' }}>
+            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.thisWeek}</div>
+            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>This Week</div>
+          </div>
+          <div style={{ flex: 1, textAlign: 'center' }}>
+            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.totalMinutes}</div>
+            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>Minutes</div>
+          </div>
+        </div>
+      )}
 
       {/* Recommended session */}
       <div style={{
@@ -404,6 +442,8 @@ export default function CoachingToday() {
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/commitments')}>Commitments</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
         </div>
         <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 8 }}>
           Your coach is AI. You decide what to explore and what is remembered. This is not therapy.

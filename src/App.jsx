@@ -42,6 +42,8 @@ import CoachingJournal from './pages/CoachingJournal';
 import Commitments from './pages/Commitments';
 import CoachingProfile from './pages/CoachingProfile';
 import VoiceCoaching from './pages/VoiceCoaching';
+import CoachingHistory from './pages/CoachingHistory';
+import CoachingGuard from './components/CoachingGuard';
 
 function Unauthorized() {
   const handleLogout = async () => {
@@ -175,14 +177,15 @@ function AuthenticatedApp() {
       <Route path="/glossary" element={<Glossary />} />
       <Route path="/snapshot/:programId" element={<ProgressSnapshot />} />
       <Route path="/time/:programId" element={<TimeTracking />} />
-      {/* Personal Mastery / Coaching */}
-      <Route path="/coaching" element={<CoachingToday />} />
-      <Route path="/coaching/chat" element={<CoachingChat />} />
-      <Route path="/coaching/voice" element={<VoiceCoaching />} />
-      <Route path="/coaching/beliefs" element={<BeliefRegister />} />
-      <Route path="/coaching/journal" element={<CoachingJournal />} />
-      <Route path="/coaching/commitments" element={<Commitments />} />
-      <Route path="/coaching/profile" element={<CoachingProfile />} />
+      {/* Personal Mastery / Coaching — guarded to Nitin only */}
+      <Route path="/coaching" element={<CoachingGuard><CoachingToday /></CoachingGuard>} />
+      <Route path="/coaching/chat" element={<CoachingGuard><CoachingChat /></CoachingGuard>} />
+      <Route path="/coaching/voice" element={<CoachingGuard><VoiceCoaching /></CoachingGuard>} />
+      <Route path="/coaching/beliefs" element={<CoachingGuard><BeliefRegister /></CoachingGuard>} />
+      <Route path="/coaching/journal" element={<CoachingGuard><CoachingJournal /></CoachingGuard>} />
+      <Route path="/coaching/commitments" element={<CoachingGuard><Commitments /></CoachingGuard>} />
+      <Route path="/coaching/profile" element={<CoachingGuard><CoachingProfile /></CoachingGuard>} />
+      <Route path="/coaching/history" element={<CoachingGuard><CoachingHistory /></CoachingGuard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </ConversationProvider>

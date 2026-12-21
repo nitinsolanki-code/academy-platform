@@ -13,14 +13,20 @@ CREATE TABLE IF NOT EXISTS coaching_config (
   updated_at timestamptz DEFAULT now()
 );
 
--- RLS: only the user can read/write their own config
+-- RLS
 ALTER TABLE coaching_config ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users can read own config" ON coaching_config
-  FOR SELECT USING (auth.uid() = user_id);
+-- Single ALL policy (simpler than separate SELECT/INSERT/UPDATE)
+DROP POLICY IF EXISTS "Users can read own config" ON coaching_config;
+DROP POLICY IF EXISTS "Users can insert own config" ON coaching_config;
+DROP POLICY IF EXISTS "Users can update own config" ON coaching_config;
+DROP POLICY IF EXISTS "coaching_config_select" ON coaching_config;
+DROP POLICY IF EXISTS "coaching_config_insert" ON coaching_config;
+DROP POLICY IF EXISTS "coaching_config_update" ON coaching_config;
 
-CREATE POLICY "Users can insert own config" ON coaching_config
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "coaching_config_all" ON coaching_config
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
-CREATE POLICY "Users can update own config" ON coaching_config
-  FOR UPDATE USING (auth.uid() = user_id);
+-- GRANT permissions (required for PostgREST API access)
+GRANT ALL ON coaching_config TO authenticated;
+GRANT ALL ON coaching_config TO anon;
