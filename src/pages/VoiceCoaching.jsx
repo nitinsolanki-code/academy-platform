@@ -402,10 +402,36 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
   };
 
-  // Save transcript to database
+  // Save session record + transcript to database
   const saveTranscript = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !transcriptRef.current.length) return;
+    if (!user) return;
+
+    // 1. Create the coaching_sessions record
+    const { error: sessionError } = await supabase
+      .from('coaching_sessions').insert({
+        id: sessionId,
+        user_id: user.id,
+        session_date: new Date().toISOString(),
+        focus: sessionTitle || sessionType,
+        session_mode: sessionType,
+        program_slug: 'personal-mastery',
+        coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
+        coaching_context: {
+          provider,
+          duration: elapsedTime,
+          model: coachConfig?.ai_model || '',
+          intensity: coachConfig?.coaching_intensity || 'challenging',
+          style: coachConfig?.coaching_style || 'adaptive',
+          discovery_num: discoveryNum,
+          exchanges: transcriptRef.current.length,
+        },
+      });
+    if (sessionError) console.error('Failed to save session:', sessionError);
+    else console.log('Session record saved:', sessionId);
+
+    // 2. Save transcript messages
+    if (!transcriptRef.current.length) return;
 
     const messages = transcriptRef.current.map(t => ({
       user_id: user.id,
@@ -446,7 +472,16 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         },
       });
 
-      setSummary(response.data?.response || 'Session completed.');
+      const summaryText = response.data?.response || 'Session completed.';
+      setSummary(summaryText);
+
+      // Save summary to session record
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('coaching_sessions')
+          .update({ summary: summaryText })
+          .eq('id', sessionId).eq('user_id', user.id);
+      }
     } catch {
       setSummary('Session completed. Transcript saved.');
     } finally {
