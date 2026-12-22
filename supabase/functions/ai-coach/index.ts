@@ -671,7 +671,18 @@ serve(async (req) => {
       knowledgeInterventions,
     })
 
-    if (clientSystem) {
+    // For extraction/evaluation tasks, use the client system prompt directly
+    // instead of appending to the full coaching methodology
+    const isUtilityTask = clientSystem && (
+      clientSystem.includes('insight extractor') ||
+      clientSystem.includes('quality evaluator') ||
+      clientSystem.includes('Extract operating model') ||
+      clientSystem.includes('Return ONLY valid JSON')
+    )
+
+    if (isUtilityTask) {
+      fullSystem = clientSystem
+    } else if (clientSystem) {
       fullSystem += `\n\n${clientSystem}`
     }
 
