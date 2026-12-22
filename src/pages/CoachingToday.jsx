@@ -401,7 +401,7 @@ export default function CoachingToday() {
           "{rec.opening}"
         </p>
 
-        {!showModeSelect ? (
+        {!showModeSelect ? (<>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <button onClick={() => handleBegin('standard')} style={{
               padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
@@ -423,7 +423,7 @@ export default function CoachingToday() {
           <div style={{ fontSize: '0.65rem', opacity: 0.4, marginTop: 12 }}>
             ElevenLabs · Rachel · Challenging
           </div>
-        ) : (
+        </>) : (
           <div>
             <div style={{
               fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
