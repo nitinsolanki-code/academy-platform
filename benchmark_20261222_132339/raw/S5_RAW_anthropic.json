@@ -1,0 +1,32 @@
+{
+  "config": "RAW_anthropic",
+  "label": "Raw Claude",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That's a compelling read, and Singer's story is genuinely remarkable. But I want to push on something before you run with that interpretation.\n\nWhat specifically are you trying to stop pushing on right now?",
+      "words": 34
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "I hear you, and that's a real insight worth taking seriously.\n\nBut I notice you moved away from my question pretty quickly. That makes me curious.\n\nWhat's actually happening in the business right now that feels like \"pushing too hard\"?",
+      "words": 40
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

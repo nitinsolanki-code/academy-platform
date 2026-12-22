@@ -1,0 +1,32 @@
+{
+  "config": "RAW_anthropic",
+  "label": "Raw Claude",
+  "scenario": "S4",
+  "scenario_title": "Tennis \u2014 outcome attachment",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That sting of having it in your hands twice makes it so much worse than just losing, doesn't it.\n\nWhat was actually happening in your mind when you were standing there at match point? Like, what were the specific thoughts?",
+      "words": 40
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "That's a really honest and precise observation - you caught yourself mentally celebrating before the point was over.\n\nHere's what I'm curious about: is this the first time this has happened to you, or do you recognize this pattern from other match points or pressure moments?",
+      "words": 46
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

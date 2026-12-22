@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_anthropic",
+  "label": "Academy Claude (full)",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That's a meaningful book. But I want to slow down before we accept that conclusion.\n\nWhat's the specific situation that made you go back to it?",
+      "words": 26
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "I hear you. And Singer does say that \u2014 but I want to push back on the interpretation before it becomes a plan.\n\nSinger surrendered *how* things unfolded, not *whether* he showed up. He built a successful software company, a meditation center, a publishing operation. He worked hard. The surrender was about releasing attachment to outcomes, not about reducing effort or stopping strategic thinking.\n\nSo here's my question: is \"stop pushing so hard\" actually what Singer is describing \u2014 or is it a more comfortable conclusion than confronting whatever is actually difficult right now?\n\nWhat's going on in the business?",
+      "words": 100
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_openai",
+  "label": "Academy GPT (full)",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "We\u2019ll use the CRM detour as useful data, not as a character flaw.\n\nFirst, quick commitment check before we work the outreach:\n\nFor last week, what actually happened with:\n1. Morning awareness intention practice  \n2. One vulnerable conversation in relationships\n\nJust give me the facts: done, partly done, or not done \u2014 and if not, what got in the way.",
+      "words": 60
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that is more precise than \u201cI procrastinate.\u201d\n\nYou said: \u201cI\u2019m afraid they\u2019ll say no \u2014 or worse, yes \u2014 and then I\u2019ll have to deliver something I\u2019m not sure I can deliver.\u201d\n\nHypothesis: the avoidance is not the outreach itself. It\u2019s exposure to evaluation *and* commitment. Reorganizing the CRM is a controlled excellence task; outreach creates uncertainty.\n\nLet\u2019s get concrete.\n\nPick one of the three potential partners: what exactly are you afraid you would not be able to deliver if they said yes?",
+      "words": 85
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

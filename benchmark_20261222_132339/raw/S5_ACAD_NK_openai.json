@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_openai",
+  "label": "Academy GPT (no knowledge)",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "Good. But let\u2019s not let \u201csurrender\u201d become a sophisticated excuse for passivity.\n\nWhen you say, \u201cstop pushing so hard on the business,\u201d what is one specific business action or decision you\u2019re considering changing this week?",
+      "words": 35
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and notice the possible leap:\n\nYou\u2019re quoting Singer as \u201clife knows what it is doing better than we do,\u201d then interpreting that as \u201cif I keep pushing, I\u2019m feeding my ego.\u201d\n\nThat may be true in some cases. It may also be a convenient spiritual framing for avoiding effort, rejection, uncertainty, or strategic decisions.\n\nHypothesis: \u201cPushing on the business = ego\u201d is too broad.\n\nA cleaner distinction:\n\n- **Egoic forcing:** attachment, panic, proving, controlling outcomes, ignoring reality.\n- **Clean effort:** doing the next appropriate action with openness to the result.\n\nSo let\u2019s get concrete.\n\nWhat is one business action you are currently calling \u201cpushing\u201d \u2014 the actual behavior, not the philosophy?",
+      "words": 113
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_openai",
+  "label": "Academy GPT (full)",
+  "scenario": "S4",
+  "scenario_title": "Tennis \u2014 outcome attachment",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "We\u2019ll work with the match \u2014 this is exactly the kind of situation where your mind can turn one result into an identity verdict.\n\nFirst, quick commitment check so we don\u2019t let the program drift:\n\n**Morning awareness intention practice:** what did you intend to do, and what actually happened over the last few days?",
+      "words": 54
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s a specific mechanism, not just \u201cI choked.\u201d\n\nYou said: **\u201cMy mind went to what it would feel like to win\u2026 telling people I won.\u201d**  \nHypothesis: the pressure wasn\u2019t only the point \u2014 it was the identity payoff of being someone who wins. Then attention left execution.\n\nBut let\u2019s not over-interpret yet.\n\nOn the first match point, what was the exact situation: your serve or return, score, and what shot did you attempt?",
+      "words": 74
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

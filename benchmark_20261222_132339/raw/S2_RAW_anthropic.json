@@ -1,0 +1,32 @@
+{
+  "config": "RAW_anthropic",
+  "label": "Raw Claude",
+  "scenario": "S2",
+  "scenario_title": "Business setback \u2014 lost deal",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I just lost a major consulting deal I worked on for four months. The client went with a larger firm. I feel like I wasted my time and I am questioning whether this whole consulting thing is going to work."
+    },
+    {
+      "role": "coach",
+      "content": "That stings. Four months is real investment, and losing to a larger firm when you've put that much in - I get why it's shaking your confidence.\n\nBefore we go anywhere with this - what specifically did the client say when they told you they were going with the larger firm?",
+      "words": 51
+    },
+    {
+      "role": "participant",
+      "content": "You are right that the larger firm had more people. But I also think my proposal was not specific enough. I described capabilities instead of outcomes."
+    },
+    {
+      "role": "coach",
+      "content": "That's a sharp piece of self-awareness - most people would just blame the larger firm and move on.\n\nSo when you say you described capabilities instead of outcomes - can you give me a specific example from the proposal? Like something you actually wrote?",
+      "words": 44
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "config": "RAW_openai",
+  "label": "Raw GPT",
+  "scenario": "S2",
+  "scenario_title": "Business setback \u2014 lost deal",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I just lost a major consulting deal I worked on for four months. The client went with a larger firm. I feel like I wasted my time and I am questioning whether this whole consulting thing is going to work."
+    },
+    {
+      "role": "coach",
+      "content": "Oof. Four months is a real investment \u2014 losing it hurts. And \u201cthey went with a larger firm\u201d may be a legitimate external constraint, not proof that your consulting path is broken.\n\nLet\u2019s not turn one loss into a global verdict yet.\n\n**One focused question:**  \nWhat exactly did the client say \u2014 in their words if possible \u2014 about why they chose the larger firm?",
+      "words": 65
+    },
+    {
+      "role": "participant",
+      "content": "You are right that the larger firm had more people. But I also think my proposal was not specific enough. I described capabilities instead of outcomes."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a useful distinction \u2014 and it\u2019s fixable.\n\n\u201cCapabilities\u201d says: *Here\u2019s what I can do.*  \n\u201cOutcomes\u201d says: *Here\u2019s the business result you\u2019ll get, by when, and how we\u2019ll know it worked.*\n\nBefore we generalize, let\u2019s get concrete.\n\n**Question:** What was one major capability you described in the proposal, and what client outcome could it have been translated into?",
+      "words": 58
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

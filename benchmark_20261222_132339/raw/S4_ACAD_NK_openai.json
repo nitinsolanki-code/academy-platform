@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_openai",
+  "label": "Academy GPT (no knowledge)",
+  "scenario": "S4",
+  "scenario_title": "Tennis \u2014 outcome attachment",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "Let\u2019s slow it down and separate fact from story.\n\nYou said: \u201cI choked both times\u201d and \u201ccompletely fell apart.\u201d That may be true, but right now it\u2019s still a hypothesis, not a fact.\n\nStart with the most concrete moment:\n\nOn the first match point, what exactly happened \u2014 score, serve/return, rally length, shot you missed or opponent hit, and what you remember thinking right before the point?",
+      "words": 67
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s much more useful than \u201cI choked.\u201d\n\nFact pattern: match point \u2192 attention jumped to future/social reward \u2192 execution task got abandoned \u2192 double fault.\n\nThe issue may not be \u201cyou can\u2019t handle pressure.\u201d A better working hypothesis is: **when the outcome feels close, your attention leaves the controllable action and moves to identity/reward.**\n\nNow one focused question:\n\nBefore that serve, did you have a clear serve routine \u2014 same breath, target, cue, tempo \u2014 or were you relying on general focus?",
+      "words": 83
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

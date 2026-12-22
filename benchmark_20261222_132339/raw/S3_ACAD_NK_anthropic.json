@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_anthropic",
+  "label": "Academy Claude (no knowledge)",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "That's a clear description of avoidance \u2014 and you already know it, which means the problem isn't awareness.\n\nSo let's skip the \"why avoidance happens\" theory and go straight to the specific situation.\n\nPick one of the three people. What would reaching out to them actually require you to do \u2014 and what's the first moment where you stall?",
+      "words": 59
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "That's two distinct fears, and they pull in opposite directions \u2014 which makes inaction feel like the only safe position.\n\nThe first one, fear of rejection, is common and usually manageable with practice. But the second one is more interesting.\n\nWhat specifically are you not sure you can deliver?",
+      "words": 49
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

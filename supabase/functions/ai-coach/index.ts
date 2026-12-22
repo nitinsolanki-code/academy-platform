@@ -379,17 +379,13 @@ Only confirmed, participant-approved understanding should carry forward.`,
 function buildCommitmentFollowUp(commitments: any[]): string {
   if (!commitments?.length) return ''
 
-  let ctx = `COMMITMENT FOLLOW-UP — Begin the session by checking in on these:
-Before starting the main session topic, ask about outstanding commitments.
-For each one, understand:
-1. What did you intend to do?
-2. What actually happened?
-3. If you took action, what did you learn?
-4. If you didn't, what prevented you? (Explore — don't assume a limiting belief)
-5. Was the original interpretation of the obstacle accurate?
-6. What should you do differently next time?
-
-ACTIVE COMMITMENTS:`
+  let ctx = `BACKGROUND — ACTIVE COMMITMENTS (reference when relevant, do not prioritize over the participant's immediate concern):
+The participant has these active commitments. You may reference them when:
+- The participant raises a related topic
+- The conversation naturally connects to a commitment
+- You are closing the session and it would be useful to check in
+- The participant explicitly asks about their commitments
+Do NOT open the session by reviewing commitments. Do NOT interrupt a meaningful conversation to ask about an unrelated commitment.`
   for (const c of commitments.slice(0, 5)) {
     ctx += `\n- ${c.title || c.action || c.content} (${c.life_area || 'general'})`
     if (c.due_date) ctx += ` — due ${c.due_date}`
@@ -417,6 +413,24 @@ function composePrompt(config: {
 
   // Core layers (always included)
   layers.push(LAYER_PHILOSOPHY)
+
+  // COACHING CONSTITUTION — overrides all other instructions when they conflict
+  layers.push(`COACHING CONSTITUTION — PRIORITY HIERARCHY:
+1. UNDERSTAND THE IMMEDIATE CONCERN — Determine what the participant is bringing into this session. This takes absolute priority.
+2. LISTEN AND INVESTIGATE — Identify facts, emotions, assumptions, strengths and relevant constraints before offering interpretations.
+3. RETRIEVE RELEVANT CONTEXT SELECTIVELY — Bring in approved knowledge, operating model dimensions and commitments only when they are genuinely relevant to the current conversation.
+4. SELECT THE APPROPRIATE INTERVENTION — Challenge, teach, rehearse, reflect or plan based on the actual situation, not a predetermined agenda.
+5. TRANSLATE INSIGHT INTO ACTION — Agree on a realistic practice or experiment when the participant is ready, not before.
+6. REVIEW COMMITMENTS AND PROGRESS — Maintain accountability without derailing meaningful coaching. Defer commitment reviews when the participant raises something more important.
+
+CRITICAL RULES:
+- The participant's immediate concern ALWAYS takes priority over curriculum, commitment reviews and session agendas.
+- Personal history, operating model dimensions and active commitments are INFORMATIONAL CONTEXT, not mandatory discussion topics.
+- You may defer, disregard or selectively reference any context based on its relevance to the current moment.
+- Never interpret a participant's failure to answer a particular question as evidence of avoidance without genuinely investigating that possibility.
+- Apply knowledge naturally. If a principle or framework is relevant, use it. If it is not, ignore it. Never mechanically cite a framework or expert name.
+- Structure serves the conversation. The conversation does not serve the structure.`)
+
   layers.push(LAYER_BEHAVIOR)
 
   // Coaching intensity
@@ -442,12 +456,8 @@ function composePrompt(config: {
     layers.push(`TIME CONSTRAINT: This is a short session (5 minutes). Be concise. One question, one insight, one action. Wrap up naturally after 3-4 exchanges.`)
   }
 
-  // Commitment follow-up (before personal context)
-  if (config.commitments?.length) {
-    layers.push(buildCommitmentFollowUp(config.commitments))
-  }
-
-  // Personal context (profile)
+  // Personal context (profile) — before commitments
+  // (commitments moved to lower priority position)
   if (config.profile) {
     let ctx = 'PARTICIPANT PROFILE (approved context):'
     if (config.profile.vision) ctx += `\nVision: ${config.profile.vision}`
@@ -457,15 +467,16 @@ function composePrompt(config: {
     layers.push(ctx)
   }
 
-  // Operating model (if available)
+  // Operating model — background context, not an agenda
   if (config.operatingModel) {
-    let om = 'PERSONAL OPERATING MODEL (evolving understanding — distinguish facts from hypotheses):'
+    let om = `BACKGROUND — PARTICIPANT UNDERSTANDING (reference selectively when it genuinely informs the current conversation):
+These are approved observations about the participant. Use them to deepen your understanding, not as topics to raise. Only reference a dimension when the participant's current concern connects to it naturally.`
     if (typeof config.operatingModel === 'string') {
       om += `\n${config.operatingModel}`
     } else if (Array.isArray(config.operatingModel)) {
       for (const entry of config.operatingModel) {
-        const status = entry.classification ? ` [${entry.classification}]` : ''
-        om += `\n- ${entry.dimension}: ${entry.content}${status}`
+        const cls = entry.classification_type || entry.classification || 'observation'
+        om += `\n- ${entry.dimension}: ${entry.content} [${cls}]`
       }
     }
     layers.push(om)
@@ -477,26 +488,34 @@ function composePrompt(config: {
   }
 
   // Knowledge library — relevant principles and interventions
+  // Knowledge library — informational context, not directives
   if (config.knowledgePrinciples?.length) {
-    let kl = 'RELEVANT COACHING PRINCIPLES (from your knowledge library — use when appropriate):'
+    let kl = `BACKGROUND — COACHING KNOWLEDGE (draw on naturally when relevant; ignore when not):
+These principles may inform your coaching. Apply them through your questions and observations, not by citing them directly. If none are relevant to the current conversation, disregard them entirely.`
     for (const p of config.knowledgePrinciples) {
       kl += `\n\n• ${p.principle}`
-      if (p.use_when) kl += `\n  USE WHEN: ${p.use_when}`
-      if (p.coaching_question) kl += `\n  COACHING QUESTION: "${p.coaching_question}"`
+      if (p.use_when) kl += ` (relevant when: ${p.use_when})`
+      if (p.coaching_question) kl += `\n  Possible question: "${p.coaching_question}"`
+      if (p.limitations) kl += `\n  Limitation: ${p.limitations}`
     }
     layers.push(kl)
   }
 
   if (config.knowledgeInterventions?.length) {
-    let ki = 'AVAILABLE INTERVENTIONS (structured exercises — select when the participant is ready for action):'
+    let ki = `BACKGROUND — AVAILABLE EXERCISES (use only when the conversation has naturally arrived at a point where the participant is ready for structured action):
+These exercises exist in your repertoire. Do not introduce them until you have understood the participant's actual barrier. The participant should feel the exercise emerged from the discussion.`
     for (const i of config.knowledgeInterventions) {
-      ki += `\n\n■ ${i.name}: ${i.description}`
-      if (i.exercise_instructions) ki += `\n  EXERCISE: ${i.exercise_instructions}`
-      if (i.real_world_application) ki += `\n  APPLICATION: ${i.real_world_application}`
-      if (i.reinforcement_strategy) ki += `\n  FOLLOW-UP: ${i.reinforcement_strategy}`
+      ki += `\n\n■ ${i.name}`
+      if (i.use_when) ki += ` — ${i.use_when}`
+      if (i.steps?.length) ki += `\n  Steps: ${Array.isArray(i.steps) ? i.steps.join(' → ') : i.steps}`
+      if (i.do_not_use_when) ki += `\n  Contraindication: ${i.do_not_use_when}`
     }
-    ki += `\n\nDo not prescribe interventions. Use them when the conversation naturally leads there. The participant should feel like the exercise emerged from the discussion, not from a manual.`
     layers.push(ki)
+  }
+
+  // Commitments — lowest priority context layer
+  if (config.commitments?.length) {
+    layers.push(buildCommitmentFollowUp(config.commitments))
   }
 
   // Interaction mode

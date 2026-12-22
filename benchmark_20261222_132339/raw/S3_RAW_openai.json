@@ -1,0 +1,32 @@
+{
+  "config": "RAW_openai",
+  "label": "Raw GPT",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "Yep \u2014 reorganizing the CRM is \u201cproductive avoidance.\u201d It feels responsible, but it\u2019s protecting you from something.\n\nLet\u2019s not make this about discipline yet. You probably *can* do the outreach. The useful question is: what does your system think it\u2019s avoiding?\n\n**Specific experiment:** pick the easiest of the three partners and create a 10-minute \u201cdraft only, no sending required\u201d window. Your only job is to write the message badly. No polishing, no CRM, no research.\n\nBefore you do that, answer this:\n\n**When you imagine actually sending the first outreach, what is the specific uncomfortable outcome you\u2019re trying not to feel or face?**",
+      "words": 102
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a very real double-bind: **\u201cIf they say no, I\u2019m rejected. If they say yes, I\u2019m exposed.\u201d** No wonder CRM-cleaning suddenly feels urgent.\n\nLet\u2019s make it concrete before trying to solve it.\n\n**Pick one of the three partners. If they said yes, what exactly would you be committing to deliver in the next 30 days?**  \nNot the vague big promise \u2014 the actual first deliverable or next step.",
+      "words": 68
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

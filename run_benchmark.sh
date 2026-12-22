@@ -1,7 +1,7 @@
 #!/bin/bash
 # Coaching Excellence Benchmark — all configs routed through ai-coach
 FUNC_URL="https://muelehictkmdjnlxddxf.supabase.co/functions/v1"
-OUTPUT_DIR="benchmark_$(date +%Y%m%d_%H%M%S)"
+export OUTPUT_DIR="benchmark_$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$OUTPUT_DIR/blinded" "$OUTPUT_DIR/raw"
 
 PARTICIPANT_PROFILE='{"vision":"Build a life where professional ambition and family presence coexist","identity":"Entrepreneur and consultant","values":["excellence","family","integrity","growth"]}'

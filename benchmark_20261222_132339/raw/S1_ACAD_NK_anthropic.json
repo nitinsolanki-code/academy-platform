@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_anthropic",
+  "label": "Academy Claude (no knowledge)",
+  "scenario": "S1",
+  "scenario_title": "Knowledge-action gap",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "You've named it clearly \u2014 and that self-awareness isn't nothing. But let's not let the insight become another comfortable stopping point.\n\nHere's what I want to understand: when you say you're consuming instead of changing \u2014 what's the specific behavior you most want to change right now, and what have you actually tried so far?",
+      "words": 55
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "So the learning feels safe, and the application feels exposed.\n\nThat's worth sitting with for a moment \u2014 but I don't want to just name it and move on.\n\nGive me a specific example. A real conversation or decision where you knew what you *should* do, didn't do it, and can tell me exactly what happened.",
+      "words": 56
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

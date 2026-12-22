@@ -1,0 +1,32 @@
+{
+  "config": "RAW_anthropic",
+  "label": "Raw Claude",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "That's a pretty telling detail - reorganizing the CRM instead of using it.\n\nWhen you imagine actually sending one of those three messages, what happens in your body or mind in that moment?",
+      "words": 33
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "That's a really honest answer - and notice you're carrying two fears at once, which is exhausting. Rejection *and* success.\n\nWhich one actually scares you more right now?",
+      "words": 28
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

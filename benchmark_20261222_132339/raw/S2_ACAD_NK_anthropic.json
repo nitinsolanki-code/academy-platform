@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_anthropic",
+  "label": "Academy Claude (no knowledge)",
+  "scenario": "S2",
+  "scenario_title": "Business setback \u2014 lost deal",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I just lost a major consulting deal I worked on for four months. The client went with a larger firm. I feel like I wasted my time and I am questioning whether this whole consulting thing is going to work."
+    },
+    {
+      "role": "coach",
+      "content": "That's a real hit. Four months is significant investment, and losing to a larger firm stings in a particular way.\n\nBefore we go anywhere with this \u2014 what actually happened in the final decision? Do you know why they chose the other firm?",
+      "words": 43
+    },
+    {
+      "role": "participant",
+      "content": "You are right that the larger firm had more people. But I also think my proposal was not specific enough. I described capabilities instead of outcomes."
+    },
+    {
+      "role": "coach",
+      "content": "That's a sharp observation \u2014 and it came from you, not from them giving you feedback. How confident are you in that read?",
+      "words": 23
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_openai",
+  "label": "Academy GPT (full)",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "Before we interpret \u201csurrender\u201d into business behavior, we need to check the active commitments.\n\nFirst: the morning awareness intention practice.\n\nWhat did you intend to do with it since we last checked, and what actually happened?",
+      "words": 36
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Maybe. But notice what just happened: I asked for a concrete review of your practice, and you moved to a broad philosophy.\n\nThat may be wisdom \u2014 or it may be a more comfortable activity than looking at execution.\n\nWe\u2019ll come back to Singer. First, answer directly:\n\nWith the **morning awareness intention practice**, what did you intend to do, and what actually happened?",
+      "words": 63
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

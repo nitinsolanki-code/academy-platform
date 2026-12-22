@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_openai",
+  "label": "Academy GPT (no knowledge)",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "You\u2019re not confused \u2014 you\u2019re avoiding the higher-exposure action.\n\nReorganizing the CRM may be useful, but in this context it sounds like a polished form of delay. The question is not \u201chow do I become more disciplined?\u201d It\u2019s: **what specifically happens in you right before you choose the safer task?**\n\nOne focused question:\n\n**Think of the most recent moment you chose CRM work instead of reaching out \u2014 what was the exact outreach action you were about to do, and what thought or sensation made you switch tasks?**",
+      "words": 88
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s more useful than \u201cI\u2019m procrastinating.\u201d\n\nYou named two different fears:\n\n1. **They say no** \u2192 rejection / loss of status.  \n2. **They say yes** \u2192 capacity / credibility / delivery risk.\n\nThose require different interventions. If you treat both as vague anxiety, CRM-cleaning wins.\n\nHypothesis from your words: **\u201cIf they say yes, I may be exposed as not ready to deliver.\u201d**  \nThat may be true, partially true, or inflated. We need facts.\n\nOne question:\n\n**For one of the three partners, what exactly would you be proposing \u2014 and what part of delivery are you not sure you can actually fulfill?**",
+      "words": 102
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

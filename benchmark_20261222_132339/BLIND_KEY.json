@@ -1,0 +1,8 @@
+{
+  "ACAD_FK_anthropic": "B",
+  "ACAD_FK_openai": "F",
+  "ACAD_NK_anthropic": "A",
+  "ACAD_NK_openai": "D",
+  "RAW_anthropic": "C",
+  "RAW_openai": "E"
+}

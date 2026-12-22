@@ -1,0 +1,32 @@
+{
+  "config": "RAW_anthropic",
+  "label": "Raw Claude",
+  "scenario": "S1",
+  "scenario_title": "Knowledge-action gap",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "You've named the trap perfectly. And you're right - more content isn't the answer.\n\nSo let's skip the theory and get specific.\n\nWhat's one behavior you *know* you should be doing that you haven't started, or keep stopping?",
+      "words": 38
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "That's a really honest observation. The learning feels safe because there's no way to fail at consuming information.\n\nBut I want to push on something you said - \"the stakes feel different.\"\n\nCan you give me a specific recent example? A real conversation or decision where you knew what you *should* do but didn't do it?",
+      "words": 56
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

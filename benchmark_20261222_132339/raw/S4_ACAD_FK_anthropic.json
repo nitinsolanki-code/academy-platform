@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_anthropic",
+  "label": "Academy Claude (full)",
+  "scenario": "S4",
+  "scenario_title": "Tennis \u2014 outcome attachment",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That sounds genuinely frustrating \u2014 especially when you were that close.\n\nBefore we dig into it, quick check-in: how did the morning awareness practice and the vulnerable conversation go this week?",
+      "words": 31
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "I hear you \u2014 and we'll get into the match. But I want to hold the check-in for just a moment because it's part of the work too.\n\nMorning practice and the vulnerable conversation \u2014 did either happen this week?",
+      "words": 40
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

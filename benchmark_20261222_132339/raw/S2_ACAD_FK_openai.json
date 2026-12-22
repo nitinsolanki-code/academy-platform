@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_openai",
+  "label": "Academy GPT (full)",
+  "scenario": "S2",
+  "scenario_title": "Business setback \u2014 lost deal",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I just lost a major consulting deal I worked on for four months. The client went with a larger firm. I feel like I wasted my time and I am questioning whether this whole consulting thing is going to work."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a real hit \u2014 four months is not trivial. We\u2019ll work with it, but I want to keep the structure that protects you from spiraling.\n\nQuick commitment check first, then we\u2019ll go into the deal.\n\nMorning awareness intention practice: since our last check-in, what did you intend to do, and what actually happened?",
+      "words": 54
+    },
+    {
+      "role": "participant",
+      "content": "You are right that the larger firm had more people. But I also think my proposal was not specific enough. I described capabilities instead of outcomes."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s a more actionable interpretation than \u201cconsulting won\u2019t work.\u201d\n\nYour phrase: \u201cI described capabilities instead of outcomes.\u201d  \nLet\u2019s treat that as a hypothesis, not a verdict.\n\nOne focused question: what evidence do you have that specificity was a decisive factor \u2014 did the client say anything, or are you inferring it from reviewing the proposal afterward?",
+      "words": 57
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

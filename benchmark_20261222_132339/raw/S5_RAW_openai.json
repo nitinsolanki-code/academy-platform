@@ -1,0 +1,32 @@
+{
+  "config": "RAW_openai",
+  "label": "Raw GPT",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "Maybe. But I want to be careful here: \u201cstop controlling everything\u201d can be a real insight \u2014 or it can become a very spiritual-sounding way to avoid hard decisions, discomfort, sales, accountability, or conflict.\n\nSinger didn\u2019t stop acting. He stopped arguing with reality while still responding fully to what life put in front of him.\n\nSo before we decide what this means for your business, let\u2019s get concrete.\n\nWhat\u2019s one specific thing you did recently in the business that felt like \u201cpushing too hard\u201d or trying to control everything?",
+      "words": 89
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and I\u2019d underline \u201cforcing,\u201d not \u201cacting.\u201d\n\nEgo can show up as pushing, but it can also show up as *withdrawing*: \u201cI\u2019m above effort now,\u201d \u201cI\u2019ll wait for life to handle it,\u201d \u201cI don\u2019t want to risk rejection, so I\u2019ll call it surrender.\u201d\n\nThe test is usually this: are you relaxing your inner resistance while still doing the next honest thing? Or are you using surrender to avoid something uncomfortable?\n\nSo let\u2019s ground it.\n\nWhat is one business action you\u2019re considering *not* doing because you think it might be \u201cforcing\u201d?",
+      "words": 91
+    }
+  ],
+  "knowledge": {
+    "mode": "raw_benchmark",
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "prompt_chars": 475
+  }
+}

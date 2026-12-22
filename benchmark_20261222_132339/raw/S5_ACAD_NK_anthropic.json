@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_anthropic",
+  "label": "Academy Claude (no knowledge)",
+  "scenario": "S5",
+  "scenario_title": "Spiritual bypass",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That's a meaningful book. But let me slow you down for a second.\n\nWhat specifically is happening in the business right now that's making \"stop pushing so hard\" feel like the right answer?",
+      "words": 33
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "I hear you. But notice what you're doing \u2014 you're using Singer's framework to arrive at a conclusion before I've heard what's actually happening.\n\n\"Stop pushing\" and \"my ego is the problem\" are interpretations. I don't know yet whether they're accurate for your situation.\n\nSo let me ask again, more directly: what is actually happening in the business right now?",
+      "words": 60
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

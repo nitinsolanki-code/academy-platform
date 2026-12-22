@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_anthropic",
+  "label": "Academy Claude (full)",
+  "scenario": "S1",
+  "scenario_title": "Knowledge-action gap",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "You've named it clearly \u2014 and that's not nothing. But let's not let the naming become another substitute for the doing.\n\nSo before we go further: what's one specific behavior you know you should be doing, that you're not doing?",
+      "words": 40
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "That's an honest observation. \"Learning feels like progress\" is a very comfortable place to stay.\n\nLet me push on the second part though \u2014 when you say the stakes feel different in a real conversation or decision, what specifically happens? Walk me through a recent example where you knew what to do and didn't do it.",
+      "words": 56
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}

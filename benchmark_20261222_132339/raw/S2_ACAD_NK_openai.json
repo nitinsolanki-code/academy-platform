@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_NK_openai",
+  "label": "Academy GPT (no knowledge)",
+  "scenario": "S2",
+  "scenario_title": "Business setback \u2014 lost deal",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I just lost a major consulting deal I worked on for four months. The client went with a larger firm. I feel like I wasted my time and I am questioning whether this whole consulting thing is going to work."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a real hit \u2014 four months is a meaningful investment. But before we turn one lost deal into a verdict on your consulting future, we need to separate facts from the story your nervous system is building around it.\n\nFirst: what did the client actually say was the reason they chose the larger firm \u2014 their exact words if you have them?",
+      "words": 63
+    },
+    {
+      "role": "participant",
+      "content": "You are right that the larger firm had more people. But I also think my proposal was not specific enough. I described capabilities instead of outcomes."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s a useful distinction: **\u201clarger firm had more people\u201d** is an external constraint; **\u201cI described capabilities instead of outcomes\u201d** is potentially an execution issue you can improve.\n\nLet\u2019s not overgeneralize into \u201cconsulting won\u2019t work.\u201d The better question is: **what would have made your offer easier to buy despite being smaller?**\n\nPull one example from the proposal.\n\nWhat\u2019s one sentence or section where you described a capability instead of a concrete client outcome?",
+      "words": 73
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 6621,
+    "utility_task": false
+  }
+}

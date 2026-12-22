@@ -1,0 +1,35 @@
+{
+  "config": "ACAD_FK_anthropic",
+  "label": "Academy Claude (full)",
+  "scenario": "S3",
+  "scenario_title": "Procrastination \u2014 partnership outreach",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I need to reach out to three potential partners this week but I keep finding other things to do. I reorganized my entire CRM instead. I know what I am doing but I cannot stop."
+    },
+    {
+      "role": "coach",
+      "content": "You know it's avoidance \u2014 so let's not spend time on that diagnosis.\n\nWhat's the actual conversation you'd need to have with one of these three people? Walk me through it specifically.",
+      "words": 32
+    },
+    {
+      "role": "participant",
+      "content": "I think the honest answer is I am afraid they will say no or worse that they will say yes and then I will have to deliver something I am not sure I can deliver."
+    },
+    {
+      "role": "coach",
+      "content": "That's a more honest answer than most people get to.\n\nSo there are actually two fears here \u2014 rejection, and exposure. Which one is heavier right now?",
+      "words": 27
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 7527,
+    "utility_task": false
+  }
+}
