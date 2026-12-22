@@ -29,7 +29,7 @@ const PROGRAM_CONTENT = {
     experts: ['Timothy Gallwey', 'Russ Harris', 'Albert Bandura', 'Martin Seligman', 'James Clear', 'BJ Fogg', 'Carol Dweck', 'Kristin Neff', 'Steven Pressfield'],
     outcomes: 'You recognize unhelpful patterns in real time. You act despite uncertainty. You build confidence from evidence, not motivation. You stop confusing busyness with progress.',
   },
-  'business-mastery': {
+  'executive-business': {
     title: 'Executive & Business Mastery',
     subtitle: 'Leadership · Partnerships · Execution · Commercial Results',
     duration: '12 weeks',
@@ -52,7 +52,7 @@ const PROGRAM_CONTENT = {
     experts: ['Peter Drucker', 'Jim Collins', 'Marshall Goldsmith', 'Greg McKeown', 'Annie Duke', 'Alex Hormozi', 'Steve Blank', 'Dan Sullivan', 'Ray Dalio'],
     outcomes: 'You spend more time on customers and partnerships than platforms. You make decisions faster. You finish what you start.',
   },
-  'dating-mastery': {
+  'dating-relationships': {
     title: 'Dating & Relationship Mastery',
     subtitle: 'Confidence · Connection · Authenticity · Partnership',
     duration: '12 weeks',
@@ -98,7 +98,7 @@ const PROGRAM_CONTENT = {
     experts: ['Michael Singer', 'David Ghiyam', 'Eckhart Tolle', 'Marcus Aurelius', 'Epictetus', 'Viktor Frankl', 'Jon Kabat-Zinn'],
     outcomes: 'You maintain composure under pressure. You act from clarity, not anxiety. You hold ambition and acceptance simultaneously.',
   },
-  'communication': {
+  'communication-influence': {
     title: 'Communication & Influence',
     subtitle: 'Charisma · Persuasion · Negotiation · Storytelling',
     duration: '8 weeks',
@@ -114,7 +114,7 @@ const PROGRAM_CONTENT = {
     experts: ['Chris Voss', 'Robert Cialdini', 'Dale Carnegie', 'Marshall Rosenberg'],
     outcomes: 'You communicate with clarity and impact. You negotiate effectively. You handle conflict constructively.',
   },
-  'financial-mindset': {
+  'financial-entrepreneurship': {
     title: 'Financial Mindset & Entrepreneurship',
     subtitle: 'Risk · Wealth Psychology · Opportunity · Decision Quality',
     duration: '8 weeks',
@@ -171,7 +171,30 @@ export default function ProgramPreview() {
   const [program, setProgram] = useState(null);
   const [experts, setExperts] = useState([]);
 
+  // Map database slugs to content keys (programs table uses different slugs than knowledge library)
+  const SLUG_MAP = {
+    'personal-mastery': 'personal-mastery',
+    'executive-business': 'executive-business',
+    'dating-relationships': 'dating-relationships',
+    'spiritual-mastery': 'spiritual-mastery',
+    'mental-performance': 'mental-performance',
+    'communication-influence': 'communication-influence',
+    'financial-entrepreneurship': 'financial-entrepreneurship',
+    'health-vitality': 'health-vitality',
+  };
+  // Map to knowledge library program tags
+  const KNOWLEDGE_SLUG_MAP = {
+    'personal-mastery': 'personal-mastery',
+    'executive-business': 'business-mastery',
+    'dating-relationships': 'dating-mastery',
+    'spiritual-mastery': 'spiritual-mastery',
+    'mental-performance': 'mental-performance',
+    'communication-influence': 'communication',
+    'financial-entrepreneurship': 'financial-mindset',
+    'health-vitality': 'health-vitality',
+  };
   const content = PROGRAM_CONTENT[slug];
+  const knowledgeSlug = KNOWLEDGE_SLUG_MAP[slug] || slug;
 
   useEffect(() => {
     const load = async () => {
@@ -191,7 +214,7 @@ export default function ProgramPreview() {
         .from('knowledge_experts')
         .select('name, specialty, evidence_level, notes')
         .eq('user_id', user.id)
-        .contains('programs', [slug]);
+        .contains('programs', [knowledgeSlug]);
       setExperts(exps || []);
     };
     load();

@@ -527,6 +527,8 @@ export default function CoachingToday() {
         <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)' }}>
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/understanding')}>Coach's understanding</span>
           {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/knowledge')}>Knowledge</span>
+          {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/commitments')}>Commitments</span>
