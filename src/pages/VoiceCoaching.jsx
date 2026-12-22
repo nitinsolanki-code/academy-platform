@@ -31,6 +31,7 @@ export default function VoiceCoaching() {
   const [qualitySaved, setQualitySaved] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
   const [commitments, setCommitments] = useState([]);
+  const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
 
   // Transcript collection
@@ -116,6 +117,31 @@ export default function VoiceCoaching() {
         .eq('user_id', user.id).eq('status', 'active')
         .limit(5);
       if (commitData) setCommitments(commitData);
+
+      // Load approved operating model insights for coaching context
+      const { data: omData } = await supabase
+        .from('coaching_operating_model')
+        .select('dimension, content, classification_type')
+        .eq('user_id', user.id).eq('approved', true);
+      if (omData) setOperatingModel(omData);
+
+      // Load current curriculum module for coaching context
+      const { data: moduleData } = await supabase
+        .from('coaching_modules')
+        .select('week_number, title, coaching_playbook, key_principles, exercises')
+        .eq('user_id', user.id)
+        .eq('program_slug', 'personal-mastery')
+        .order('week_number')
+        .limit(12);
+      if (moduleData && moduleData.length > 0) {
+        // Determine current week from real session count (not calendar)
+        const realSessions = recentMessages ? new Set(recentMessages.map(m => m.session_id)).size : 0;
+        const weekNum = Math.min(12, Math.max(1, Math.ceil(realSessions / 2)));
+        const mod = moduleData.find(m => m.week_number === weekNum) || moduleData[0];
+        if (mod?.coaching_playbook) {
+          setPastContext(prev => prev + '\n\nCURRENT CURRICULUM MODULE (Week ' + mod.week_number + ': ' + mod.title + '):\n' + mod.coaching_playbook);
+        }
+      }
 
       // Load last 3 sessions for context
       const { data: recentMessages } = await supabase
@@ -233,6 +259,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           coachingStyle: coachConfig?.coaching_style || 'adaptive',
           pastContext: pastContext || null,
           commitments: commitments || [],
+          operatingModel: operatingModel || [],
           profile: coachingProfile ? {
             vision: coachingProfile.vision,
             identity: coachingProfile.identity_statement,
@@ -382,6 +409,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           } : null,
           pastContext: pastContext || null,
           commitments: commitments || [],
+          operatingModel: operatingModel || [],
           voiceId: coachConfig?.voice_id || '',
         },
       });
