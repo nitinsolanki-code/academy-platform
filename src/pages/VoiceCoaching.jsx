@@ -586,17 +586,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   const exportTranscript = () => {
     const text = transcriptRef.current
       .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
-      .join('
-
-');
-    const header = `Session: ${sessionTitle}
-Date: ${new Date().toLocaleString()}
-Duration: ${formatTime(elapsedTime)}
-Provider: ${provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
-
----
-
-`;
+      .join('\n\n');
+    const header = `Session: ${sessionTitle}\nDate: ${new Date().toLocaleString()}\nDuration: ${formatTime(elapsedTime)}\nProvider: ${provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}\n\n---\n\n`;
     navigator.clipboard.writeText(header + text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);

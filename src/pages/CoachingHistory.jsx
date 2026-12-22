@@ -42,15 +42,8 @@ export default function CoachingHistory() {
       .from('coaching_messages').select('role, content')
       .eq('session_id', session.id).order('created_at', { ascending: true });
     if (!data?.length) return;
-    const text = data.map(m => `${m.role === 'user' ? 'You' : 'Coach'}: ${m.content}`).join('
-
-');
-    const header = `Session: ${session.focus || 'Coaching session'}
-Date: ${new Date(session.session_date).toLocaleString()}
-
----
-
-`;
+    const text = data.map(m => `${m.role === 'user' ? 'You' : 'Coach'}: ${m.content}`).join('\n\n');
+    const header = `Session: ${session.focus || 'Coaching session'}\nDate: ${new Date(session.session_date).toLocaleString()}\n\n---\n\n`;
     navigator.clipboard.writeText(header + text).then(() => {
       setCopiedId(session.id);
       setTimeout(() => setCopiedId(null), 2000);
