@@ -128,6 +128,10 @@ export default function MyPrograms() {
                   }}>{statusLabels[p.status]}</span>
                   {(p.status === 'draft' || p.status === 'available') && (
                     <button className="btn-secondary" style={{ fontSize: '0.6rem', padding: '4px 10px' }}
+                      onClick={(e) => { e.stopPropagation(); navigate(`/coaching/program/${p.slug}`); }}>
+                      View Program
+                    </button>
+                    <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '4px 10px' }}
                       onClick={(e) => { e.stopPropagation(); activateProgram(p.id); }}>
                       Activate
                     </button>

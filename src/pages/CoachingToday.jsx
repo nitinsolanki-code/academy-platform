@@ -324,50 +324,27 @@ export default function CoachingToday() {
         </div>
       )}
 
-      {/* Previous session context */}
-      {lastSession && lastSession.summary && (
-        <div style={{
-          padding: '16px 20px', border: '1px solid var(--border)',
-          borderRadius: 8, marginBottom: 16, background: 'var(--card-bg, #f7f5f0)',
-        }}>
-          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
-            From your previous session
-          </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.6, fontStyle: 'italic' }}>
-            {lastSession.summary}
-          </div>
-          {lastSession.coaching_context?.discovery_num && (
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8 }}>
-              Discovery {lastSession.coaching_context.discovery_num} · {new Date(lastSession.session_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Weekly rhythm */}
-      {stats.totalSessions > 0 && (
-        <div style={{
-          display: 'flex', gap: 8, marginBottom: 16,
-        }}>
-          {[
-            { day: 'Mon', label: 'Deep development', active: new Date().getDay() === 1 },
-            { day: 'Wed', label: 'Application', active: new Date().getDay() === 3 },
-            { day: 'Fri', label: 'Weekly review', active: new Date().getDay() === 5 },
-          ].map(d => (
-            <div key={d.day} style={{
-              flex: 1, textAlign: 'center', padding: '8px 4px',
-              borderRadius: 6, fontSize: '0.65rem',
-              border: d.active ? '1px solid var(--text)' : '1px solid var(--border)',
-              color: d.active ? 'var(--text)' : 'var(--text-mid)',
-              fontWeight: d.active ? 500 : 400,
-            }}>
-              <div style={{ fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>{d.day}</div>
-              <div>{d.label}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div style={{
+        display: 'flex', gap: 8, marginBottom: 16,
+      }}>
+        {[
+          { day: 'Mon', label: 'Deep development', active: new Date().getDay() === 1 },
+          { day: 'Wed', label: 'Application', active: new Date().getDay() === 3 },
+          { day: 'Fri', label: 'Weekly review', active: new Date().getDay() === 5 },
+        ].map(d => (
+          <div key={d.day} style={{
+            flex: 1, textAlign: 'center', padding: '8px 4px',
+            borderRadius: 6, fontSize: '0.65rem',
+            border: d.active ? '1px solid var(--text)' : '1px solid var(--border)',
+            color: d.active ? 'var(--text)' : 'var(--text-mid)',
+            fontWeight: d.active ? 500 : 400,
+          }}>
+            <div style={{ fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>{d.day}</div>
+            <div>{d.label}</div>
+          </div>
+        ))}
+      </div>
 
       {/* Recommended session */}
       <div style={{
@@ -442,6 +419,9 @@ export default function CoachingToday() {
             }}>
               I have {rec.shortDuration}
             </button>
+          </div>
+          <div style={{ fontSize: '0.65rem', opacity: 0.4, marginTop: 12 }}>
+            ElevenLabs · Rachel · Challenging
           </div>
         ) : (
           <div>

@@ -476,6 +476,29 @@ function composePrompt(config: {
     layers.push(config.pastContext)
   }
 
+  // Knowledge library — relevant principles and interventions
+  if (config.knowledgePrinciples?.length) {
+    let kl = 'RELEVANT COACHING PRINCIPLES (from your knowledge library — use when appropriate):'
+    for (const p of config.knowledgePrinciples) {
+      kl += `\n\n• ${p.principle}`
+      if (p.use_when) kl += `\n  USE WHEN: ${p.use_when}`
+      if (p.coaching_question) kl += `\n  COACHING QUESTION: "${p.coaching_question}"`
+    }
+    layers.push(kl)
+  }
+
+  if (config.knowledgeInterventions?.length) {
+    let ki = 'AVAILABLE INTERVENTIONS (structured exercises — select when the participant is ready for action):'
+    for (const i of config.knowledgeInterventions) {
+      ki += `\n\n■ ${i.name}: ${i.description}`
+      if (i.exercise_instructions) ki += `\n  EXERCISE: ${i.exercise_instructions}`
+      if (i.real_world_application) ki += `\n  APPLICATION: ${i.real_world_application}`
+      if (i.reinforcement_strategy) ki += `\n  FOLLOW-UP: ${i.reinforcement_strategy}`
+    }
+    ki += `\n\nDo not prescribe interventions. Use them when the conversation naturally leads there. The participant should feel like the exercise emerged from the discussion, not from a manual.`
+    layers.push(ki)
+  }
+
   // Interaction mode
   const mode = config.interactionMode || 'text'
   layers.push(mode === 'voice' ? INTERACTION_VOICE : INTERACTION_TEXT)
@@ -574,6 +597,42 @@ serve(async (req) => {
     const clientSystem = messages.find((m: any) => m.role === 'system')?.content || ''
     const conversationMessages = messages.filter((m: any) => m.role !== 'system')
 
+    // Query knowledge library for relevant principles and interventions
+    let knowledgePrinciples: any[] = []
+    let knowledgeInterventions: any[] = []
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://muelehictkmdjnlxddxf.supabase.co'
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+
+    if (supabaseKey && userId) {
+      try {
+        // Determine which programs are relevant
+        const programs = sessionType === 'discovery' ? ['personal-mastery'] :
+          sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'dating-mastery'] :
+          ['personal-mastery']
+
+        // Fetch approved principles for relevant programs
+        const principlesResp = await fetch(
+          `${supabaseUrl}/rest/v1/knowledge_principles?status=eq.approved&programs=ov.{${programs.join(',')}}&select=principle,use_when,coaching_question&limit=8`,
+          { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
+        )
+        if (principlesResp.ok) {
+          knowledgePrinciples = await principlesResp.json()
+        }
+
+        // Fetch interventions for relevant programs
+        const interventionsResp = await fetch(
+          `${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=name,description,barrier_type,exercise_instructions,real_world_application,reinforcement_strategy&limit=6`,
+          { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
+        )
+        if (interventionsResp.ok) {
+          knowledgeInterventions = await interventionsResp.json()
+        }
+      } catch (e) {
+        console.error('Knowledge library query failed:', e)
+      }
+    }
+
     let fullSystem = composePrompt({
       sessionType: sessionType || sessionMode,
       discoveryNum,
@@ -585,6 +644,8 @@ serve(async (req) => {
       pastContext,
       commitments,
       operatingModel,
+      knowledgePrinciples,
+      knowledgeInterventions,
     })
 
     if (clientSystem) {

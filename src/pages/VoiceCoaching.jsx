@@ -540,6 +540,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     await saveTranscript();
     setShowSummary(true);
     await generateSummary();
+    // Run quality evaluation in background (doesn't block UI)
+    evaluateSession();
   };
 
   // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
@@ -586,6 +588,77 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         .update(updates)
         .eq('id', sessionId).eq('user_id', user.id);
       setQualitySaved(true);
+    }
+  };
+
+  // Post-session AI quality evaluation
+  const evaluateSession = async () => {
+    if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
+
+    const transcript = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .join('\n');
+
+    try {
+      const response = await supabase.functions.invoke('ai-coach', {
+        body: {
+          messages: [
+            {
+              role: 'system',
+              content: `You are an independent coaching quality evaluator. Score this transcript on a 1-10 scale for each dimension. Be honest and specific — quote the transcript to justify each score.
+
+Return ONLY valid JSON in this exact format:
+{
+  "overall": <number 1-100>,
+  "scores": {
+    "personalization": <1-10>,
+    "depth": <1-10>,
+    "challenge": <1-10>,
+    "methodology": <1-10>,
+    "knowledge": <1-10>,
+    "listening": <1-10>,
+    "adaptability": <1-10>,
+    "action_orientation": <1-10>,
+    "continuity": <1-10>,
+    "empowerment": <1-10>
+  },
+  "strengths": ["<specific strength with quote>"],
+  "weaknesses": ["<specific weakness>"],
+  "recommendation": "<one sentence improvement>"
+}
+
+Score only what you can assess from this transcript. If the session was too short to evaluate a dimension fairly, give it 5 and note that in weaknesses.`,
+            },
+            { role: 'user', content: `Evaluate this coaching session transcript:\n\n${transcript}` },
+          ],
+        },
+      });
+
+      const evalText = response.data?.response;
+      if (evalText) {
+        try {
+          // Extract JSON from response
+          const jsonMatch = evalText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const evalData = JSON.parse(jsonMatch[0]);
+            // Save to session record
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              await supabase.from('coaching_sessions')
+                .update({
+                  quality_rating: Math.round(evalData.overall / 10),
+                  quality_notes: JSON.stringify(evalData),
+                })
+                .eq('id', sessionId).eq('user_id', user.id);
+              console.log('Session quality evaluation saved:', evalData.overall);
+            }
+          }
+        } catch (e) {
+          console.error('Failed to parse evaluation:', e);
+        }
+      }
+    } catch (e) {
+      console.error('Evaluation failed:', e);
     }
   };
 

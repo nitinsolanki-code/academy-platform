@@ -1,0 +1,332 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import Layout from '../components/Layout';
+import { supabase } from '../services/supabase';
+import { useUser } from '../hooks/useUser';
+
+const PROGRAM_CONTENT = {
+  'personal-mastery': {
+    title: 'Personal Mastery',
+    subtitle: 'Identity · Self-belief · Awareness · Agency · Resilience',
+    duration: '12 weeks + ongoing integration',
+    methodology: 'The Inner Game (Gallwey), ACT (Russ Harris), Self-Efficacy Theory (Bandura), Identity-Based Habits (Clear), PLAY Framework',
+    description: 'The foundation program. Develops self-awareness, challenges limiting beliefs, builds evidence-based confidence, and closes the gap between what you know and how you act.',
+    objectives: [
+      'Identify and reduce internal interference (Self 1 vs Self 2)',
+      'Build self-efficacy through mastery experiences, not affirmation',
+      'Develop psychological flexibility — act on values despite difficult thoughts',
+      'Close the knowing-doing gap through structured behavioral experiments',
+      'Establish a personal operating model that evolves with coaching',
+    ],
+    weeklyStructure: 'Mon: Deep development (30-45 min) · Wed: Application and accountability (10-15 min) · Fri: Weekly review (20-30 min)',
+    exercises: [
+      'The 48-Hour Experiment — test a decision through action instead of analysis',
+      'The Evidence Journal — document capability through real actions, not affirmation',
+      'The Pattern Recognition Log — catch unhelpful patterns while they happen',
+      'The Lived Values Test — compare stated values to actual behavior',
+      'Structured Weekly Reflection — what you respect yourself for, patterns, priorities',
+    ],
+    experts: ['Timothy Gallwey', 'Russ Harris', 'Albert Bandura', 'Martin Seligman', 'James Clear', 'BJ Fogg', 'Carol Dweck', 'Kristin Neff', 'Steven Pressfield'],
+    outcomes: 'You recognize unhelpful patterns in real time. You act despite uncertainty. You build confidence from evidence, not motivation. You stop confusing busyness with progress.',
+  },
+  'business-mastery': {
+    title: 'Executive & Business Mastery',
+    subtitle: 'Leadership · Partnerships · Execution · Commercial Results',
+    duration: '12 weeks',
+    methodology: 'Essentialism (McKeown), Customer Discovery (Blank), Thinking in Bets (Duke), Strategic Coach (Sullivan), Principles (Dalio)',
+    description: 'Transforms how you approach business — from building infrastructure to generating commercial results. Focuses on execution, partnerships, and disciplined prioritization.',
+    objectives: [
+      'Shift time allocation from infrastructure to revenue-generating activity',
+      'Develop partnership-led growth instead of solo execution',
+      'Make faster decisions with imperfect information',
+      'Distinguish legitimate preparation from avoidance',
+      'Complete important initiatives before starting new ones',
+    ],
+    weeklyStructure: 'Applied through situational coaching when business challenges arise',
+    exercises: [
+      'The Revenue-Generating Activity Test — audit time allocation weekly',
+      'The Good-Enough Decision — 24-hour decision timer on non-critical choices',
+      'The 48-Hour Experiment — contact a partner before building another feature',
+      'Commercial Execution Sprint — one outbound action daily for 5 days',
+    ],
+    experts: ['Peter Drucker', 'Jim Collins', 'Marshall Goldsmith', 'Greg McKeown', 'Annie Duke', 'Alex Hormozi', 'Steve Blank', 'Dan Sullivan', 'Ray Dalio'],
+    outcomes: 'You spend more time on customers and partnerships than platforms. You make decisions faster. You finish what you start.',
+  },
+  'dating-mastery': {
+    title: 'Dating & Relationship Mastery',
+    subtitle: 'Confidence · Connection · Authenticity · Partnership',
+    duration: '12 weeks',
+    methodology: 'Gottman Method, Attachment Theory (Levine), NVC (Rosenberg), Authenticity (Manson)',
+    description: 'Builds confidence in initiating and developing authentic relationships. Not about techniques — about becoming someone who expresses interest naturally and respects outcomes.',
+    objectives: [
+      'Express interest confidently without attachment to outcome',
+      'Tolerate uncertainty and ambiguity in early-stage interactions',
+      'Recognize compatibility signals vs pursuing validation',
+      'Develop authentic communication habits',
+      'Build self-trust in relationship decisions',
+    ],
+    weeklyStructure: 'Applied through situational coaching when relationship situations arise',
+    exercises: [
+      'Comfortable with No — systematic desensitization to rejection',
+      'The Authenticity Practice — express one genuine opinion daily without editing',
+      'Attachment Style Awareness — recognize anxious/avoidant patterns in real time',
+      'The Connection Experiment — initiate one meaningful conversation with a stranger weekly',
+    ],
+    experts: ['John Gottman', 'Sue Johnson', 'Esther Perel', 'Amir Levine', 'Mark Manson'],
+    outcomes: 'You confidently initiate connections. You handle ambiguity without overthinking. You recognize and pursue genuine compatibility.',
+  },
+  'spiritual-mastery': {
+    title: 'Spiritual Mastery',
+    subtitle: 'Presence · Surrender · Acceptance · Fulfillment',
+    duration: 'Ongoing',
+    methodology: 'The Untethered Soul (Singer), Stoic Philosophy (Aurelius, Epictetus), Mindfulness (Kabat-Zinn), Bhagavad Gita',
+    description: 'Applies spiritual philosophy to daily life. The challenge is not understanding these principles — you already do. It is living them consistently, especially under pressure.',
+    objectives: [
+      'Distinguish genuine acceptance from spiritual bypass',
+      'Practice presence during difficult situations, not just meditation',
+      'Release the need to control outcomes without becoming passive',
+      'Develop composure that strengthens rather than replaces action',
+      'Integrate spiritual understanding with practical ambition',
+    ],
+    weeklyStructure: 'Woven into all other programs as a foundational lens',
+    exercises: [
+      'Intentional Non-Control Practice — release one situation daily',
+      'The Observer Practice — watch thoughts without engaging for 5 minutes',
+      'Stoic Evening Review — what was in my control today, what was not',
+      'The Surrender Experiment — let one outcome unfold without managing it',
+    ],
+    experts: ['Michael Singer', 'David Ghiyam', 'Eckhart Tolle', 'Marcus Aurelius', 'Epictetus', 'Viktor Frankl', 'Jon Kabat-Zinn'],
+    outcomes: 'You maintain composure under pressure. You act from clarity, not anxiety. You hold ambition and acceptance simultaneously.',
+  },
+  'communication': {
+    title: 'Communication & Influence',
+    subtitle: 'Charisma · Persuasion · Negotiation · Storytelling',
+    duration: '8 weeks',
+    methodology: 'Tactical Empathy (Voss), Ethical Persuasion (Cialdini), NVC (Rosenberg)',
+    description: 'Develops the ability to communicate with impact in business, relationships, and high-stakes conversations.',
+    objectives: [
+      'Master calibrated questions and tactical empathy',
+      'Develop compelling narratives for business proposals',
+      'Navigate difficult conversations without damaging relationships',
+      'Build rapport quickly and authentically',
+    ],
+    exercises: ['Mirror and label practice', 'The accusation audit', 'Calibrated question design', 'Storytelling structure for pitches'],
+    experts: ['Chris Voss', 'Robert Cialdini', 'Dale Carnegie', 'Marshall Rosenberg'],
+    outcomes: 'You communicate with clarity and impact. You negotiate effectively. You handle conflict constructively.',
+  },
+  'financial-mindset': {
+    title: 'Financial Mindset & Entrepreneurship',
+    subtitle: 'Risk · Wealth Psychology · Opportunity · Decision Quality',
+    duration: '8 weeks',
+    methodology: 'Psychology of Money (Housel), Thinking Fast and Slow (Kahneman), Quit (Duke)',
+    description: 'Addresses the psychological dimensions of financial decisions — cognitive biases, risk tolerance, and the relationship between money and self-worth.',
+    objectives: [
+      'Separate financial decisions from identity and self-worth',
+      'Recognize cognitive biases in investment and business decisions',
+      'Develop a healthy relationship with risk and uncertainty',
+      'Make financial decisions from clarity, not anxiety',
+    ],
+    exercises: ['Pre-mortem analysis for financial decisions', 'Cognitive bias journal', 'Risk tolerance calibration'],
+    experts: ['Morgan Housel', 'Daniel Kahneman', 'Annie Duke', 'Clayton Christensen'],
+    outcomes: 'You make financial decisions from strategy, not emotion. You distinguish real risk from perceived risk.',
+  },
+  'mental-performance': {
+    title: 'Mental Performance',
+    subtitle: 'Focus · Composure · Flow · Competition',
+    duration: '8 weeks',
+    methodology: 'The Inner Game (Gallwey), Flow (Csikszentmihalyi), Deliberate Practice (Ericsson), WOOP (Oettingen)',
+    description: 'Applies performance psychology to tennis, business, and any domain requiring sustained focus under pressure.',
+    objectives: [
+      'Reduce Self 1 interference during performance',
+      'Develop pre-performance and between-point reset routines',
+      'Access flow states more consistently',
+      'Separate performance evaluation from identity',
+    ],
+    exercises: ['Between-Point Reset routine', 'The Inner Game Awareness Exercise', 'Deliberate Practice session design', 'Flow trigger identification'],
+    experts: ['Timothy Gallwey', 'Bob Rotella', 'Jim Afremow', 'Mihaly Csikszentmihalyi', 'Anders Ericsson'],
+    outcomes: 'You perform with less interference. You recover faster from mistakes. You access flow more often.',
+  },
+  'health-vitality': {
+    title: 'Health & Vitality',
+    subtitle: 'Energy · Recovery · Sustainable Well-being',
+    duration: 'Ongoing',
+    methodology: 'Evidence-based exercise science, nutrition fundamentals, recovery practices',
+    description: 'Prioritizes reputable clinical guidance and evidence-supported practices over influencer claims. Knows when something requires a physician rather than a coach.',
+    objectives: [
+      'Establish sustainable exercise and recovery habits',
+      'Develop awareness of energy management',
+      'Build consistency through identity-based habits, not willpower',
+      'Recognize when professional medical guidance is needed',
+    ],
+    exercises: ['Energy audit — when are you most/least effective?', 'Recovery protocol design', 'Movement habit stacking'],
+    experts: [],
+    outcomes: 'You have sustainable energy. You recover well. You exercise consistently without burnout.',
+  },
+};
+
+export default function ProgramPreview() {
+  const { slug } = useParams();
+  const { profile } = useUser();
+  const navigate = useNavigate();
+  const [program, setProgram] = useState(null);
+  const [experts, setExperts] = useState([]);
+
+  const content = PROGRAM_CONTENT[slug];
+
+  useEffect(() => {
+    const load = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: prog } = await supabase
+        .from('coaching_programs')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('slug', slug)
+        .maybeSingle();
+      setProgram(prog);
+
+      // Load experts for this program
+      const { data: exps } = await supabase
+        .from('knowledge_experts')
+        .select('name, specialty, evidence_level, notes')
+        .eq('user_id', user.id)
+        .contains('programs', [slug]);
+      setExperts(exps || []);
+    };
+    load();
+  }, [slug]);
+
+  if (!content) {
+    return (
+      <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
+        <h1 className="page-title" style={{ fontWeight: 300 }}>Program not found</h1>
+      </Layout>
+    );
+  }
+
+  const evidenceLabel = (level) => {
+    const labels = { 1: 'Research', 2: 'Clinical', 3: 'Authoritative', 4: 'Practitioner', 5: 'Popular', 6: 'Anecdotal' };
+    return labels[level] || '';
+  };
+
+  return (
+    <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
+      <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>{content.title}</h1>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', marginBottom: 32 }}>{content.subtitle}</p>
+
+      {/* Overview */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <p style={{ fontSize: '0.9rem', lineHeight: 1.7, margin: 0 }}>{content.description}</p>
+        <div style={{ marginTop: 16, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--text-mid)' }}>
+          <span>Duration: {content.duration}</span>
+          {content.weeklyStructure && <span>{content.weeklyStructure}</span>}
+        </div>
+      </div>
+
+      {/* Objectives */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+          textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+          Learning Objectives
+        </div>
+        {content.objectives.map((obj, i) => (
+          <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8, fontSize: '0.85rem', lineHeight: 1.5 }}>
+            <span style={{ color: 'var(--text-mid)', flexShrink: 0 }}>{i + 1}.</span>
+            <span>{obj}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Methodology */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+          textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
+          Methodology
+        </div>
+        <p style={{ fontSize: '0.85rem', lineHeight: 1.6, margin: 0 }}>{content.methodology}</p>
+      </div>
+
+      {/* Exercises */}
+      {content.exercises?.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+            Practical Exercises
+          </div>
+          {content.exercises.map((ex, i) => (
+            <div key={i} style={{ padding: '8px 0', fontSize: '0.85rem', lineHeight: 1.5,
+              borderBottom: i < content.exercises.length - 1 ? '1px solid var(--border)' : 'none' }}>
+              {ex}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Source Material */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+          textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+          Source Material
+        </div>
+        {(experts.length > 0 ? experts : content.experts.map(name => ({ name, specialty: '', evidence_level: 3 }))).map((exp, i) => (
+          <div key={i} style={{
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            padding: '8px 0',
+            borderBottom: i < (experts.length || content.experts.length) - 1 ? '1px solid var(--border)' : 'none',
+          }}>
+            <div>
+              <div style={{ fontSize: '0.85rem', fontWeight: 400 }}>{exp.name}</div>
+              {exp.specialty && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)' }}>{exp.specialty}</div>}
+            </div>
+            {exp.evidence_level && (
+              <span style={{ fontSize: '0.6rem', padding: '2px 8px', borderRadius: 10,
+                border: '1px solid var(--border)', color: 'var(--text-mid)' }}>
+                {evidenceLabel(exp.evidence_level)}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Expected Outcomes */}
+      {content.outcomes && (
+        <div className="card" style={{ marginBottom: 24 }}>
+          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
+            Expected Development Outcomes
+          </div>
+          <p style={{ fontSize: '0.9rem', lineHeight: 1.7, margin: 0, fontStyle: 'italic' }}>
+            {content.outcomes}
+          </p>
+        </div>
+      )}
+
+      {/* Action */}
+      <div style={{ display: 'flex', gap: 12 }}>
+        {program?.status === 'active' ? (
+          <button className="btn-primary" onClick={() => navigate('/coaching')}
+            style={{ padding: '14px 32px', fontSize: '0.85rem' }}>
+            Go to Coaching
+          </button>
+        ) : (
+          <button className="btn-primary" onClick={async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user && program) {
+              await supabase.from('coaching_programs')
+                .update({ status: 'active', started_at: new Date().toISOString() })
+                .eq('id', program.id);
+              navigate('/coaching');
+            }
+          }} style={{ padding: '14px 32px', fontSize: '0.85rem' }}>
+            Activate Program
+          </button>
+        )}
+        <button className="btn-secondary" onClick={() => navigate('/coaching/programs')}
+          style={{ padding: '14px 24px', fontSize: '0.85rem' }}>
+          Back to Programs
+        </button>
+      </div>
+    </Layout>
+  );
+}

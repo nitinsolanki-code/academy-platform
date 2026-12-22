@@ -21,7 +21,8 @@ export default function CoachingHistory() {
     if (!user) return;
     const { data } = await supabase
       .from('coaching_sessions').select('*').eq('user_id', user.id)
-      .order('session_date', { ascending: false });
+      .order('session_date', { ascending: false })
+      .limit(50);
     setSessions(data || []);
     setLoading(false);
   };
@@ -118,6 +119,16 @@ export default function CoachingHistory() {
                       {formatProvider(ctx) && (
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: 'var(--accent)', fontWeight: 500 }}>
                           {formatProvider(ctx)}
+                        </span>
+                      )}
+                      {s.session_status === 'test' && (
+                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#fef3c7', color: '#92400e', fontWeight: 500 }}>
+                          Test
+                        </span>
+                      )}
+                      {s.quality_rating && (
+                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
+                          Quality: {s.quality_rating * 10}/100
                         </span>
                       )}
                     </div>
