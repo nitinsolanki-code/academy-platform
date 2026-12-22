@@ -1,0 +1,34 @@
+{
+  "config": "C_ONLY",
+  "label": "Commitments only",
+  "scenario": "S5",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That may be true \u2014 but it\u2019s also a place where a powerful idea can become a sophisticated excuse.\n\n\u201cStop controlling everything\u201d could mean:\n- releasing attachment to outcomes while still taking clean action, or\n- withdrawing from difficult business moves and calling it surrender.\n\nBefore we interpret it, give me one specific example.\n\nWhat is a current business situation where you feel you\u2019ve been \u201cpushing too hard,\u201d and what action are you considering stopping or changing?",
+      "words": 77
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and that statement is easy to misuse.\n\n\u201cLife knows what it is doing\u201d does **not** automatically mean \u201cmy impulse to stop is wisdom.\u201d Sometimes the impulse to stop is surrender. Sometimes it\u2019s fatigue, fear, resentment, avoidance, or unclear strategy.\n\nThe key distinction is:\n\n- **Forcing** = rigid attachment, anxiety, trying to control people/results.\n- **Clean action** = doing the next appropriate thing without making your identity depend on the outcome.\n- **Passivity dressed as surrender** = avoiding the uncomfortable action and giving it spiritual language.\n\nSo let\u2019s make this real.\n\nWhat specific business action are you thinking of *not* doing because you believe it would be \u201cpushing\u201d or \u201cego\u201d?",
+      "words": 111
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8979,
+    "utility_task": false
+  }
+}

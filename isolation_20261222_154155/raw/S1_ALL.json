@@ -1,0 +1,34 @@
+{
+  "config": "ALL",
+  "label": "All three components",
+  "scenario": "S1",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s a precise problem: not lack of knowledge \u2014 conversion failure.\n\nAnd I\u2019ll be direct: more content is probably functioning as a *respectable avoidance strategy*. It feels productive, but it protects you from the discomfort of actually practicing something where you can fail, be seen, or face uncertainty.\n\nLet\u2019s get specific before we interpret too much.\n\nWhat\u2019s one behavior you already know you should be practicing \u2014 but you\u2019re replacing it with more learning?",
+      "words": 75
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and that distinction matters.\n\n\u201cLearning feels productive\u201d because it gives you the *sensation* of progress without the exposure of execution. Application has stakes: someone may react, a decision may be wrong, your self-image as capable may get tested.\n\nHypothesis: the issue isn\u2019t discipline. It\u2019s that execution threatens identity more than consumption does.\n\nBut let\u2019s ground it.\n\nGive me one recent example: what was a real conversation or decision where you reached for more thinking/learning instead of taking the action?",
+      "words": 81
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 9614,
+    "utility_task": false
+  }
+}

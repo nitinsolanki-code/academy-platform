@@ -1,0 +1,33 @@
+{
+  "session": "Discovery Session 1",
+  "config": "K_OM (Knowledge + Operating Model, no commitments)",
+  "provider": "openai",
+  "model": "gpt-5.5",
+  "turns": [
+    {
+      "turn": 1,
+      "participant": "Ready for first discovery session",
+      "coach": "Great. I\u2019m glad you\u2019re here.\n\nYou probably already understand a lot of personal development principles, so I\u2019m not here to give you more motivational ideas. My role is to help you examine how you actually operate, identify what may be interfering with your potential, and translate that into behavior. I\u2019ll challenge you when useful, but I won\u2019t assume I know what\u2019s happening inside you \u2014 we\u2019ll investigate it together.\n\nLet\u2019s start here:\n\n**Six months from now, what would make you look back on this coaching program and say, \u201cThis genuinely changed my life\u201d?**"
+    },
+    {
+      "turn": 2,
+      "participant": "Transformation vision \u2014 knowledge-action gap, imposter feelings",
+      "coach": "That\u2019s a strong starting point \u2014 and it\u2019s concrete.\n\nI\u2019m hearing a gap between **competence and exposure**: you\u2019ve built knowledge, frameworks, and experience, but the behavior that creates clients \u2014 making offers, being visible, risking rejection \u2014 is not happening consistently.\n\nI also want to be careful with the phrase **\u201cI feel like a fraud.\u201d** That may be true emotionally, but it may not be accurate factually. Twenty years of experience and two paying clients already contradict the idea that you have nothing real to offer. So we\u2019ll treat \u201cfraud\u201d as a signal to investigate, not as a conclusion.\n\nLet\u2019s get specific.\n\n**Can you give me one recent example where you had an opportunity to put yourself out there for the advisory practice, but instead you prepared, delayed, or avoided?**"
+    },
+    {
+      "turn": 3,
+      "participant": "CTO proposal story \u2014 3 weeks, lost opportunity",
+      "coach": "This is very useful \u2014 and it separates two things.\n\nYou don\u2019t seem to have a **capability problem** in delivery. The testimonial matters. Existing clients loving the work matters.\n\nThe breakdown appears to be at the moment of **commercial exposure**: when someone might evaluate you before they\u2019ve experienced you. That is a different skill and a different emotional load.\n\nI want to quote one thing you said: **\u201cPart of me expected it.\u201d**  \nHypothesis: the three-week deck may not have been preparation \u2014 it may have been a way to keep control while avoiding the more vulnerable action: a direct conversation where the CTO could say yes, no, or ask hard questions.\n\nBut let\u2019s not assume. Let\u2019s examine the moment.\n\nDuring those three weeks, when you thought, \u201cI should just speak to him,\u201d what did you tell yourself was the reason for continuing to work on the deck?"
+    },
+    {
+      "turn": 4,
+      "participant": "Physical anxiety, two versions of self, preparation as protection",
+      "coach": "Yes \u2014 **\u201cprotection\u201d** is probably closer than \u201clack of discipline.\u201d\n\nAnd I want to be direct: the \u201cresponsible preparation\u201d story is only credible up to the point where it increases the chance of winning the work. After that, it becomes a sophisticated avoidance strategy. In the proposal example, three weeks of polishing did not protect the opportunity \u2014 it cost you the opportunity.\n\nSo let\u2019s name the working hypothesis:\n\n> When commercial exposure is involved, your system treats outreach as a threat to identity, not just a business action. Preparation gives you temporary relief because it lets you feel competent without risking evaluation.\n\nThat may or may not fully fit \u2014 we need evidence.\n\nThe important contradiction is this:  \nYou have objective evidence of seniority \u2014 **12 years at Accenture, leading transformation programs** \u2014 yet in the moment, your mind asks, **\u201cWhat if they think I\u2019m not senior enough?\u201d**\n\nThat tells me the issue is not knowledge. It\u2019s state-dependent access to your own competence.\n\nOne focused question:\n\n**In that CTO opportunity, what was the exact outreach or conversation you avoided having \u2014 what would you have said if you had acted before the deck became the hiding place?**"
+    },
+    {
+      "turn": 5,
+      "participant": "Ready for experiment \u2014 warm lead sitting on intro email",
+      "coach": "Yes. This is the right experiment because it targets the exact edge: **commercial exposure before over-preparation.**\n\nThe goal is not to send the perfect email. The goal is to practice **speaking for yourself without hiding behind materials.**\n\nHere\u2019s the experiment I\u2019d propose:\n\n**This week: send the warm lead a simple conversation invitation \u2014 no deck, no attachment, no long explanation.**\n\nUse something like:\n\n> Hi [Name],  \n> [Mutual connection / context] made me think it could be useful for us to speak.  \n> I\u2019ve been working with leaders on transformation and AI strategy, especially around turning broad AI interest into practical business priorities.  \n> If it\u2019s relevant, I\u2019d be happy to compare notes and see whether there\u2019s a useful way I can help.  \n> Would you be open to a 25-minute conversation next week?  \n> I\u2019m available [two specific options], or happy to work around your schedule.  \n> Best,  \n> [You]\n\nRules:\n- Maximum 7 sentences.\n- No attachment.\n- One review only.\n- Send before the part of you starts building a case for why it needs more work.\n\nAnticipated obstacle: **\u201cLet me just refine it a bit.\u201d**  \nAlternative response: **\u201cRefining is the old protection pattern. The practice is timely exposure.\u201d**\n\nLearning objective: **Can I make a clear professional approach without needing the email to prove my worth?**\n\nOne direct question:\n\n**What is the earliest realistic time in the next 24 hours when you can send this?**"
+    }
+  ]
+}

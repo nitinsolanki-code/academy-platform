@@ -1,0 +1,34 @@
+{
+  "config": "K_C",
+  "label": "Knowledge + commitments",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s frustrating \u2014 especially because you were close enough to see the win and then watched it slip.\n\nLet\u2019s slow it down and separate fact from story.\n\nWhen you say \u201cI choked,\u201d take me to the first match point: what was the score, what shot did you choose, and what actually happened?",
+      "words": 52
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that\u2019s a very specific mechanism, not just \u201cI choked.\u201d\n\nFactually: your attention left the present shot and moved to the imagined identity/reward of winning \u2014 \u201ctelling people I won.\u201d Then your body had to execute a serve without your full attention.\n\nThat\u2019s trainable.\n\nBefore we design anything, I want one more data point: on the second match point, did the same thing happen, or was it a different mental pattern?",
+      "words": 72
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8979,
+    "utility_task": false
+  }
+}

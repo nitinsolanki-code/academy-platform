@@ -1,0 +1,34 @@
+{
+  "config": "ALL",
+  "label": "All three components",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a painful one \u2014 especially because you were close and had evidence you could win.\n\nBefore we turn this into \u201cI choked,\u201d I want to separate the facts from the verdict.\n\nOn the two match points, what exactly happened point by point \u2014 serve/return, rally length, shot choice, error or winner, and what you remember thinking right before each point?",
+      "words": 61
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that\u2019s very specific.\n\nSo the issue may not be \u201cyou can\u2019t handle pressure.\u201d A cleaner hypothesis is:\n\n> \u201cMy attention left the controllable action and jumped to the imagined outcome/social validation.\u201d\n\nThat matters, because the intervention is different. You don\u2019t need to \u201cbe tougher\u201d in some vague way. You need a pressure routine that brings attention back to the next physical action.\n\nOne question: on that double fault, did you follow your normal serve routine, or did you rush/alter it?",
+      "words": 82
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 9614,
+    "utility_task": false
+  }
+}

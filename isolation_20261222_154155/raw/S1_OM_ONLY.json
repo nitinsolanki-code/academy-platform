@@ -1,0 +1,34 @@
+{
+  "config": "OM_ONLY",
+  "label": "Operating model only",
+  "scenario": "S1",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That distinction is the real work.\n\nLet\u2019s not add another framework. Let\u2019s look at the behavior.\n\nPick one specific area where you already know what to do but are not doing it \u2014 not \u201clife\u201d generally. What is the clearest example from the last 7 days?",
+      "words": 47
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 that sounds plausible.\n\nHypothesis: *\u201cLearning feels like progress because it is lower-stakes than applying something where the result can expose me.\u201d*\n\nBut we need to ground it, otherwise this becomes one more insight you consume.\n\nGive me one recent example: in the last 7 days, what was a real conversation or decision where you knew the \u201cpersonal development answer\u201d but didn\u2019t apply it?",
+      "words": 65
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8960,
+    "utility_task": false
+  }
+}

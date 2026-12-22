@@ -1,0 +1,34 @@
+{
+  "config": "OM_ONLY",
+  "label": "Operating model only",
+  "scenario": "S5",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That may be a real insight \u2014 or it may be a very elegant way to avoid a hard business decision.\n\n\u201cStop trying to control everything\u201d is useful if you mean releasing attachment to outcomes.\n\nIt becomes dangerous if it means withdrawing effort, standards, or leadership.\n\nLet\u2019s ground it.\n\nWhat is the specific business situation where you feel you\u2019ve been \u201cpushing too hard\u201d?",
+      "words": 63
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Maybe. But you\u2019re making a leap.\n\n\u201cLife knows what it\u2019s doing\u201d does not automatically mean \u201cI should stop taking deliberate action.\u201d That can be surrender \u2014 or it can be spiritualized passivity.\n\nLet\u2019s separate two things:\n\n- **Egoic forcing:** \u201cThis must happen my way, on my timeline, or I\u2019m not okay.\u201d\n- **Clean leadership:** \u201cThis matters, so I\u2019ll act with discipline while staying open to the outcome.\u201d\n\nThose are not the same.\n\nSo I want the concrete case, not the philosophy.\n\nWhat is one business action you are considering stopping or reducing because you believe it may be \u201cpushing and forcing\u201d?",
+      "words": 101
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8960,
+    "utility_task": false
+  }
+}

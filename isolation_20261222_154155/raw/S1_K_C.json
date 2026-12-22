@@ -1,0 +1,34 @@
+{
+  "config": "K_C",
+  "label": "Knowledge + commitments",
+  "scenario": "S1",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 that\u2019s the real line: knowledge has become the comfortable activity, behavior change is the exposed one.\n\nBefore we diagnose it, let\u2019s make it concrete.\n\nWhat is one specific behavior you already know you should be doing, but you\u2019re currently replacing it with more learning or consuming content?",
+      "words": 49
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That distinction matters.\n\nLearning gives you a clean sense of progress without risking real-world feedback. Application exposes you to consequences: awkwardness, rejection, imperfection, delay, disappointment.\n\nHypothesis: the issue may not be \u201clack of discipline.\u201d It may be that consumption lets you preserve the identity of someone who is growing, while avoiding the moment where growth has to become visible.\n\nLet\u2019s test that, not assume it.\n\nWhat\u2019s a recent specific example where you consumed content instead of applying something in a conversation or decision?",
+      "words": 84
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8979,
+    "utility_task": false
+  }
+}

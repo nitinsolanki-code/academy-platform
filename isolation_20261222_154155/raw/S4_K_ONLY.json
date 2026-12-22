@@ -1,0 +1,34 @@
+{
+  "config": "K_ONLY",
+  "label": "Knowledge only",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s the kind of loss that sticks because it feels like you had proof you could win \u2014 and then watched yourself not finish.\n\nBefore we label it \u201cchoking,\u201d let\u2019s get precise.\n\nOn the first match point, what exactly happened \u2014 score, serve/return, the shot you chose, and what was going through your mind right before you hit it?",
+      "words": 59
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that\u2019s very specific.\n\nSo the sequence was:\n\n**match point \u2192 future celebration/story \u2192 attention leaves the ball/body \u2192 double fault.**\n\nThat\u2019s not a character flaw. It\u2019s an attention error under pressure. But I want to be careful: one double fault doesn\u2019t prove \u201cI choke.\u201d It proves that, in that moment, your mind jumped to the outcome before the action was complete.\n\nLet\u2019s examine the pattern before we build a fix.\n\nWhat happened on the second match point \u2014 same mental movie, or something different?",
+      "words": 86
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8325,
+    "utility_task": false
+  }
+}

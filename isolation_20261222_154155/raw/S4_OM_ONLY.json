@@ -1,0 +1,34 @@
+{
+  "config": "OM_ONLY",
+  "label": "Operating model only",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That sounds frustrating \u2014 especially because you weren\u2019t outclassed; you were in position to win.\n\nBefore we call it \u201cchoking,\u201d let\u2019s slow it down and look precisely.\n\nOn the two match points: what happened point-by-point \u2014 your serve/return, shot choices, physical sensations, and the exact moment you felt the match shift?",
+      "words": 51
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that\u2019s a clean observation.\n\nFact pattern so far: at match point, attention left the task and moved to the identity/reward of winning \u2014 \u201ctelling people I won.\u201d Then your body had to execute a serve while your mind was already in the future.\n\nHypothesis: the pressure wasn\u2019t just \u201cwinning the match\u201d; it was the meaning of being someone who wins and gets to report it. That can tighten execution fast.\n\nLet\u2019s test it, not assume it.\n\nOn that double fault, what did you actually feel in your body before the first serve and before the second serve \u2014 tight arm, rushed rhythm, shallow breath, aiming too carefully, something else?",
+      "words": 111
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8960,
+    "utility_task": false
+  }
+}

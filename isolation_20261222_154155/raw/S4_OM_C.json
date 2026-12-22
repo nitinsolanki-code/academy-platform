@@ -1,0 +1,34 @@
+{
+  "config": "OM_C",
+  "label": "Operating model + commitments",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s painful \u2014 especially because you were close and had evidence you *could* win.\n\nBefore we label it \u201cchoking,\u201d let\u2019s get precise.\n\nOn the two match points, what exactly happened \u2014 score, serve/return, your shot selection, and what was going through your mind right before the point?",
+      "words": 47
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good. That\u2019s a very useful distinction.\n\nYou didn\u2019t \u201cforget how to play tennis.\u201d Your attention moved from execution to identity/reward: *\u201cwhat it would feel like to win\u2026 telling people I won.\u201d* Hypothesis: the pressure wasn\u2019t just the point \u2014 it was the meaning you attached to the result.\n\nThen your body had to serve while your mind was already in the post-match story. That\u2019s a bad trade.\n\nLet\u2019s stay practical: on that double fault, did you have a pre-serve routine you actually followed, or did the routine disappear?",
+      "words": 88
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 9614,
+    "utility_task": false
+  }
+}

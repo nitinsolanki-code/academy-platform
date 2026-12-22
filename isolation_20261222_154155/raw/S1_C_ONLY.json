@@ -1,0 +1,34 @@
+{
+  "config": "C_ONLY",
+  "label": "Commitments only",
+  "scenario": "S1",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I feel like I know everything I need to know about personal development. Singer, Ghiyam, Clear, Robbins. But knowing what to do and actually doing it are completely different things. I keep consuming more content instead of changing my behavior."
+    },
+    {
+      "role": "coach",
+      "content": "You\u2019re naming the exact gap that matters: insight has become easier than execution.\n\nI\u2019m going to be direct: more content may now be functioning as a sophisticated avoidance strategy \u2014 not because you lack sincerity, but because learning feels productive without requiring the discomfort of behaving differently.\n\nLet\u2019s get concrete.\n\nWhat is one behavior you already know you should be doing consistently, but are not actually doing?",
+      "words": 67
+    },
+    {
+      "role": "participant",
+      "content": "That is a good question. I think part of it is that learning feels productive. When I read about a new framework it feels like progress. But when I try to apply something in a real conversation or decision the stakes feel different."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and that distinction is important.\n\nLearning gives you a clean sense of progress. Applying creates exposure: you might be awkward, misunderstood, rejected, inconsistent, or forced to see that the issue wasn\u2019t information.\n\nSo let\u2019s not stay abstract.\n\nThink of the last 7 days. What was one real conversation or decision where you *could have applied* something you already know \u2014 but chose reading, thinking, delaying, or staying safe instead?",
+      "words": 71
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8979,
+    "utility_task": false
+  }
+}

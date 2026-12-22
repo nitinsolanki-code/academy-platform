@@ -262,7 +262,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           intensity: coachConfig?.coaching_intensity || 'challenging',
           coachingStyle: coachConfig?.coaching_style || 'adaptive',
           pastContext: pastContext || null,
-          commitments: commitments || [],
+          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
           operatingModel: operatingModel || [],
           profile: coachingProfile ? {
             vision: coachingProfile.vision,
@@ -412,7 +412,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             values: coachingProfile.values,
           } : null,
           pastContext: pastContext || null,
-          commitments: commitments || [],
+          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
           operatingModel: operatingModel || [],
           voiceId: coachConfig?.voice_id || '',
         },

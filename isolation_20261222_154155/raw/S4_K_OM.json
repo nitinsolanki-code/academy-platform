@@ -1,0 +1,34 @@
+{
+  "config": "K_OM",
+  "label": "Knowledge + operating model",
+  "scenario": "S4",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I lost my tennis match yesterday and I cannot stop thinking about it. I had match point twice and I choked both times. I played great for two sets and then completely fell apart in the third."
+    },
+    {
+      "role": "coach",
+      "content": "That\u2019s a painful one \u2014 especially because you were close enough to win and had evidence you could play well.\n\nBefore we accept the \u201cI choked\u201d story, let\u2019s separate facts from interpretation.\n\nWalk me through the two match points:  \nWhat was the score, who was serving, what shot did you miss or choose, and what were you aware of in your body/mind right before each point?",
+      "words": 66
+    },
+    {
+      "role": "participant",
+      "content": "When I had match point my mind went to what it would feel like to win instead of focusing on the shot. I started thinking about telling people I won. And then I double faulted."
+    },
+    {
+      "role": "coach",
+      "content": "Good \u2014 that\u2019s a very concrete observation.\n\n\u201cI choked\u201d is a broad identity judgment. What you described is more precise: **your attention moved from execution to outcome/reputation** \u2014 \u201cwhat it would feel like to win\u201d and \u201ctelling people I won.\u201d Then the serve broke down.\n\nThat\u2019s workable. It means this wasn\u2019t random collapse; it was an attentional shift at the highest-pressure moment.\n\nOne question: **on the second match point, did the same mental movie happen again, or was it more fear/trying-not-to-lose?**",
+      "words": 81
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8960,
+    "utility_task": false
+  }
+}

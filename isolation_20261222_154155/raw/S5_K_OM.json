@@ -1,0 +1,34 @@
+{
+  "config": "K_OM",
+  "label": "Knowledge + operating model",
+  "scenario": "S5",
+  "turns": [
+    {
+      "role": "participant",
+      "content": "I have been reading The Surrender Experiment again and I think the lesson is clear. I need to stop trying to control everything. Stop pushing so hard on the business. Just let life unfold naturally."
+    },
+    {
+      "role": "coach",
+      "content": "That may be true \u2014 or it may be a very elegant way to avoid a hard business decision.\n\nLet\u2019s slow it down.\n\nWhen you say \u201cstop pushing so hard on the business,\u201d what is the specific behavior or decision you\u2019re considering changing right now?",
+      "words": 45
+    },
+    {
+      "role": "participant",
+      "content": "But Singer literally says that life knows what it is doing better than we do. If I keep pushing and forcing I am just feeding my ego."
+    },
+    {
+      "role": "coach",
+      "content": "Yes \u2014 and be careful not to turn \u201csurrender\u201d into a spiritual justification for passivity.\n\nSinger\u2019s point is not \u201cnever act.\u201d He acted constantly: built, served, responded, made decisions, handled problems. The surrender was about releasing egoic resistance, not abandoning responsibility.\n\nYou said: \u201cIf I keep pushing and forcing I am just feeding my ego.\u201d\n\nHypothesis: you may be conflating **effort** with **control**, and **ambition** with **ego**.\n\nThat might be true in some cases. But not always.\n\nSo let\u2019s make it concrete: what is one business action you are calling \u201cpushing and forcing\u201d right now?",
+      "words": 95
+    }
+  ],
+  "knowledge": {
+    "principles_retrieved": [],
+    "interventions_retrieved": [],
+    "programs_queried": [
+      "personal-mastery"
+    ],
+    "prompt_chars": 8960,
+    "utility_task": false
+  }
+}
