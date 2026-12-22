@@ -556,7 +556,7 @@ async function callOpenAI(systemPrompt: string, messages: any[], model: string) 
     },
     body: JSON.stringify({
       model: model || 'gpt-5.5',
-      max_tokens: 1024,
+      max_completion_tokens: 1024,
       messages: openaiMessages,
     }),
   })
