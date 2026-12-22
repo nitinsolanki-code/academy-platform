@@ -482,9 +482,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       // Save summary to session record
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        await supabase.from('coaching_sessions')
+        const { error: updateErr } = await supabase.from('coaching_sessions')
           .update({ summary: summaryText })
           .eq('id', sessionId).eq('user_id', user.id);
+        if (updateErr) console.error('Failed to update session summary:', JSON.stringify(updateErr));
+        else console.log('Session summary saved');
       }
     } catch {
       setSummary('Session completed. Transcript saved.');
@@ -493,8 +495,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
   };
 
-  // End session
+  // End session (guard against double-call)
+  const endingRef = useRef(false);
   const endSession = async () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
     // Close connections
     if (provider === 'openai') {
       if (peerConnectionRef.current) {
