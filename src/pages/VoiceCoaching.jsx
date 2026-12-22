@@ -414,7 +414,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         user_id: user.id,
         session_date: new Date().toISOString(),
         focus: sessionTitle || sessionType,
-        session_mode: sessionType,
         program_slug: 'personal-mastery',
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         coaching_context: {
