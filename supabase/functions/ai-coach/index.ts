@@ -629,14 +629,15 @@ serve(async (req) => {
     const userId = verifiedUserId || clientUserId
     if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
       try {
-        // Determine which programs are relevant
+        // Determine which programs are relevant based on session context
         const programs = sessionType === 'discovery' ? ['personal-mastery'] :
-          sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'dating-mastery'] :
+          sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'executive-business', 'dating-mastery'] :
+          sessionMode === 'business' || (profile?.program === 'executive-business') ? ['executive-business', 'business-mastery', 'personal-mastery'] :
           ['personal-mastery']
 
-        // Fetch approved principles for relevant programs
+        // Fetch principles (approved or proposed) for relevant programs
         const principlesResp = await fetch(
-          `${supabaseUrl}/rest/v1/knowledge_principles?status=eq.approved&programs=ov.{${programs.join(',')}}&select=principle,use_when,coaching_question&limit=8`,
+          `${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`,
           { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
         )
         if (principlesResp.ok) {
@@ -645,7 +646,7 @@ serve(async (req) => {
 
         // Fetch interventions for relevant programs
         const interventionsResp = await fetch(
-          `${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=name,description,barrier_type,exercise_instructions,real_world_application,reinforcement_strategy&limit=6`,
+          `${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=stable_id,name,description,barrier_type,use_when,steps,do_not_use_when,reinforcement_strategy&limit=8`,
           { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
         )
         if (interventionsResp.ok) {
