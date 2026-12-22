@@ -126,7 +126,7 @@ export default function MyPrograms() {
                     padding: '4px 10px', borderRadius: 4,
                     background: `${statusColors[p.status]}15`, color: statusColors[p.status],
                   }}>{statusLabels[p.status]}</span>
-                  {(p.status === 'draft' || p.status === 'available') && (
+                  {(p.status === 'draft' || p.status === 'available') && (<>
                     <button className="btn-secondary" style={{ fontSize: '0.6rem', padding: '4px 10px' }}
                       onClick={(e) => { e.stopPropagation(); navigate(`/coaching/program/${p.slug}`); }}>
                       View Program
@@ -135,7 +135,7 @@ export default function MyPrograms() {
                       onClick={(e) => { e.stopPropagation(); activateProgram(p.id); }}>
                       Activate
                     </button>
-                  )}
+                  </>)}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 16, marginTop: 8, fontSize: '0.72rem', color: 'var(--text-mid)' }}>
