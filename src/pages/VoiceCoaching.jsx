@@ -542,6 +542,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     await generateSummary();
     // Run quality evaluation in background (doesn't block UI)
     evaluateSession();
+    extractInsights();
   };
 
   // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
@@ -659,6 +660,69 @@ Score only what you can assess from this transcript. If the session was too shor
       }
     } catch (e) {
       console.error('Evaluation failed:', e);
+    }
+  };
+
+  // Extract operating model insights from session transcript
+  const extractInsights = async () => {
+    if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
+
+    const transcript = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .join('\n');
+
+    try {
+      const response = await supabase.functions.invoke('ai-coach', {
+        body: {
+          messages: [
+            {
+              role: 'system',
+              content: `You are a coaching insight extractor. Analyze this transcript and extract any insights about the participant that should be added to their personal operating model.
+
+Return ONLY valid JSON array. Each item has:
+- dimension: one of ambition, professional_strengths, growth_opportunity, interference, business_aspiration, relationship_aspiration, spiritual_foundation, philosophy, values, identity, purpose, communication_style
+- content: the specific insight (1-2 sentences)
+- classification_type: one of confirmed_fact, stated_aspiration, self_reported_tendency, observed_behavior, hypothesis, confirmed_insight
+- evidence: exact quote from transcript supporting this
+- confidence: 0.0-1.0 how confident you are
+
+Only extract genuinely new, specific insights. Skip generic observations. If nothing notable was revealed, return an empty array [].`,
+            },
+            { role: 'user', content: `Extract operating model insights from this coaching session:\n\n${transcript}` },
+          ],
+        },
+      });
+
+      const insightText = response.data?.response;
+      if (insightText) {
+        try {
+          const jsonMatch = insightText.match(/\[\s*\S[\s\S]*\]/);
+          if (jsonMatch) {
+            const insights = JSON.parse(jsonMatch[0]);
+            if (insights.length > 0) {
+              const { data: { user } } = await supabase.auth.getUser();
+              if (user) {
+                const rows = insights.map(i => ({
+                  user_id: user.id,
+                  dimension: i.dimension,
+                  content: i.content,
+                  classification_type: i.classification_type || 'hypothesis',
+                  source_session_id: sessionId,
+                  confidence: i.confidence || 0.5,
+                  evidence: i.evidence,
+                  approved: false,
+                }));
+                await supabase.from('coaching_operating_model').insert(rows);
+                console.log(`Extracted ${rows.length} operating model insights`);
+              }
+            }
+          }
+        } catch (e) {
+          console.error('Failed to parse insights:', e);
+        }
+      }
+    } catch (e) {
+      console.error('Insight extraction failed:', e);
     }
   };
 

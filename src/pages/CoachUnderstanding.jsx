@@ -65,6 +65,18 @@ export default function CoachUnderstanding() {
     load();
   }, []);
 
+  const approveInsight = async (id) => {
+    await supabase.from('coaching_operating_model')
+      .update({ approved: true, approved_at: new Date().toISOString() })
+      .eq('id', id);
+    setDimensions(prev => prev.map(d => d.id === id ? { ...d, approved: true } : d));
+  };
+
+  const rejectInsight = async (id) => {
+    await supabase.from('coaching_operating_model').delete().eq('id', id);
+    setDimensions(prev => prev.filter(d => d.id !== id));
+  };
+
   if (loading) return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
 
   const insights = sessions.filter(s => s.discovery_insight);
@@ -156,9 +168,21 @@ export default function CoachUnderstanding() {
                       }}>
                         {typeInfo.label}
                       </span>
-                      <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text)' }}>
-                        {item.observation}
+                      <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text)', flex: 1 }}>
+                        {item.content || item.observation}
                       </span>
+                      {!item.approved && (
+                        <span style={{ display: 'flex', gap: 4, marginLeft: 8, flexShrink: 0 }}>
+                          <button onClick={() => approveInsight(item.id)}
+                            style={{ background: '#dcfce7', color: '#166534', border: 'none',
+                              borderRadius: 4, padding: '2px 8px', fontSize: '0.65rem',
+                              cursor: 'pointer', fontWeight: 500 }}>✓</button>
+                          <button onClick={() => rejectInsight(item.id)}
+                            style={{ background: '#fee2e2', color: '#991b1b', border: 'none',
+                              borderRadius: 4, padding: '2px 8px', fontSize: '0.65rem',
+                              cursor: 'pointer', fontWeight: 500 }}>✕</button>
+                        </span>
+                      )}
                     </div>
                   );
                 })}

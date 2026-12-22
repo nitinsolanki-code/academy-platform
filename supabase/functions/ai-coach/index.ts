@@ -652,6 +652,16 @@ serve(async (req) => {
       fullSystem += `\n\n${clientSystem}`
     }
 
+    // If the caller only needs the composed prompt (for OpenAI Realtime parity),
+    // return it without calling any LLM
+    const firstUserMsg = conversationMessages.find((m: any) => m.role === 'user')?.content || ''
+    if (firstUserMsg === '__BUILD_PROMPT_ONLY__') {
+      return new Response(
+        JSON.stringify({ response: fullSystem, provider, prompt_only: true }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     let aiText: string
     if (provider === 'openai') {
       aiText = await callOpenAI(fullSystem, conversationMessages, model)
