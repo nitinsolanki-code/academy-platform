@@ -126,6 +126,55 @@ export default function CoachingLab() {
       }
     }
 
+    // Run evaluator on each result
+    for (const result of providerResults) {
+      if (!result.response || result.error) continue;
+      try {
+        const evalResp = await supabase.functions.invoke('ai-coach', {
+          body: {
+            messages: [
+              {
+                role: 'system',
+                content: `You are a coaching quality evaluator. Score this single coaching response. Return ONLY valid JSON:
+{
+  "overall": <1-100>,
+  "scores": {
+    "personalization": <1-10 or null if not assessable>,
+    "depth": <1-10 or null>,
+    "challenge": <1-10 or null>,
+    "methodology": <1-10 or null>,
+    "knowledge": <1-10 or null>,
+    "listening": <1-10 or null>,
+    "adaptability": <1-10 or null>,
+    "action_orientation": <1-10 or null>,
+    "continuity": <1-10 or null>,
+    "empowerment": <1-10 or null>
+  },
+  "strengths": ["<specific>"],
+  "weaknesses": ["<specific>"],
+  "recommendation": "<one sentence>"
+}
+Use null for dimensions that cannot be assessed from a single response.`,
+              },
+              { role: 'user', content: 'Evaluate this coaching response to the opening: "' + (selectedScenario.opening || 'Hello') + '"\n\nResponse:\n' + result.response },
+            ],
+            provider: 'anthropic',
+          },
+        });
+        const evalText = evalResp.data?.response || '';
+        const jsonMatch = evalText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
+            result.evaluation = JSON.parse(jsonMatch[0]);
+          } catch {
+            result.evaluationError = 'Failed to parse evaluator JSON';
+          }
+        }
+      } catch (e) {
+        result.evaluationError = e.message;
+      }
+    }
+
     setResults(providerResults);
     setRunning(false);
   };
@@ -295,6 +344,28 @@ export default function CoachingLab() {
                     <div style={{ fontSize: '0.85rem', lineHeight: 1.6, whiteSpace: 'pre-wrap', maxHeight: 400, overflow: 'auto' }}>
                       {r.response}
                     </div>
+                    {r.evaluation && (
+                      <div style={{ marginTop: 12, padding: 12, borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>Quality: {r.evaluation.overall}/100</span>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-mid)' }}>
+                            {Object.entries(r.evaluation.scores || {}).filter(([,v]) => v !== null).map(([k,v]) => `${k.replace(/_/g,' ')}:${v}`).join(' · ')}
+                          </span>
+                        </div>
+                        {r.evaluation.strengths?.length > 0 && (
+                          <div style={{ fontSize: '0.75rem', color: '#166534', marginBottom: 4 }}>+ {r.evaluation.strengths.join(' · ')}</div>
+                        )}
+                        {r.evaluation.weaknesses?.length > 0 && (
+                          <div style={{ fontSize: '0.75rem', color: '#991b1b', marginBottom: 4 }}>- {r.evaluation.weaknesses.join(' · ')}</div>
+                        )}
+                        {r.evaluation.recommendation && (
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>{r.evaluation.recommendation}</div>
+                        )}
+                      </div>
+                    )}
+                    {r.evaluationError && (
+                      <div style={{ marginTop: 8, fontSize: '0.75rem', color: '#991b1b' }}>Evaluator error: {r.evaluationError}</div>
+                    )}
                     <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                       <input ref={i === 0 ? inputRef : null}
                         type="text" placeholder="Continue conversation..."

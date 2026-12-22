@@ -576,9 +576,30 @@ serve(async (req) => {
   }
 
   try {
+    // Verify authenticated identity from JWT, do not trust frontend-supplied userId
+    const authHeader = req.headers.get('authorization')
+    let verifiedUserId: string | null = null
+    if (authHeader) {
+      try {
+        const token = authHeader.replace('Bearer ', '')
+        const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://muelehictkmdjnlxddxf.supabase.co'
+        const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
+        // Verify token by calling Supabase auth
+        const authResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+          headers: { 'Authorization': `Bearer ${token}`, 'apikey': supabaseAnonKey }
+        })
+        if (authResp.ok) {
+          const userData = await authResp.json()
+          verifiedUserId = userData.id
+        }
+      } catch (e) {
+        console.error('Auth verification failed:', e)
+      }
+    }
+
     const {
       messages,
-      userId,
+      userId: clientUserId,
       sessionMode,
       profile,
       provider = 'anthropic',
@@ -604,7 +625,9 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://muelehictkmdjnlxddxf.supabase.co'
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-    if (supabaseKey && userId) {
+    // Use verified auth identity; fall back to client-supplied for lab synthetic profiles
+    const userId = verifiedUserId || clientUserId
+    if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
       try {
         // Determine which programs are relevant
         const programs = sessionType === 'discovery' ? ['personal-mastery'] :

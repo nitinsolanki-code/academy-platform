@@ -26,6 +26,7 @@ serve(async (req) => {
       pastContext,
       commitments,
       voiceId,
+      operatingModel,
     } = await req.json()
 
     const elevenLabsKey = Deno.env.get('ELEVENLABS_API_KEY')
@@ -86,6 +87,7 @@ serve(async (req) => {
         profile,
         pastContext,
         commitments,
+        operatingModel,
       }),
     })
 
@@ -99,15 +101,39 @@ serve(async (req) => {
     // ElevenLabs requires their Business plan with server-url webhook.
     // Until then, the layered prompt approach gives us 80% of the value.
 
-    // Build a comprehensive voice-optimized prompt from our layers
+    // Use the shared prompt from ai-coach (includes knowledge, interventions,
+    // operating model, curriculum — full parity with other providers)
     let voicePrompt = systemPrompt || ''
+    let promptSource = 'client'
 
-    // If no custom prompt was provided, build one from the coaching engine
+    if (coachResponse.ok) {
+      try {
+        const promptData = await coachResponse.json()
+        if (promptData.response && promptData.response.length > 200) {
+          voicePrompt = promptData.response
+          promptSource = 'ai-coach-shared'
+          console.log('ElevenLabs using shared ai-coach prompt (' + voicePrompt.length + ' chars)')
+        }
+      } catch (e) {
+        console.error('Failed to parse ai-coach prompt response:', e)
+      }
+    } else {
+      console.error('ai-coach prompt call failed:', coachResponse.status)
+    }
+
+    // Fallback to local builder ONLY if shared prompt failed
     if (!voicePrompt || voicePrompt.length < 100) {
       voicePrompt = buildVoicePrompt({
         sessionType, discoveryNum, duration, intensity,
         coachingStyle, profile, pastContext, commitments,
       })
+      promptSource = 'local-fallback'
+      console.warn('ElevenLabs using LOCAL fallback prompt — knowledge/interventions NOT included')
+    }
+
+    // Ensure voice-specific instructions are present
+    if (!voicePrompt.includes('speaking out loud')) {
+      voicePrompt += '\n\nYou are speaking out loud in a voice conversation. Keep responses concise and natural. Speak in complete but short sentences. Ask one question, let them respond. Allow silence.'
     }
 
     agentConfig.conversation_config.agent.prompt.prompt = voicePrompt

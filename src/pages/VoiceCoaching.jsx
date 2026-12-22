@@ -125,21 +125,25 @@ export default function VoiceCoaching() {
         .eq('user_id', user.id).eq('approved', true);
       if (omData) setOperatingModel(omData);
 
-      // Load current curriculum module for coaching context
-      const { data: moduleData } = await supabase
-        .from('coaching_modules')
-        .select('week_number, title, coaching_playbook, key_principles, exercises')
+      // Load curriculum from explicit progress tracking (not session count)
+      const { data: progressData } = await supabase
+        .from('coaching_progress')
+        .select('current_week, discovery_completed, discovery_sessions_done')
         .eq('user_id', user.id)
         .eq('program_slug', 'personal-mastery')
-        .order('week_number')
-        .limit(12);
-      if (moduleData && moduleData.length > 0) {
-        // Determine current week from real session count (not calendar)
-        const realSessions = recentMessages ? new Set(recentMessages.map(m => m.session_id)).size : 0;
-        const weekNum = Math.min(12, Math.max(1, Math.ceil(realSessions / 2)));
-        const mod = moduleData.find(m => m.week_number === weekNum) || moduleData[0];
-        if (mod?.coaching_playbook) {
-          setPastContext(prev => prev + '\n\nCURRENT CURRICULUM MODULE (Week ' + mod.week_number + ': ' + mod.title + '):\n' + mod.coaching_playbook);
+        .maybeSingle();
+
+      const currentWeek = progressData?.current_week || 0;
+      if (currentWeek > 0) {
+        const { data: moduleData } = await supabase
+          .from('coaching_modules')
+          .select('week_number, title, coaching_playbook')
+          .eq('user_id', user.id)
+          .eq('program_slug', 'personal-mastery')
+          .eq('week_number', currentWeek)
+          .maybeSingle();
+        if (moduleData?.coaching_playbook) {
+          setPastContext(prev => prev + '\n\nCURRENT CURRICULUM MODULE (Week ' + moduleData.week_number + ': ' + moduleData.title + '):\n' + moduleData.coaching_playbook);
         }
       }
 
@@ -450,6 +454,9 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         program_slug: 'personal-mastery',
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         session_status: elapsedTime < 120 ? 'test' : 'completed',
+        session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
+        resolved_model: provider === 'openai' ? 'gpt-realtime-2' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
+        prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
           provider,
           duration: elapsedTime,
@@ -569,8 +576,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     setShowSummary(true);
     await generateSummary();
     // Run quality evaluation in background (doesn't block UI)
-    evaluateSession();
-    extractInsights();
+    if (elapsedTime >= 120) evaluateSession(); // Skip evaluation for test sessions
+    if (elapsedTime >= 120) extractInsights(); // Skip insight extraction for test sessions
   };
 
   // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
@@ -680,6 +687,47 @@ Score only what you can assess from this transcript. If the session was too shor
                 })
                 .eq('id', sessionId).eq('user_id', user.id);
               console.log('Session quality evaluation saved:', evalData.overall);
+
+              // Update discovery progress if this was a real discovery session
+              if (sessionType === 'discovery' && elapsedTime >= 120) {
+                const discNum = parseInt(discoveryNum || '1');
+                const { data: prog } = await supabase
+                  .from('coaching_progress')
+                  .select('*')
+                  .eq('user_id', user.id)
+                  .eq('program_slug', 'personal-mastery')
+                  .maybeSingle();
+
+                if (prog) {
+                  const done = prog.discovery_sessions_done || [];
+                  if (!done.includes(discNum)) {
+                    done.push(discNum);
+                    done.sort();
+                    const discoveryComplete = done.length;
+                    // Auto-advance to Week 1 when all 6 discoveries are done
+                    const updates = {
+                      discovery_sessions_done: done,
+                      discovery_completed: discoveryComplete,
+                      updated_at: new Date().toISOString(),
+                    };
+                    if (discoveryComplete >= 6 && prog.current_week === 0) {
+                      updates.current_week = 1;
+                      updates.program_activated_at = new Date().toISOString();
+                    }
+                    await supabase.from('coaching_progress')
+                      .update(updates)
+                      .eq('id', prog.id);
+                  }
+                } else {
+                  // Create progress record
+                  await supabase.from('coaching_progress').insert({
+                    user_id: user.id,
+                    program_slug: 'personal-mastery',
+                    discovery_sessions_done: [parseInt(discoveryNum || '1')],
+                    discovery_completed: 1,
+                  });
+                }
+              }
             }
           }
         } catch (e) {
