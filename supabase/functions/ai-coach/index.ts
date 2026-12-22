@@ -719,6 +719,7 @@ serve(async (req) => {
       JSON.stringify({
         response: "I wasn't able to connect right now. Try again in a moment.",
         error: error.message,
+        error_detail: String(error),
       }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
