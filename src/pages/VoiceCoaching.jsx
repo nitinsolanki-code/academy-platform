@@ -578,6 +578,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     // Run quality evaluation in background (doesn't block UI)
     if (elapsedTime >= 120) evaluateSession(); // Skip evaluation for test sessions
     if (elapsedTime >= 120) extractInsights(); // Skip insight extraction for test sessions
+    if (elapsedTime >= 120) extractDrafts(); // Dedicated post-session extraction
   };
 
   // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
@@ -799,6 +800,90 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
       }
     } catch (e) {
       console.error('Insight extraction failed:', e);
+    }
+  };
+
+
+  // Post-session structured extraction — runs against full transcript
+  // Guarantees commitments/insights/beliefs are captured even when
+  // the coach didn't generate inline <drafts> tags during conversation
+  const extractDrafts = async () => {
+    if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
+
+    const transcript = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .join('\n');
+
+    try {
+      const response = await supabase.functions.invoke('ai-coach', {
+        body: {
+          messages: [
+            {
+              role: 'system',
+              content: `You are a post-session coaching extractor. Analyze this completed coaching transcript and extract ALL durable records.
+
+Return ONLY valid JSON with this structure:
+{
+  "commitments": [{"action": "specific action agreed", "desired_learning": "what participant aims to learn", "life_area": "area", "due_description": "when"}],
+  "beliefs": [{"exact_words": "participant quote showing possible limiting belief", "context": "situation", "alternative": "reframe explored in session"}],
+  "insights": [{"content": "key insight from session", "evidence": "supporting quote from transcript"}]
+}
+
+Rules:
+- Extract only what actually emerged in the conversation — do not invent or extrapolate.
+- Commitments must be actions the participant explicitly agreed to.
+- Beliefs must use the participant's exact words.
+- Insights should capture the session's most important discoveries.
+- If nothing of a category emerged, use an empty array.
+- Return valid JSON only, no other text.`,
+            },
+            { role: 'user', content: `Extract durable records from this coaching session:\n\n${transcript}` },
+          ],
+        },
+      });
+
+      const draftText = response.data?.response;
+      if (draftText) {
+        try {
+          const jsonMatch = draftText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const extracted = JSON.parse(jsonMatch[0]);
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            // Save commitments
+            if (extracted.commitments?.length) {
+              for (const c of extracted.commitments) {
+                await supabase.from('commitments').insert({
+                  user_id: user.id,
+                  title: c.action,
+                  description: c.desired_learning || '',
+                  life_area: c.life_area || 'personal',
+                  status: 'planned',
+                  source_session_id: sessionId,
+                }).catch(() => {});
+              }
+              console.log(`Extracted ${extracted.commitments.length} commitments for approval`);
+            }
+
+            // Save insights as session metadata
+            if (extracted.insights?.length || extracted.beliefs?.length) {
+              const sessionNotes = {
+                extracted_insights: extracted.insights || [],
+                extracted_beliefs: extracted.beliefs || [],
+              };
+              await supabase.from('coaching_sessions')
+                .update({ discovery_insight: JSON.stringify(sessionNotes) })
+                .eq('id', sessionId).eq('user_id', user.id);
+              console.log(`Saved ${(extracted.insights?.length || 0)} insights, ${(extracted.beliefs?.length || 0)} beliefs`);
+            }
+          }
+        } catch (e) {
+          console.error('Failed to parse extracted drafts:', e);
+        }
+      }
+    } catch (e) {
+      console.error('Draft extraction failed:', e);
     }
   };
 
