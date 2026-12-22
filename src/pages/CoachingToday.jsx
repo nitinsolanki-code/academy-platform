@@ -70,8 +70,8 @@ async function getRecommendation(userId) {
   ) || [];
   const discoveryCount = realDiscoverySessions.length;
 
-  // Get last real session summary for continuity
-  const lastRealSession = recentSessions?.find(s => s.session_status !== 'test');
+  // Get last session with a summary for continuity (any status — test sessions still have real content)
+  const lastRealSession = recentSessions?.find(s => s.summary);
   const lastSummary = lastRealSession?.summary;
   const lastInsight = lastRealSession?.discovery_insight;
   const lastCommitment = lastRealSession?.commitment_made;
@@ -228,8 +228,9 @@ export default function CoachingToday() {
 
       // Load coaching stats
       const { data: allSessions } = await supabase
-        .from('coaching_sessions').select('id, session_date, coaching_context')
-        .eq('user_id', user.id).order('session_date', { ascending: false });
+        .from('coaching_sessions').select('id, session_date, coaching_context, session_status')
+        .eq('user_id', user.id).neq('session_status', 'test')
+        .order('session_date', { ascending: false });
       if (allSessions) {
         const now = new Date();
         const weekAgo = new Date(now.getTime() - 7 * 86400000);
