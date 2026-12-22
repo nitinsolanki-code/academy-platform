@@ -672,6 +672,32 @@ serve(async (req) => {
       knowledgeInterventions,
     })
 
+    // RAW BENCHMARK MODE: skip coaching methodology, use minimal instructions
+    // This creates a fair baseline — same infrastructure, same model, but no Academy methodology
+    const isRawBenchmark = conversationMessages.some((m: any) => m.content?.includes('__RAW_BENCHMARK__'))
+    if (isRawBenchmark) {
+      const rawPrompt = clientSystem || 'You are an experienced personal development coach. Be direct, warm, and constructively skeptical. Ask one focused question at a time. Seek specific examples before identifying patterns. Help the participant convert knowledge into behavioral change. Keep responses conversational and concise.'
+      const cleanMessages = conversationMessages.map((m: any) => ({
+        ...m,
+        content: m.content?.replace('__RAW_BENCHMARK__', '').trim()
+      }))
+      let rawText: string
+      if (provider === 'openai') {
+        rawText = await callOpenAI(rawPrompt, cleanMessages, model)
+      } else {
+        rawText = await callAnthropic(rawPrompt, cleanMessages, model)
+      }
+      return new Response(
+        JSON.stringify({
+          response: rawText,
+          provider,
+          model: model || (provider === 'openai' ? 'gpt-5.5' : 'claude-sonnet-4-6'),
+          _debug: { mode: 'raw_benchmark', principles_retrieved: [], interventions_retrieved: [], prompt_chars: rawPrompt.length },
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     // For extraction/evaluation tasks, use the client system prompt directly
     // instead of appending to the full coaching methodology
     const isUtilityTask = clientSystem && (
@@ -702,6 +728,30 @@ serve(async (req) => {
       aiText = await callOpenAI(fullSystem, conversationMessages, model)
     } else {
       aiText = await callAnthropic(fullSystem, conversationMessages, model)
+    }
+
+    // Track usage and cost
+    const promptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
+    const responseTokens = Math.ceil(aiText.length / 4)
+    const costPerInputToken = provider === 'openai' ? 0.000005 : 0.000003
+    const costPerOutputToken = provider === 'openai' ? 0.000015 : 0.000015
+    const estimatedCost = (promptTokens * costPerInputToken) + (responseTokens * costPerOutputToken)
+
+    // Log usage asynchronously (don't block response)
+    if (supabaseKey && verifiedUserId) {
+      fetch(`${supabaseUrl}/rest/v1/coaching_usage`, {
+        method: 'POST',
+        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({
+          user_id: verifiedUserId,
+          provider,
+          model: model || (provider === 'openai' ? 'gpt-5.5' : 'claude-sonnet-4-6'),
+          input_tokens: promptTokens,
+          output_tokens: responseTokens,
+          estimated_cost_usd: estimatedCost,
+          call_type: 'coaching',
+        }),
+      }).catch(() => {})
     }
 
     // Parse drafts from response if present (text mode)

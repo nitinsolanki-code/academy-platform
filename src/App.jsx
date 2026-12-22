@@ -47,6 +47,7 @@ import CoachUnderstanding from './pages/CoachUnderstanding';
 import ProgramPreview from './pages/ProgramPreview';
 import KnowledgeLibrary from './pages/KnowledgeLibrary';
 import CoachingLab from './pages/CoachingLab';
+import CoachingCosts from './pages/CoachingCosts';
 import MyPrograms from './pages/MyPrograms';
 import CoachingGuard from './components/CoachingGuard';
 
@@ -192,7 +193,8 @@ function AuthenticatedApp() {
       <Route path="/coaching/profile" element={<CoachingGuard><CoachingProfile /></CoachingGuard>} />
       <Route path="/coaching/history" element={<CoachingGuard><CoachingHistory /></CoachingGuard>} />
       <Route path="/coaching/knowledge" element={<CoachingGuard><KnowledgeLibrary />
-            <Route path="/coaching/lab" element={<CoachingLab />} /></CoachingGuard>} />
+            <Route path="/coaching/lab" element={<CoachingLab />} />
+            <Route path="/coaching/costs" element={<CoachingCosts />} /></CoachingGuard>} />
       <Route path="/coaching/program/:slug" element={<CoachingGuard><ProgramPreview /></CoachingGuard>} />
       <Route path="/coaching/understanding" element={<CoachingGuard><CoachUnderstanding /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
