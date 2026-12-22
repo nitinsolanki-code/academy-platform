@@ -722,6 +722,15 @@ serve(async (req) => {
         provider,
         model: model || (provider === 'openai' ? 'gpt-5.5' : 'claude-sonnet-4-6'),
         session_status: drafts.length > 0 ? 'review_ready' : 'in_progress',
+        _debug: {
+          principles_retrieved: knowledgePrinciples.map((p: any) => ({ id: p.stable_id, principle: p.principle?.substring(0, 80), tags: p.tags })),
+          interventions_retrieved: knowledgeInterventions.map((iv: any) => ({ id: iv.stable_id, name: iv.name, barrier: iv.barrier_type })),
+          programs_queried: sessionType === 'discovery' ? ['personal-mastery'] :
+            sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'executive-business', 'dating-mastery'] :
+            ['personal-mastery'],
+          prompt_chars: fullSystem.length,
+          utility_task: false,
+        },
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
