@@ -25,6 +25,8 @@ export default function VoiceCoaching() {
   const [showSummary, setShowSummary] = useState(false);
   const [summary, setSummary] = useState('');
   const [generatingSummary, setGeneratingSummary] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
   const [commitments, setCommitments] = useState([]);
   const timerRef = useRef(null);
@@ -426,7 +428,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           exchanges: transcriptRef.current.length,
         },
       });
-    if (sessionError) console.error('Failed to save session:', sessionError);
+    if (sessionError) console.error('Failed to save session:', JSON.stringify(sessionError));
     else console.log('Session record saved:', sessionId);
 
     // 2. Save transcript messages
@@ -563,13 +565,33 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     ? (isSessionActive ? 'connected' : 'disconnected')
     : conversation.status;
 
+  const exportTranscript = () => {
+    const text = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .join('
+
+');
+    const header = `Session: ${sessionTitle}
+Date: ${new Date().toLocaleString()}
+Duration: ${formatTime(elapsedTime)}
+Provider: ${provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
+
+---
+
+`;
+    navigator.clipboard.writeText(header + text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
   // Post-session summary screen
   if (showSummary) {
     return (
       <Layout userName={profile?.display_name}>
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center',
-          minHeight: '60vh', justifyContent: 'center', maxWidth: 520, margin: '0 auto',
+          minHeight: '60vh', justifyContent: 'center', maxWidth: 600, margin: '0 auto',
         }}>
           <div style={{
             fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
@@ -586,14 +608,15 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           </div>
 
           <div style={{
-            fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32,
+            fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 24,
           }}>
             {transcriptRef.current.length} exchanges captured
           </div>
 
+          {/* Summary */}
           <div style={{
             background: 'var(--card-bg, #f7f5f0)', borderRadius: 12, padding: 24,
-            marginBottom: 32, width: '100%', lineHeight: 1.6,
+            marginBottom: 16, width: '100%', lineHeight: 1.6,
           }}>
             {generatingSummary ? (
               <div style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>
@@ -606,13 +629,56 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             )}
           </div>
 
-          <button
-            className="btn-primary"
-            onClick={() => navigate('/coaching')}
-            style={{ padding: '14px 40px', fontSize: '0.85rem' }}
-          >
-            Back to Today
-          </button>
+          {/* Transcript toggle + export */}
+          <div style={{ width: '100%', marginBottom: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <button onClick={() => setShowTranscript(!showTranscript)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem',
+                  color: 'var(--text-mid)', padding: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ transform: showTranscript ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.2s', display: 'inline-block' }}>&#9662;</span>
+                {showTranscript ? 'Hide transcript' : 'Show full transcript'}
+              </button>
+              {transcriptRef.current.length > 0 && (
+                <button onClick={exportTranscript}
+                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
+                    cursor: 'pointer', fontSize: '0.75rem', color: 'var(--text-mid)', padding: '4px 12px' }}>
+                  {copied ? 'Copied!' : 'Copy transcript'}
+                </button>
+              )}
+            </div>
+
+            {showTranscript && (
+              <div style={{ display: 'grid', gap: 8, maxHeight: 400, overflowY: 'auto' }}>
+                {transcriptRef.current.map((msg, i) => (
+                  <div key={i} style={{
+                    padding: '8px 12px', borderRadius: 8,
+                    background: msg.role === 'assistant' ? 'var(--accent)' : 'var(--bg)',
+                    border: msg.role === 'user' ? '1px solid var(--border)' : 'none',
+                  }}>
+                    <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px',
+                      textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>
+                      {msg.role === 'assistant' ? 'Coach' : 'You'}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', lineHeight: 1.5, color: 'var(--text)' }}>
+                      {msg.content}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button className="btn-primary" onClick={() => navigate('/coaching')}
+              style={{ padding: '14px 40px', fontSize: '0.85rem' }}>
+              Back to Today
+            </button>
+            <button className="btn-secondary" onClick={() => navigate('/coaching/history')}
+              style={{ padding: '14px 24px', fontSize: '0.85rem' }}>
+              History
+            </button>
+          </div>
         </div>
       </Layout>
     );

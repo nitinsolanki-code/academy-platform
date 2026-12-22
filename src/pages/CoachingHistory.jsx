@@ -12,6 +12,7 @@ export default function CoachingHistory() {
   const [expandedId, setExpandedId] = useState(null);
   const [transcript, setTranscript] = useState([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
 
   useEffect(() => { fetchSessions(); }, []);
 
@@ -34,6 +35,26 @@ export default function CoachingHistory() {
       .eq('session_id', sessionId).order('created_at', { ascending: true });
     setTranscript(data || []);
     setLoadingTranscript(false);
+  };
+
+  const exportSessionTranscript = async (session) => {
+    const { data } = await supabase
+      .from('coaching_messages').select('role, content')
+      .eq('session_id', session.id).order('created_at', { ascending: true });
+    if (!data?.length) return;
+    const text = data.map(m => `${m.role === 'user' ? 'You' : 'Coach'}: ${m.content}`).join('
+
+');
+    const header = `Session: ${session.focus || 'Coaching session'}
+Date: ${new Date(session.session_date).toLocaleString()}
+
+---
+
+`;
+    navigator.clipboard.writeText(header + text).then(() => {
+      setCopiedId(session.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    });
   };
 
   const formatDuration = (ctx) => {
@@ -108,9 +129,16 @@ export default function CoachingHistory() {
                       )}
                     </div>
                   </div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)',
-                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s', display: 'inline-block' }}>&#9662;</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button onClick={(e) => { e.stopPropagation(); exportSessionTranscript(s); }}
+                      style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 4,
+                        cursor: 'pointer', fontSize: '0.65rem', color: 'var(--text-mid)', padding: '2px 8px' }}>
+                      {copiedId === s.id ? 'Copied!' : 'Copy'}
+                    </button>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)',
+                      transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.2s', display: 'inline-block' }}>&#9662;</span>
+                  </div>
                 </div>
 
                 {s.summary && (
