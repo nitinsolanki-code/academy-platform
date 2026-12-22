@@ -421,6 +421,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         focus: sessionTitle || sessionType,
         program_slug: 'personal-mastery',
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
+        session_status: elapsedTime < 120 ? 'test' : 'completed',
         coaching_context: {
           provider,
           duration: elapsedTime,

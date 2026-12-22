@@ -56,8 +56,40 @@ async function getRecommendation(userId) {
     .eq('week_number', Math.max(1, Math.min(12, currentWeek)))
     .maybeSingle();
 
-  // Priority 1: First-time user → Discovery Session 1
-  if (!profile && discoverySession === 0) {
+  // Check for recent completed discovery sessions to build continuity
+  const { data: recentSessions } = await supabase
+    .from('coaching_sessions')
+    .select('summary, focus, coaching_context, session_status, discovery_insight, commitment_made')
+    .eq('user_id', userId)
+    .order('session_date', { ascending: false })
+    .limit(5);
+
+  // Count real (non-test) discovery sessions completed
+  const realDiscoverySessions = recentSessions?.filter(s =>
+    s.session_status !== 'test' && s.coaching_context?.discovery_num
+  ) || [];
+  const discoveryCount = realDiscoverySessions.length;
+
+  // Get last real session summary for continuity
+  const lastRealSession = recentSessions?.find(s => s.session_status !== 'test');
+  const lastSummary = lastRealSession?.summary;
+  const lastInsight = lastRealSession?.discovery_insight;
+  const lastCommitment = lastRealSession?.commitment_made;
+
+  // Build continuity context
+  let continuityContext = '';
+  if (lastSummary) {
+    continuityContext = lastSummary;
+    if (lastCommitment) continuityContext += `\n\nYou committed to: ${lastCommitment}`;
+  }
+
+  // Build a continuation opening that references what was discussed
+  const continuationOpening = lastSummary
+    ? `Last time, we explored some important themes. ${lastSummary.split('.').slice(0, 2).join('.')}. I'd like to continue from there — what has come up for you since our last conversation?`
+    : 'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?';
+
+  // Priority 1: First-time user with NO sessions at all → Discovery Session 1
+  if (!recentSessions?.length && !profile && discoverySession === 0) {
     return {
       type: 'discovery',
       session: 1,
@@ -67,39 +99,41 @@ async function getRecommendation(userId) {
       opening: 'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?',
       duration: '25 minutes',
       shortDuration: '5 minutes',
+      isNew: true,
     };
   }
 
-  // Priority 2: Incomplete discovery
-  if (!discoveryComplete && discoverySession < 6) {
-    const nextSession = discoverySession + 1;
+  // Priority 1b: Has sessions but discovery not complete → Continue discovery
+  if (discoveryCount < 6 && (!discoveryComplete || discoverySession < 6)) {
+    const effectiveSession = Math.max(discoverySession, discoveryCount);
+    const nextSession = Math.min(6, effectiveSession + 1);
+    // If we have sessions but haven't formally completed Discovery 1, stay on 1
+    const currentDiscovery = effectiveSession === 0 ? 1 : nextSession;
+
     const discoveryTitles = {
+      1: 'Understanding you',
       2: 'Identity and self-image',
       3: 'Internal interference',
       4: 'Success and failure',
       5: 'Personal power',
       6: 'Transformation strategy',
     };
-    const discoveryOpenings = [
-      '',
-      'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?',
-      'When do you feel most naturally confident — without having to try?',
-      'Think of a time when you were performing well and then something knocked you off. What happened to your attention?',
-      'Tell me about a setback that still bothers you. What happened, and what did you make it mean about you?',
-      'What is one meaningful action you have been avoiding? What do you think would actually happen if you did it?',
-      'Looking at what we have explored together — what matters most to you right now?',
-    ];
+
     return {
       type: 'discovery',
-      session: nextSession,
-      title: discoveryTitles[nextSession] || 'Discovery',
-      subtitle: `Discovery session ${nextSession} of 6`,
-      context: null,
-      opening: discoveryOpenings[nextSession],
+      session: currentDiscovery,
+      title: discoveryTitles[currentDiscovery] || 'Discovery',
+      subtitle: `Discovery session ${currentDiscovery} of 6`,
+      context: continuityContext || null,
+      opening: continuationOpening,
       duration: '25 minutes',
       shortDuration: '5 minutes',
+      isContinuation: !!lastSummary,
+      continuityContext,
     };
   }
+
+
 
   // Weekly review due
   if (daysSinceReview === null || daysSinceReview >= 7) {
@@ -347,8 +381,14 @@ export default function CoachingToday() {
             Personal Mastery · {rec.type === 'discovery' ? 'Discovery' : rec.type === 'weekly_review' ? 'Review' : rec.type === 'follow_up' ? 'Follow-up' : 'Development'}
           </div>
         )}
-        <div style={{ fontSize: '0.7rem', opacity: 0.6, marginBottom: 8 }}>
+        <div style={{ fontSize: '0.7rem', opacity: 0.6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
           {rec.subtitle}
+          {rec.isContinuation && (
+            <span style={{ fontSize: '0.6rem', padding: '2px 8px', borderRadius: 10,
+              background: 'rgba(252,250,247,0.15)', border: '1px solid rgba(252,250,247,0.2)' }}>
+              In progress
+            </span>
+          )}
         </div>
         <h2 style={{
           fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.5rem',
@@ -357,14 +397,24 @@ export default function CoachingToday() {
           {rec.title}
         </h2>
 
-        {rec.context && (
+        {rec.continuityContext ? (
+          <div style={{ margin: '0 0 20px' }}>
+            <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+              textTransform: 'uppercase', opacity: 0.4, marginBottom: 8 }}>
+              Where we left off
+            </div>
+            <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6, opacity: 0.7, margin: 0 }}>
+              {rec.continuityContext}
+            </p>
+          </div>
+        ) : rec.context ? (
           <p style={{
             fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6,
             opacity: 0.7, margin: '0 0 20px',
           }}>
             {rec.context}
           </p>
-        )}
+        ) : null}
 
         <p style={{
           fontSize: '0.95rem', fontWeight: 300, lineHeight: 1.6,
@@ -381,7 +431,7 @@ export default function CoachingToday() {
               background: 'var(--bg)', color: 'var(--text)',
               border: 'none', cursor: 'pointer', borderRadius: 4,
             }}>
-              Begin · {rec.duration}
+              {rec.isContinuation ? 'Continue session' : 'Begin'} · {rec.duration}
             </button>
             <button onClick={() => handleBegin('short')} style={{
               padding: '14px 28px', fontSize: '0.75rem', fontWeight: 500,
@@ -494,17 +544,17 @@ export default function CoachingToday() {
       {/* Discreet records link */}
       <div style={{ textAlign: 'center', paddingTop: 16, borderTop: '1px solid var(--border)' }}>
         <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)' }}>
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/profile')}>My coaching records</span>
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/understanding')}>Coach's understanding</span>
           {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/beliefs')}>Beliefs</span>
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/commitments')}>Commitments</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
           {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
-          {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/programs')}>Programs</span>
+          {' · '}
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')}>Settings</span>
         </div>
         <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 8 }}>
           Your coach is AI. You decide what to explore and what is remembered. This is not therapy.
