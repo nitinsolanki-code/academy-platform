@@ -6,6 +6,7 @@ export default function CoachConfig() {
     ai_provider: 'anthropic',
     ai_model: '',
     voice_provider: 'elevenlabs',
+    voice_id: '',
     coaching_intensity: 'challenging',
     default_duration: 25,
     coaching_style: 'adaptive',
@@ -26,6 +27,7 @@ export default function CoachConfig() {
           ai_provider: data.ai_provider || 'anthropic',
           ai_model: data.ai_model || '',
           voice_provider: data.voice_provider || 'elevenlabs',
+          voice_id: data.voice_id || '',
           coaching_intensity: data.coaching_intensity || 'challenging',
           default_duration: data.default_duration || 25,
           coaching_style: data.coaching_style || 'adaptive',
@@ -105,6 +107,25 @@ export default function CoachConfig() {
           </select>
           <div style={descStyle}>ElevenLabs uses the AI provider above. OpenAI Realtime uses its own GPT model directly.</div>
         </div>
+        {config.voice_provider === 'elevenlabs' && (
+          <div>
+            <label style={labelStyle}>Voice</label>
+            <select style={selectStyle} value={config.voice_id}
+              onChange={e => setConfig(c => ({ ...c, voice_id: e.target.value }))}>
+              <option value="">Default (Adam)</option>
+              <option value="pNInz6obpgDQGcFmaJgB">Adam — warm, professional male</option>
+              <option value="ErXwobaYiN019PkySvjV">Antoni — calm, articulate male</option>
+              <option value="VR6AewLTigWG4xSOukaG">Arnold — deep, authoritative male</option>
+              <option value="onwK4e9ZLuTAKqWW03F9">Daniel — composed British male</option>
+              <option value="N2lVS1w4EtoT3dr4eOWO">Callum — mature, deliberate male</option>
+              <option value="IKne3meq5aSn9XLyUdCD">Charlie — conversational male</option>
+              <option value="XB0fDUnXU5powFXDhCwa">Charlotte — clear, professional female</option>
+              <option value="EXAVITQu4vr4xnSDxMaL">Sarah — natural, warm female</option>
+              <option value="21m00Tcm4TlvDq8ikWAM">Rachel — composed, grounded female</option>
+            </select>
+            <div style={descStyle}>Choose a voice for your ElevenLabs coaching sessions. Look for mature, calm, and professional.</div>
+          </div>
+        )}
         <div>
           <label style={labelStyle}>Coaching Intensity</label>
           <select style={selectStyle} value={config.coaching_intensity}

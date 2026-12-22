@@ -27,6 +27,8 @@ export default function VoiceCoaching() {
   const [generatingSummary, setGeneratingSummary] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [quality, setQuality] = useState({ helpful: null, challenged: null, commitment: '', insight: '' });
+  const [qualitySaved, setQualitySaved] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
   const [commitments, setCommitments] = useState([]);
   const timerRef = useRef(null);
@@ -380,6 +382,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           } : null,
           pastContext: pastContext || null,
           commitments: commitments || [],
+          voiceId: coachConfig?.voice_id || '',
         },
       });
 
@@ -536,7 +539,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
   const lastMessageRef = useRef(null);
   useEffect(() => {
-    if (provider !== 'elevenlabs' || !conversation.message) return;
+    if (provider !== 'elevenlabs' || !conversation.message || !isSessionActive) return;
     const msg = conversation.message;
     // Avoid duplicates
     if (JSON.stringify(msg) === JSON.stringify(lastMessageRef.current)) return;
@@ -558,12 +561,27 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         timestamp: Date.now(),
       });
     }
-  }, [conversation.message, provider]);
+  }, [conversation.message, provider, isSessionActive]);
 
     const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
   const status = provider === 'openai'
     ? (isSessionActive ? 'connected' : 'disconnected')
     : conversation.status;
+
+  const saveQuality = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const updates = {};
+    if (quality.helpful !== null) updates.session_helpful = quality.helpful;
+    if (quality.commitment) updates.commitment_made = quality.commitment;
+    if (quality.insight) updates.discovery_insight = quality.insight;
+    if (Object.keys(updates).length) {
+      await supabase.from('coaching_sessions')
+        .update(updates)
+        .eq('id', sessionId).eq('user_id', user.id);
+      setQualitySaved(true);
+    }
+  };
 
   const exportTranscript = () => {
     const text = transcriptRef.current
@@ -668,6 +686,83 @@ Provider: ${provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
               </div>
             )}
           </div>
+
+          {/* Quick quality review */}
+          {!qualitySaved && transcriptRef.current.length > 0 && (
+            <div style={{
+              width: '100%', marginBottom: 24, padding: '20px',
+              background: 'var(--card-bg, #f7f5f0)', borderRadius: 12,
+            }}>
+              <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+                textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+                Quick review
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text)', marginBottom: 8 }}>
+                  Was this session helpful?
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {[true, false].map(v => (
+                    <button key={String(v)} onClick={() => setQuality(q => ({ ...q, helpful: v }))}
+                      style={{
+                        padding: '6px 16px', fontSize: '0.78rem', borderRadius: 4, cursor: 'pointer',
+                        border: quality.helpful === v ? '2px solid var(--text)' : '1px solid var(--border)',
+                        background: quality.helpful === v ? 'var(--text)' : 'transparent',
+                        color: quality.helpful === v ? 'var(--bg)' : 'var(--text)',
+                      }}>
+                      {v ? 'Yes' : 'Not really'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text)', marginBottom: 8 }}>
+                  Any commitment or action from this session?
+                </div>
+                <input type="text" value={quality.commitment}
+                  onChange={e => setQuality(q => ({ ...q, commitment: e.target.value }))}
+                  placeholder="e.g., Try expressing interest directly this week"
+                  style={{
+                    width: '100%', padding: '8px 12px', fontSize: '0.82rem',
+                    border: '1px solid var(--border)', borderRadius: 6,
+                    background: 'var(--bg)', color: 'var(--text)',
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text)', marginBottom: 8 }}>
+                  Key insight or discovery?
+                </div>
+                <input type="text" value={quality.insight}
+                  onChange={e => setQuality(q => ({ ...q, insight: e.target.value }))}
+                  placeholder="e.g., I equate busyness with worthwhile effort"
+                  style={{
+                    width: '100%', padding: '8px 12px', fontSize: '0.82rem',
+                    border: '1px solid var(--border)', borderRadius: 6,
+                    background: 'var(--bg)', color: 'var(--text)',
+                  }}
+                />
+              </div>
+
+              <button onClick={saveQuality}
+                style={{
+                  padding: '8px 20px', fontSize: '0.78rem', borderRadius: 4,
+                  background: 'var(--text)', color: 'var(--bg)',
+                  border: 'none', cursor: 'pointer',
+                }}>
+                Save
+              </button>
+            </div>
+          )}
+
+          {qualitySaved && (
+            <div style={{ fontSize: '0.82rem', color: 'var(--success)', marginBottom: 16 }}>
+              Review saved ✓
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 12 }}>
             <button className="btn-primary" onClick={() => navigate('/coaching')}

@@ -25,6 +25,7 @@ serve(async (req) => {
       profile,
       pastContext,
       commitments,
+      voiceId,
     } = await req.json()
 
     const elevenLabsKey = Deno.env.get('ELEVENLABS_API_KEY')
@@ -52,7 +53,7 @@ serve(async (req) => {
           language: 'en',
         },
         tts: {
-          voice_id: 'pNInz6obpgDQGcFmaJgB', // Adam - warm male voice
+          voice_id: voiceId || 'pNInz6obpgDQGcFmaJgB', // Default: Adam
         },
       },
       // Platform settings for the agent
