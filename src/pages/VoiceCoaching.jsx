@@ -755,7 +755,7 @@ Score only what you can assess. If too short to evaluate a dimension fairly, giv
         { role: 'user', content: `Evaluate this coaching session transcript:\n\n${transcript}` },
       ],
       provider: prov,
-      model: prov === 'openai' ? 'gpt-5.5' : 'claude-sonnet-4-6',
+      model: prov === 'openai' ? 'gpt-5.5' : prov === 'google' ? 'gemini-3.8-flash' : 'claude-sonnet-4-6',
     });
 
     const parseEval = async (prov) => {

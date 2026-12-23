@@ -595,20 +595,24 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
     parts: [{ text: m.content }],
   }))
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${key}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: geminiMessages,
-        generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
-      }),
-    }
-  )
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`
+  console.log('Gemini call:', url, 'key present:', !!key, 'messages:', geminiMessages.length)
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key,
+    },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: geminiMessages,
+      generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+    }),
+  })
 
   const data = await response.json()
+  console.log('Gemini response status:', response.status, 'has candidates:', !!data.candidates)
   if (data.error) throw new Error(data.error.message || 'Gemini API error')
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm here. Tell me more."
 }
