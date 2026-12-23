@@ -52,6 +52,11 @@ serve(async (req) => {
           },
           first_message: firstMessage || "Welcome. Let's begin today's coaching session.",
           language: 'en',
+          max_duration_seconds: 2700, // 45 minutes max session
+        },
+        conversation: {
+          max_duration_seconds: 2700,
+          client_events: ['agent_response', 'user_transcript'],
         },
         tts: {
           voice_id: voiceId || 'pNInz6obpgDQGcFmaJgB', // Default: Adam

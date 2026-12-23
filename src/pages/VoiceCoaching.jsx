@@ -36,6 +36,25 @@ export default function VoiceCoaching() {
   const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
 
+  // Voice-to-type for review fields using Web Speech API
+  const startDictation = (field) => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Speech recognition not supported in this browser.');
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+    recognition.onresult = (event) => {
+      const text = event.results[0][0].transcript;
+      setQuality(q => ({ ...q, [field]: (q[field] ? q[field] + ' ' : '') + text }));
+    };
+    recognition.onerror = (event) => console.error('Speech recognition error:', event.error);
+    recognition.start();
+  };
+
   // Transcript collection
   const transcriptRef = useRef([]);
   const conversationIdRef = useRef(null);
@@ -1177,30 +1196,46 @@ Rules:
                 <div style={{ fontSize: '0.82rem', color: 'var(--text)', marginBottom: 8 }}>
                   Any commitment or action from this session?
                 </div>
-                <input type="text" value={quality.commitment}
-                  onChange={e => setQuality(q => ({ ...q, commitment: e.target.value }))}
-                  placeholder="e.g., Try expressing interest directly this week"
-                  style={{
-                    width: '100%', padding: '8px 12px', fontSize: '0.82rem',
-                    border: '1px solid var(--border)', borderRadius: 6,
-                    background: 'var(--bg)', color: 'var(--text)',
-                  }}
-                />
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="text" value={quality.commitment}
+                    onChange={e => setQuality(q => ({ ...q, commitment: e.target.value }))}
+                    placeholder="e.g., Try expressing interest directly this week"
+                    style={{
+                      flex: 1, padding: '8px 12px', fontSize: '0.82rem',
+                      border: '1px solid var(--border)', borderRadius: 6,
+                      background: 'var(--bg)', color: 'var(--text)',
+                    }}
+                  />
+                  <button onClick={() => startDictation('commitment')}
+                    style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
+                      cursor: 'pointer', padding: '8px 10px', fontSize: '0.9rem', color: 'var(--text-mid)' }}
+                    title="Speak to type">
+                    🎤
+                  </button>
+                </div>
               </div>
 
               <div style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text)', marginBottom: 8 }}>
                   Key insight or discovery?
                 </div>
-                <input type="text" value={quality.insight}
-                  onChange={e => setQuality(q => ({ ...q, insight: e.target.value }))}
-                  placeholder="e.g., I equate busyness with worthwhile effort"
-                  style={{
-                    width: '100%', padding: '8px 12px', fontSize: '0.82rem',
-                    border: '1px solid var(--border)', borderRadius: 6,
-                    background: 'var(--bg)', color: 'var(--text)',
-                  }}
-                />
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="text" value={quality.insight}
+                    onChange={e => setQuality(q => ({ ...q, insight: e.target.value }))}
+                    placeholder="e.g., I equate busyness with worthwhile effort"
+                    style={{
+                      flex: 1, padding: '8px 12px', fontSize: '0.82rem',
+                      border: '1px solid var(--border)', borderRadius: 6,
+                      background: 'var(--bg)', color: 'var(--text)',
+                    }}
+                  />
+                  <button onClick={() => startDictation('insight')}
+                    style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
+                      cursor: 'pointer', padding: '8px 10px', fontSize: '0.9rem', color: 'var(--text-mid)' }}
+                    title="Speak to type">
+                    🎤
+                  </button>
+                </div>
               </div>
 
               <button onClick={saveQuality}
