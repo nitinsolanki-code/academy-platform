@@ -192,9 +192,9 @@ function AuthenticatedApp() {
       <Route path="/coaching/commitments" element={<CoachingGuard><Commitments /></CoachingGuard>} />
       <Route path="/coaching/profile" element={<CoachingGuard><CoachingProfile /></CoachingGuard>} />
       <Route path="/coaching/history" element={<CoachingGuard><CoachingHistory /></CoachingGuard>} />
-      <Route path="/coaching/knowledge" element={<CoachingGuard><KnowledgeLibrary />
-            <Route path="/coaching/lab" element={<CoachingLab />} />
-            <Route path="/coaching/costs" element={<CoachingCosts />} /></CoachingGuard>} />
+      <Route path="/coaching/knowledge" element={<CoachingGuard><KnowledgeLibrary /></CoachingGuard>} />
+      <Route path="/coaching/lab" element={<CoachingGuard><CoachingLab /></CoachingGuard>} />
+      <Route path="/coaching/costs" element={<CoachingGuard><CoachingCosts /></CoachingGuard>} />
       <Route path="/coaching/program/:slug" element={<CoachingGuard><ProgramPreview /></CoachingGuard>} />
       <Route path="/coaching/understanding" element={<CoachingGuard><CoachUnderstanding /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
