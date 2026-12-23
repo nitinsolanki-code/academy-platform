@@ -585,6 +585,34 @@ async function callOpenAI(systemPrompt: string, messages: any[], model: string) 
   return data.choices?.[0]?.message?.content || "I'm here. Tell me more."
 }
 
+async function callGemini(systemPrompt: string, messages: any[], model: string) {
+  const key = Deno.env.get('GOOGLE_API_KEY')
+  if (!key) throw new Error('Google API key not configured')
+
+  const geminiModel = model || 'gemini-3.8-flash'
+  const geminiMessages = messages.map((m: any) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }))
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${key}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: geminiMessages,
+        generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+      }),
+    }
+  )
+
+  const data = await response.json()
+  if (data.error) throw new Error(data.error.message || 'Gemini API error')
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm here. Tell me more."
+}
+
 // ═══════════════════════════════════════════════════════════════
 // MAIN HANDLER
 // ═══════════════════════════════════════════════════════════════
@@ -775,6 +803,8 @@ serve(async (req) => {
     let aiText: string
     if (provider === 'openai') {
       aiText = await callOpenAI(fullSystem, conversationMessages, model)
+    } else if (provider === 'google') {
+      aiText = await callGemini(fullSystem, conversationMessages, model)
     } else {
       aiText = await callAnthropic(fullSystem, conversationMessages, model)
     }
@@ -782,8 +812,8 @@ serve(async (req) => {
     // Track usage and cost
     const promptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
     const responseTokens = Math.ceil(aiText.length / 4)
-    const costPerInputToken = provider === 'openai' ? 0.000005 : 0.000003
-    const costPerOutputToken = provider === 'openai' ? 0.000015 : 0.000015
+    const costPerInputToken = provider === 'openai' ? 0.000005 : provider === 'google' ? 0.00000075 : 0.000003
+    const costPerOutputToken = provider === 'openai' ? 0.000015 : provider === 'google' ? 0.00000375 : 0.000015
     const estimatedCost = (promptTokens * costPerInputToken) + (responseTokens * costPerOutputToken)
 
     // Log usage asynchronously (don't block response)

@@ -772,21 +772,27 @@ Score only what you can assess. If too short to evaluate a dimension fairly, giv
       return null;
     };
 
-    // Run both evaluations in parallel
-    const [gptResult, claudeResult] = await Promise.all([
+    // Run all three evaluations in parallel
+    const [gptResult, claudeResult, geminiResult] = await Promise.all([
       parseEval('openai'),
       parseEval('anthropic'),
+      parseEval('google'),
     ]);
 
     console.log('GPT evaluation:', gptResult?.overall);
     console.log('Claude evaluation:', claudeResult?.overall);
+    console.log('Gemini evaluation:', geminiResult?.overall);
 
-    const scores = { gpt: gptResult, claude: claudeResult };
-    if (gptResult || claudeResult) {
+    const scores = { gpt: gptResult, claude: claudeResult, gemini: geminiResult };
+    if (gptResult || claudeResult || geminiResult) {
       const gptScore = gptResult?.overall || null;
       const claudeScore = claudeResult?.overall || null;
-      const avg = gptScore && claudeScore ? Math.round((gptScore + claudeScore) / 2) : (gptScore || claudeScore);
-      const disagreement = gptScore && claudeScore ? Math.abs(gptScore - claudeScore) : 0;
+      const geminiScore = geminiResult?.overall || null;
+      const validScores = [gptScore, claudeScore, geminiScore].filter(s => s !== null);
+      const avg = validScores.length ? Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length) : null;
+      const maxScore = Math.max(...validScores);
+      const minScore = Math.min(...validScores);
+      const disagreement = maxScore - minScore;
 
       scores.average = avg;
       scores.disagreement = disagreement;
@@ -1152,11 +1158,11 @@ Rules:
                 textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
                 Coaching Quality
               </div>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 24, alignItems: 'flex-end', marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 20, alignItems: 'flex-end', marginBottom: 12 }}>
                 {dualScores.gpt && (
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.gpt.overall}</div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>GPT</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.gpt.overall}</div>
+                    <div style={{ fontSize: '0.6rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>GPT</div>
                   </div>
                 )}
                 <div style={{ textAlign: 'center' }}>
@@ -1165,8 +1171,14 @@ Rules:
                 </div>
                 {dualScores.claude && (
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.claude.overall}</div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>Claude</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.claude.overall}</div>
+                    <div style={{ fontSize: '0.6rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>Claude</div>
+                  </div>
+                )}
+                {dualScores.gemini && (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.gemini.overall}</div>
+                    <div style={{ fontSize: '0.6rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>Gemini</div>
                   </div>
                 )}
               </div>

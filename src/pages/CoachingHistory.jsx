@@ -127,11 +127,12 @@ export default function CoachingHistory() {
                         </span>
                       )}
                       {s.quality_rating && (() => {
-                        let gptScore = null, claudeScore = null;
+                        let gptScore = null, claudeScore = null, geminiScore = null;
                         try {
                           const notes = JSON.parse(s.quality_notes || '{}');
                           gptScore = notes.gpt?.overall;
                           claudeScore = notes.claude?.overall;
+                          geminiScore = notes.gemini?.overall;
                         } catch {}
                         return gptScore || claudeScore ? (
                           <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
