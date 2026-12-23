@@ -41,7 +41,10 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://muelehictkmdjnlxddxf.supabase.co'
 
     // Create agent with custom LLM that routes through our ai-coach engine
+    // Unique name per session to prevent caching
+    const sessionTs = Date.now()
     const agentConfig = {
+      name: 'academy-coach-' + sessionTs,
       conversation_config: {
         agent: {
           prompt: {
@@ -181,12 +184,15 @@ serve(async (req) => {
 
     const signedData = await signedUrlResponse.json()
 
+    console.log('Agent created:', agentId, 'signed_url length:', signedData.signed_url?.length)
     return new Response(
       JSON.stringify({
         agent_id: agentId,
         signed_url: signedData.signed_url,
+        promptSource,
+        ts: sessionTs,
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
     )
 
   } catch (error) {
