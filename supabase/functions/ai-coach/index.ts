@@ -665,8 +665,16 @@ serve(async (req) => {
         )
         console.log('Principles response:', principlesResp.status, principlesResp.statusText)
         if (principlesResp.ok) {
-          knowledgePrinciples = await principlesResp.json()
-          console.log('Principles retrieved:', knowledgePrinciples.length)
+          const rawPrinciples = await principlesResp.json()
+          // Deduplicate by principle text (overlap query can return duplicates across program arrays)
+          const seen = new Set()
+          knowledgePrinciples = rawPrinciples.filter((p: any) => {
+            const key = p.principle?.substring(0, 50)
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          console.log('Principles retrieved:', knowledgePrinciples.length, '(raw:', rawPrinciples.length, ')')
         } else {
           const errText = await principlesResp.text()
           console.error('Principles fetch failed:', principlesResp.status, errText.substring(0, 200))
@@ -680,8 +688,14 @@ serve(async (req) => {
         )
         console.log('Interventions response:', interventionsResp.status)
         if (interventionsResp.ok) {
-          knowledgeInterventions = await interventionsResp.json()
-          console.log('Interventions retrieved:', knowledgeInterventions.length)
+          const rawInterventions = await interventionsResp.json()
+          const seenI = new Set()
+          knowledgeInterventions = rawInterventions.filter((i: any) => {
+            if (seenI.has(i.name)) return false
+            seenI.add(i.name)
+            return true
+          })
+          console.log('Interventions retrieved:', knowledgeInterventions.length, '(raw:', rawInterventions.length, ')')
         }
         knowledgeFetchStatus += `,${interventionsResp.status}:${knowledgeInterventions.length}i`
       } catch (e) {
