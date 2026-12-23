@@ -126,11 +126,23 @@ export default function CoachingHistory() {
                           Test
                         </span>
                       )}
-                      {s.quality_rating && (
-                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
-                          Quality: {s.quality_rating * 10}/100
-                        </span>
-                      )}
+                      {s.quality_rating && (() => {
+                        let gptScore = null, claudeScore = null;
+                        try {
+                          const notes = JSON.parse(s.quality_notes || '{}');
+                          gptScore = notes.gpt?.overall;
+                          claudeScore = notes.claude?.overall;
+                        } catch {}
+                        return gptScore || claudeScore ? (
+                          <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
+                            {gptScore && `GPT: ${gptScore}`}{gptScore && claudeScore && ' · '}{claudeScore && `Claude: ${claudeScore}`} · Avg: {s.quality_rating * 10}
+                          </span>
+                        ) : (
+                          <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
+                            Quality: {s.quality_rating * 10}/100
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -715,7 +715,9 @@ Return valid JSON only.`,
     }
   };
 
-  // Post-session AI quality evaluation
+  // Dual-grader post-session quality evaluation (GPT + Claude in parallel)
+  const [dualScores, setDualScores] = useState(null);
+
   const evaluateSession = async () => {
     if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
 
@@ -723,15 +725,9 @@ Return valid JSON only.`,
       .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
       .join('\n');
 
-    try {
-      const response = await supabase.functions.invoke('ai-coach', {
-        body: {
-          messages: [
-            {
-              role: 'system',
-              content: `You are an independent coaching quality evaluator. Score this transcript on a 1-10 scale for each dimension. Be honest and specific — quote the transcript to justify each score.
+    const evalPrompt = `You are an independent coaching quality evaluator. You are evaluating a coaching session transcript. Score honestly and specifically — quote the transcript to justify scores. Be critical where the coaching falls short.
 
-Return ONLY valid JSON in this exact format:
+Return ONLY valid JSON:
 {
   "overall": <number 1-100>,
   "scores": {
@@ -751,79 +747,103 @@ Return ONLY valid JSON in this exact format:
   "recommendation": "<one sentence improvement>"
 }
 
-Score only what you can assess from this transcript. If the session was too short to evaluate a dimension fairly, give it 5 and note that in weaknesses.`,
-            },
-            { role: 'user', content: `Evaluate this coaching session transcript:\n\n${transcript}` },
-          ],
-        },
-      });
+Score only what you can assess. If too short to evaluate a dimension fairly, give it 5 and note in weaknesses.`;
 
-      const evalText = response.data?.response;
-      if (evalText) {
-        try {
-          // Extract JSON from response
-          const jsonMatch = evalText.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const evalData = JSON.parse(jsonMatch[0]);
-            // Save to session record
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-              await supabase.from('coaching_sessions')
-                .update({
-                  quality_rating: Math.round(evalData.overall / 10),
-                  quality_notes: JSON.stringify(evalData),
-                })
-                .eq('id', sessionId).eq('user_id', user.id);
-              console.log('Session quality evaluation saved:', evalData.overall);
+    const evalBody = (prov) => ({
+      messages: [
+        { role: 'system', content: evalPrompt },
+        { role: 'user', content: `Evaluate this coaching session transcript:\n\n${transcript}` },
+      ],
+      provider: prov,
+      model: prov === 'openai' ? 'gpt-5.5' : 'claude-sonnet-4-6',
+    });
 
-              // Update discovery progress if this was a real discovery session
-              if (sessionType === 'discovery' && elapsedTime >= 120) {
-                const discNum = parseInt(discoveryNum || '1');
-                const { data: prog } = await supabase
-                  .from('coaching_progress')
-                  .select('*')
-                  .eq('user_id', user.id)
-                  .eq('program_slug', 'personal-mastery')
-                  .maybeSingle();
+    const parseEval = async (prov) => {
+      try {
+        const response = await supabase.functions.invoke('ai-coach', { body: evalBody(prov) });
+        const text = response.data?.response;
+        if (text) {
+          const jsonMatch = text.match(/\{[\s\S]*\}/);
+          if (jsonMatch) return { ...JSON.parse(jsonMatch[0]), grader: prov };
+        }
+      } catch (e) {
+        console.error(`${prov} evaluation failed:`, e);
+      }
+      return null;
+    };
 
-                if (prog) {
-                  const done = prog.discovery_sessions_done || [];
-                  if (!done.includes(discNum)) {
-                    done.push(discNum);
-                    done.sort();
-                    const discoveryComplete = done.length;
-                    // Auto-advance to Week 1 when all 6 discoveries are done
-                    const updates = {
-                      discovery_sessions_done: done,
-                      discovery_completed: discoveryComplete,
-                      updated_at: new Date().toISOString(),
-                    };
-                    if (discoveryComplete >= 6 && prog.current_week === 0) {
-                      updates.current_week = 1;
-                      updates.program_activated_at = new Date().toISOString();
-                    }
-                    await supabase.from('coaching_progress')
-                      .update(updates)
-                      .eq('id', prog.id);
-                  }
-                } else {
-                  // Create progress record
-                  await supabase.from('coaching_progress').insert({
-                    user_id: user.id,
-                    program_slug: 'personal-mastery',
-                    discovery_sessions_done: [parseInt(discoveryNum || '1')],
-                    discovery_completed: 1,
-                  });
-                }
+    // Run both evaluations in parallel
+    const [gptResult, claudeResult] = await Promise.all([
+      parseEval('openai'),
+      parseEval('anthropic'),
+    ]);
+
+    console.log('GPT evaluation:', gptResult?.overall);
+    console.log('Claude evaluation:', claudeResult?.overall);
+
+    const scores = { gpt: gptResult, claude: claudeResult };
+    if (gptResult || claudeResult) {
+      const gptScore = gptResult?.overall || null;
+      const claudeScore = claudeResult?.overall || null;
+      const avg = gptScore && claudeScore ? Math.round((gptScore + claudeScore) / 2) : (gptScore || claudeScore);
+      const disagreement = gptScore && claudeScore ? Math.abs(gptScore - claudeScore) : 0;
+
+      scores.average = avg;
+      scores.disagreement = disagreement;
+      scores.flagged = disagreement > 15;
+
+      setDualScores(scores);
+
+      // Save to session record
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('coaching_sessions')
+          .update({
+            quality_rating: Math.round(avg / 10),
+            quality_notes: JSON.stringify(scores),
+          })
+          .eq('id', sessionId).eq('user_id', user.id);
+        console.log(`Dual evaluation saved: GPT=${gptScore} Claude=${claudeScore} Avg=${avg} Gap=${disagreement}`);
+
+        // Update discovery progress if this was a real discovery session
+        if (sessionType === 'discovery' && elapsedTime >= 120) {
+          const discNum = parseInt(discoveryNum || '1');
+          const { data: prog } = await supabase
+            .from('coaching_progress')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('program_slug', 'personal-mastery')
+            .maybeSingle();
+
+          if (prog) {
+            const done = prog.discovery_sessions_done || [];
+            if (!done.includes(discNum)) {
+              done.push(discNum);
+              done.sort();
+              const discoveryComplete = done.length;
+              const updates = {
+                discovery_sessions_done: done,
+                discovery_completed: discoveryComplete,
+                updated_at: new Date().toISOString(),
+              };
+              if (discoveryComplete >= 6 && prog.current_week === 0) {
+                updates.current_week = 1;
+                updates.program_activated_at = new Date().toISOString();
               }
+              await supabase.from('coaching_progress')
+                .update(updates)
+                .eq('id', prog.id);
             }
+          } else {
+            await supabase.from('coaching_progress').insert({
+              user_id: user.id,
+              program_slug: 'personal-mastery',
+              discovery_sessions_done: [parseInt(discoveryNum || '1')],
+              discovery_completed: 1,
+            });
           }
-        } catch (e) {
-          console.error('Failed to parse evaluation:', e);
         }
       }
-    } catch (e) {
-      console.error('Evaluation failed:', e);
     }
   };
 
@@ -1119,6 +1139,47 @@ Rules:
                   )}
                 </div>
               ) : null}
+            </div>
+          )}
+
+          {/* Dual Grader Scores */}
+          {dualScores && (
+            <div style={{
+              background: 'var(--card-bg, #f7f5f0)', borderRadius: 12, padding: 20,
+              marginBottom: 16, width: '100%',
+            }}>
+              <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+                textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+                Coaching Quality
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 24, alignItems: 'flex-end', marginBottom: 12 }}>
+                {dualScores.gpt && (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.gpt.overall}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>GPT</div>
+                  </div>
+                )}
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '2.2rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.average}</div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>AVERAGE</div>
+                </div>
+                {dualScores.claude && (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 300, color: 'var(--text)' }}>{dualScores.claude.overall}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)', letterSpacing: '0.5px' }}>Claude</div>
+                  </div>
+                )}
+              </div>
+              {dualScores.flagged && (
+                <div style={{ fontSize: '0.78rem', color: '#b45309', textAlign: 'center', marginBottom: 8 }}>
+                  Graders disagree by {dualScores.disagreement} points — review transcript for context
+                </div>
+              )}
+              {(dualScores.gpt?.recommendation || dualScores.claude?.recommendation) && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', textAlign: 'center', fontStyle: 'italic' }}>
+                  {dualScores.claude?.recommendation || dualScores.gpt?.recommendation}
+                </div>
+              )}
             </div>
           )}
 
