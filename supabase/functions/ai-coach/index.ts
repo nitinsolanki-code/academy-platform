@@ -646,6 +646,7 @@ serve(async (req) => {
 
     // Use verified auth identity; fall back to client-supplied for lab synthetic profiles
     const userId = verifiedUserId || clientUserId
+    let knowledgeFetchStatus = 'skipped'
     if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
       try {
         // Determine which programs are relevant based on session context
@@ -654,26 +655,41 @@ serve(async (req) => {
           sessionMode === 'business' || (profile?.program === 'executive-business') ? ['executive-business', 'business-mastery', 'personal-mastery'] :
           ['personal-mastery']
 
+        const principlesUrl = `${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`
+        console.log('Knowledge fetch URL:', principlesUrl)
+        console.log('Knowledge fetch key present:', !!supabaseKey, 'key length:', supabaseKey?.length)
+
         // Fetch principles (approved or proposed) for relevant programs
-        const principlesResp = await fetch(
-          `${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`,
+        const principlesResp = await fetch(principlesUrl,
           { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
         )
+        console.log('Principles response:', principlesResp.status, principlesResp.statusText)
         if (principlesResp.ok) {
           knowledgePrinciples = await principlesResp.json()
+          console.log('Principles retrieved:', knowledgePrinciples.length)
+        } else {
+          const errText = await principlesResp.text()
+          console.error('Principles fetch failed:', principlesResp.status, errText.substring(0, 200))
         }
+        knowledgeFetchStatus = `${principlesResp.status}:${knowledgePrinciples.length}p`
 
         // Fetch interventions for relevant programs
         const interventionsResp = await fetch(
           `${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=stable_id,name,description,barrier_type,use_when,steps,do_not_use_when,reinforcement_strategy&limit=8`,
           { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
         )
+        console.log('Interventions response:', interventionsResp.status)
         if (interventionsResp.ok) {
           knowledgeInterventions = await interventionsResp.json()
+          console.log('Interventions retrieved:', knowledgeInterventions.length)
         }
+        knowledgeFetchStatus += `,${interventionsResp.status}:${knowledgeInterventions.length}i`
       } catch (e) {
         console.error('Knowledge library query failed:', e)
+        knowledgeFetchStatus = `error:${e.message}`
       }
+    } else {
+      console.log('Knowledge fetch skipped:', { hasKey: !!supabaseKey, userId, isLab: userId?.startsWith('lab-synthetic-') })
     }
 
     let fullSystem = composePrompt({
@@ -798,6 +814,7 @@ serve(async (req) => {
             sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'executive-business', 'dating-mastery'] :
             ['personal-mastery'],
           prompt_chars: fullSystem.length,
+          knowledge_fetch_status: knowledgeFetchStatus,
           utility_task: false,
         },
       }),
