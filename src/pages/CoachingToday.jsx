@@ -536,6 +536,7 @@ export default function CoachingToday() {
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/programs')}>Programs</span>
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/costs')}>Costs</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')}>Settings</span>
         </div>
