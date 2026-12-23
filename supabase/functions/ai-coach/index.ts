@@ -613,6 +613,28 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
 
   const data = await response.json()
   console.log('Gemini response status:', response.status, 'has candidates:', !!data.candidates)
+  
+  // If rate limited on 3.8-flash, retry with 3.7-flash
+  if (data.error && geminiModel === 'gemini-3.8-flash') {
+    console.log('Gemini 3.8-flash rate limited, retrying with 3.7-flash')
+    const retryResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: geminiMessages,
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+        }),
+      }
+    )
+    const retryData = await retryResponse.json()
+    if (retryData.candidates?.[0]?.content?.parts?.[0]?.text) {
+      return retryData.candidates[0].content.parts[0].text
+    }
+  }
+  
   if (data.error) throw new Error(data.error.message || 'Gemini API error')
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm here. Tell me more."
 }
