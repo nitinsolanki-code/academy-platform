@@ -439,21 +439,28 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         },
       });
 
+      console.log('ElevenLabs agent response:', JSON.stringify(agentResponse.data)?.substring(0, 300));
+
       if (agentResponse.error || agentResponse.data?.error) {
         console.error('Agent creation failed:', agentResponse.data?.error);
-        if (agentResponse.data?.agent_id) {
-          await conversation.startSession({ agentId: agentResponse.data.agent_id });
-          return;
-        }
         throw new Error(agentResponse.data?.error || 'Failed to create agent');
       }
 
       const { agent_id, signed_url } = agentResponse.data;
+      console.log('ElevenLabs connecting with:', signed_url ? 'signed_url' : 'agent_id', agent_id);
 
-      if (signed_url) {
-        await conversation.startSession({ signedUrl: signed_url });
-      } else if (agent_id) {
-        await conversation.startSession({ agentId: agent_id });
+      try {
+        if (signed_url) {
+          await conversation.startSession({ signedUrl: signed_url });
+        } else if (agent_id) {
+          await conversation.startSession({ agentId: agent_id });
+        }
+      } catch (connErr) {
+        console.error('ElevenLabs connection failed, retrying with agent_id:', connErr);
+        // If signed_url failed, try agent_id directly
+        if (signed_url && agent_id) {
+          await conversation.startSession({ agentId: agent_id });
+        }
       }
     } catch (err) {
       console.error('ElevenLabs start error:', err);
