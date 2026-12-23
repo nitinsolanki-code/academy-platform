@@ -28,6 +28,8 @@ export default function VoiceCoaching() {
   const [showTranscript, setShowTranscript] = useState(false);
   const [copied, setCopied] = useState(false);
   const [quality, setQuality] = useState({ helpful: null, challenged: null, commitment: '', insight: '' });
+  const [sessionReport, setSessionReport] = useState(null);
+  const [generatingReport, setGeneratingReport] = useState(false);
   const [qualitySaved, setQualitySaved] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
   const [commitments, setCommitments] = useState([]);
@@ -350,7 +352,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           type: 'session.update',
           session: {
             input_audio_transcription: {
-              model: 'gpt-realtime-whisper',
+              model: 'whisper-1',
             },
           },
         }));
@@ -531,6 +533,71 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
   };
 
+  // Generate AI session report
+  const generateReport = async () => {
+    if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
+    setGeneratingReport(true);
+
+    const transcript = transcriptRef.current
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .join('\n');
+
+    try {
+      const response = await supabase.functions.invoke('ai-coach', {
+        body: {
+          messages: [
+            {
+              role: 'system',
+              content: `You are a coaching session analyst. Analyze this transcript and produce a structured session report.
+
+Write in second person ("you"), addressing the participant directly. Be specific — quote the transcript where relevant. Keep each section concise (2-4 sentences).
+
+Return a JSON object with these fields:
+{
+  "theme": "One sentence: the central theme of this session",
+  "what_emerged": "2-3 sentences: the most important thing that surfaced — what did the participant discover or reveal?",
+  "patterns_observed": "2-3 sentences: any behavioral or thinking patterns the coach identified",
+  "coaching_moments": "1-2 sentences: the strongest coaching exchange — what question or observation created movement?",
+  "open_questions": "1-2 sentences: what remains unresolved or worth exploring further?",
+  "suggested_practice": "1-2 sentences: one specific thing to try before the next session, based on what emerged",
+  "commitments": ["list of any specific actions the participant agreed to"],
+  "beliefs_to_examine": ["list of any limiting beliefs or assumptions that surfaced, using the participant's own words"]
+}
+
+Return valid JSON only.`,
+            },
+            { role: 'user', content: `Analyze this coaching session:\n\n${transcript}` },
+          ],
+        },
+      });
+
+      const reportText = response.data?.response;
+      if (reportText) {
+        try {
+          const jsonMatch = reportText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const report = JSON.parse(jsonMatch[0]);
+            setSessionReport(report);
+
+            // Save report to session record
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              await supabase.from('coaching_sessions')
+                .update({ quality_notes: JSON.stringify({ ...report, source: 'ai_report' }) })
+                .eq('id', sessionId).eq('user_id', user.id);
+            }
+          }
+        } catch (e) {
+          console.error('Failed to parse report:', e);
+        }
+      }
+    } catch (e) {
+      console.error('Report generation failed:', e);
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
   // End session (guard against double-call)
   const endingRef = useRef(false);
   const endSession = async () => {
@@ -575,6 +642,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     await saveTranscript();
     setShowSummary(true);
     await generateSummary();
+    generateReport(); // AI session report (runs in background)
     // Run quality evaluation in background (doesn't block UI)
     if (elapsedTime >= 120) evaluateSession(); // Skip evaluation for test sessions
     if (elapsedTime >= 120) extractInsights(); // Skip insight extraction for test sessions
@@ -941,6 +1009,99 @@ Rules:
               </div>
             )}
           </div>
+
+          {/* AI Session Report */}
+          {(generatingReport || sessionReport) && (
+            <div style={{
+              background: 'var(--card-bg, #f7f5f0)', borderRadius: 12, padding: 24,
+              marginBottom: 16, width: '100%', lineHeight: 1.6,
+            }}>
+              <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+                textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+                Session Report
+              </div>
+
+              {generatingReport && !sessionReport ? (
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>
+                  Analyzing your session...
+                </div>
+              ) : sessionReport ? (
+                <div style={{ display: 'grid', gap: 16 }}>
+                  {sessionReport.theme && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Theme</div>
+                      <div style={{ fontSize: '0.88rem', color: 'var(--text)', fontWeight: 500 }}>{sessionReport.theme}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.what_emerged && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>What emerged</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{sessionReport.what_emerged}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.patterns_observed && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Patterns observed</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{sessionReport.patterns_observed}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.coaching_moments && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Key coaching moment</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{sessionReport.coaching_moments}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.open_questions && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Worth exploring next</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{sessionReport.open_questions}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.suggested_practice && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Suggested practice</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontStyle: 'italic' }}>{sessionReport.suggested_practice}</div>
+                    </div>
+                  )}
+
+                  {sessionReport.beliefs_to_examine?.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Beliefs to examine</div>
+                      {sessionReport.beliefs_to_examine.map((b, i) => (
+                        <div key={i} style={{ fontSize: '0.85rem', color: 'var(--text)', marginBottom: 4 }}>
+                          &ldquo;{b}&rdquo;
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {sessionReport.commitments?.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>Commitments</div>
+                      {sessionReport.commitments.map((c, i) => (
+                        <div key={i} style={{ fontSize: '0.85rem', color: 'var(--text)', marginBottom: 4 }}>
+                          • {c}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* Transcript toggle + export */}
           <div style={{ width: '100%', marginBottom: 24 }}>
