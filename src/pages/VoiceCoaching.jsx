@@ -941,7 +941,7 @@ Return ONLY valid JSON (no markdown, no backticks):
       if (user) {
         await supabase.from('coaching_sessions')
           .update({
-            quality_rating: Math.round(avg / 10),
+            quality_rating: Math.max(1, Math.min(5, Math.round(avg / 20))),
             quality_notes: JSON.stringify(scores),
           })
           .eq('id', sessionId).eq('user_id', user.id);

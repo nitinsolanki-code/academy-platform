@@ -189,7 +189,7 @@ export default function CoachingHistory() {
                       )}
                       {s.quality_rating && !grades && (
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
-                          Quality: {s.quality_rating * 10}/100
+                          Quality: {s.quality_rating * 20}/100
                         </span>
                       )}
                     </div>
