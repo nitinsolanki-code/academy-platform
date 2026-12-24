@@ -173,13 +173,23 @@ export default function CoachingHistory() {
                           Test
                         </span>
                       )}
-                      {grades && grades.average != null && (
+                      {grades && (grades.gpt?.overall || grades.claude?.overall || grades.gemini?.overall) && (
                         <span style={{
                           padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', fontWeight: 500,
-                          background: grades.average >= 70 ? '#d1fae5' : grades.average >= 50 ? '#fef3c7' : '#fee2e2',
-                          color: grades.average >= 70 ? '#065f46' : grades.average >= 50 ? '#92400e' : '#991b1b',
+                          background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
+                          color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
                         }}>
-                          Score: {grades.average}/100
+                          {grades.gpt?.overall != null && `GPT: ${grades.gpt.overall}`}
+                          {grades.gpt?.overall != null && grades.claude?.overall != null && ' · '}
+                          {grades.claude?.overall != null && `Claude: ${grades.claude.overall}`}
+                          {(grades.gpt?.overall != null || grades.claude?.overall != null) && grades.gemini?.overall != null && ' · '}
+                          {grades.gemini?.overall != null && `Gemini: ${grades.gemini.overall}`}
+                          {grades.average != null && ` · Avg: ${grades.average}`}
+                        </span>
+                      )}
+                      {s.quality_rating && !grades && (
+                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
+                          Quality: {s.quality_rating * 10}/100
                         </span>
                       )}
                     </div>
