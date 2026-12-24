@@ -461,6 +461,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         // Use agentId with per-session overrides (prompt, voice, first message)
         await conversation.startSession({
           agentId: agent_id,
+          connectionType: 'websocket',
           overrides: {
             agent: {
               prompt: { prompt: prompt || 'You are a personal mastery coach.' },
