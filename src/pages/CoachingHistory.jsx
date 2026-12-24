@@ -13,6 +13,7 @@ export default function CoachingHistory() {
   const [transcript, setTranscript] = useState([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
+  const [hideTests, setHideTests] = useState(true);
 
   useEffect(() => { fetchSessions(); }, []);
 
@@ -78,16 +79,60 @@ export default function CoachingHistory() {
 
   const formatTime = (d) => !d ? '' : new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
+  const isTestSession = (s) => s.session_status === 'test' || (formatDuration(s.coaching_context) === '0 min' && !s.summary);
+
+  const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
+  const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
+
+  const parseGrades = (s) => {
+    if (!s.quality_notes) return null;
+    try {
+      const notes = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes;
+      return notes;
+    } catch { return null; }
+  };
+
+  const dimensionLabels = {
+    p: 'Personalization', d: 'Depth', c: 'Challenge', m: 'Methodology',
+    k: 'Knowledge', l: 'Listening', a: 'Adaptability', act: 'Action', con: 'Continuity', e: 'Empowerment'
+  };
+
+  const renderGradeBar = (score, max = 10) => {
+    if (score == null) return null;
+    const pct = (score / max) * 100;
+    const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ flex: 1, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+          <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 2, transition: 'width 0.3s' }} />
+        </div>
+        <span style={{ fontSize: '0.7rem', fontWeight: 600, color, minWidth: 24, textAlign: 'right' }}>{score}/{max}</span>
+      </div>
+    );
+  };
+
+  const sectionHeader = (label) => (
+    <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8, marginTop: 16 }}>
+      {label}
+    </div>
+  );
+
   if (loading) return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
 
   return (
     <Layout userName={profile?.display_name} backTo="/coaching" backLabel="Today">
-      <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 8 }}>Session History</h1>
-      <p className="page-subtitle" style={{ marginBottom: 24 }}>
-        {sessions.length} session{sessions.length !== 1 ? 's' : ''} recorded
-      </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24 }}>
+        <div>
+          <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>Session History</h1>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-mid)', margin: 0 }}>
+            {filteredSessions.length} session{filteredSessions.length !== 1 ? 's' : ''}
+            {hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(false)}>{testCount} test sessions hidden</span></span>}
+            {!hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(true)}>hide tests</span></span>}
+          </p>
+        </div>
+      </div>
 
-      {sessions.length === 0 ? (
+      {filteredSessions.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <h3 style={{ fontFamily: 'var(--font-serif)', fontWeight: 300, margin: '0 0 8px' }}>No sessions yet</h3>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', margin: '0 0 20px' }}>
@@ -98,21 +143,23 @@ export default function CoachingHistory() {
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
-          {sessions.map((s) => {
+          {filteredSessions.map((s) => {
             const isExpanded = expandedId === s.id;
             const ctx = s.coaching_context;
+            const grades = parseGrades(s);
             return (
               <div key={s.id} className="card" style={{
                 borderLeft: isExpanded ? '3px solid var(--text)' : '3px solid transparent',
                 transition: 'border-color 0.2s',
               }}>
+                {/* Session header row */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', cursor: 'pointer' }}
                   onClick={() => loadTranscript(s.id)}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 4 }}>
                       {s.focus || 'Session ' + (s.session_number || '')}
                     </div>
-                    <div style={{ display: 'flex', gap: 12, fontSize: '0.75rem', color: 'var(--text-mid)', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 12, fontSize: '0.75rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
                       <span>{formatDate(s.session_date)}</span>
                       <span>{formatTime(s.session_date)}</span>
                       {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
@@ -121,29 +168,20 @@ export default function CoachingHistory() {
                           {formatProvider(ctx)}
                         </span>
                       )}
-                      {s.session_status === 'test' && (
+                      {isTestSession(s) && (
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#fef3c7', color: '#92400e', fontWeight: 500 }}>
                           Test
                         </span>
                       )}
-                      {s.quality_rating && (() => {
-                        let gptScore = null, claudeScore = null, geminiScore = null;
-                        try {
-                          const notes = JSON.parse(s.quality_notes || '{}');
-                          gptScore = notes.gpt?.overall;
-                          claudeScore = notes.claude?.overall;
-                          geminiScore = notes.gemini?.overall;
-                        } catch {}
-                        return gptScore || claudeScore ? (
-                          <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
-                            {gptScore && `GPT: ${gptScore}`}{gptScore && claudeScore && ' · '}{claudeScore && `Claude: ${claudeScore}`} · Avg: {s.quality_rating * 10}
-                          </span>
-                        ) : (
-                          <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
-                            Quality: {s.quality_rating * 10}/100
-                          </span>
-                        );
-                      })()}
+                      {grades && grades.average != null && (
+                        <span style={{
+                          padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', fontWeight: 500,
+                          background: grades.average >= 70 ? '#d1fae5' : grades.average >= 50 ? '#fef3c7' : '#fee2e2',
+                          color: grades.average >= 70 ? '#065f46' : grades.average >= 50 ? '#92400e' : '#991b1b',
+                        }}>
+                          Score: {grades.average}/100
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -158,47 +196,138 @@ export default function CoachingHistory() {
                   </div>
                 </div>
 
-                {s.summary && (
-                  <div style={{ marginTop: 12, fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.6, fontStyle: 'italic' }}>
-                    {s.summary}
-                  </div>
-                )}
-
-                {s.takeaways && Array.isArray(s.takeaways) && s.takeaways.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
-                      Key Takeaways
-                    </div>
-                    {s.takeaways.map((t, i) => (
-                      <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text)', padding: '4px 0', display: 'flex', gap: 8 }}>
-                        <span style={{ color: 'var(--text-mid)' }}>&#8226;</span>
-                        <span>{typeof t === 'string' ? t : t.text || JSON.stringify(t)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
+                {/* Expanded detail view */}
                 {isExpanded && (
                   <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
-                      Transcript
-                    </div>
+
+                    {/* Summary section */}
+                    {s.summary && (
+                      <div>
+                        {sectionHeader('Session Summary')}
+                        <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.7, padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                          {s.summary}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Takeaways */}
+                    {s.takeaways && Array.isArray(s.takeaways) && s.takeaways.length > 0 && (
+                      <div>
+                        {sectionHeader('Key Takeaways')}
+                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                          {s.takeaways.map((t, i) => (
+                            <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text)', padding: '3px 0', display: 'flex', gap: 8 }}>
+                              <span style={{ color: 'var(--text-mid)' }}>&#8226;</span>
+                              <span>{typeof t === 'string' ? t : t.text || JSON.stringify(t)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quality grades breakdown */}
+                    {grades && (grades.gpt || grades.claude || grades.gemini) && (
+                      <div>
+                        {sectionHeader('Quality Assessment')}
+                        <div style={{ display: 'grid', gap: 8 }}>
+                          {/* Overall scores by grader */}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+                            {grades.gpt?.overall != null && (
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>GPT-5.5</div>
+                                {renderGradeBar(grades.gpt.overall, 100)}
+                              </div>
+                            )}
+                            {grades.claude?.overall != null && (
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>Claude</div>
+                                {renderGradeBar(grades.claude.overall, 100)}
+                              </div>
+                            )}
+                            {grades.gemini?.overall != null && (
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>Gemini</div>
+                                {renderGradeBar(grades.gemini.overall, 100)}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Dimension breakdown if available */}
+                          {(grades.gpt?.dimensions || grades.claude?.dimensions) && (() => {
+                            const dims = grades.gpt?.dimensions || grades.claude?.dimensions || {};
+                            return Object.keys(dims).length > 0 ? (
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Dimension Breakdown</div>
+                                <div style={{ display: 'grid', gap: 6 }}>
+                                  {Object.entries(dims).map(([key, val]) => (
+                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '100px 1fr', alignItems: 'center', gap: 8 }}>
+                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)' }}>{dimensionLabels[key] || key}</span>
+                                      {renderGradeBar(val, 10)}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null;
+                          })()}
+
+                          {/* Disagreement indicator */}
+                          {grades.disagreement != null && grades.disagreement > 20 && (
+                            <div style={{ fontSize: '0.75rem', color: '#d97706', padding: '8px 12px', background: '#fffbeb', borderRadius: 6 }}>
+                              ⚠ High grader disagreement ({grades.disagreement} pts) — coaching quality may vary by evaluation criteria
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* User feedback */}
+                    {s.session_helpful != null && (
+                      <div>
+                        {sectionHeader('Your Feedback')}
+                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem' }}>
+                          {s.session_helpful === true ? '👍 Helpful' : s.session_helpful === false ? '👎 Not helpful' : s.session_helpful}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Commitment */}
+                    {s.commitment_made && (
+                      <div>
+                        {sectionHeader('Commitment Made')}
+                        <div style={{ padding: '12px 16px', background: '#f0fdf4', borderRadius: 8, fontSize: '0.85rem', color: '#065f46', border: '1px solid #bbf7d0' }}>
+                          ✓ {s.commitment_made}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Discovery insight */}
+                    {s.discovery_insight && (
+                      <div>
+                        {sectionHeader('Discovery Insight')}
+                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6 }}>
+                          {s.discovery_insight}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Transcript */}
+                    {sectionHeader('Transcript')}
                     {loadingTranscript ? (
                       <div style={{ textAlign: 'center', padding: 16 }}><div className="loading-spinner" style={{ width: 20, height: 20 }} /></div>
                     ) : transcript.length === 0 ? (
                       <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>No transcript available for this session.</p>
                     ) : (
-                      <div style={{ display: 'grid', gap: 8, maxHeight: 400, overflowY: 'auto' }}>
+                      <div style={{ display: 'grid', gap: 8, maxHeight: 600, overflowY: 'auto', padding: '4px 0' }}>
                         {transcript.map((msg, i) => (
                           <div key={i} style={{
-                            padding: '8px 12px', borderRadius: 8,
-                            background: msg.role === 'assistant' || msg.role === 'coach' ? 'var(--accent)' : 'var(--bg)',
+                            padding: '10px 14px', borderRadius: 10,
+                            background: msg.role === 'assistant' || msg.role === 'coach' ? 'var(--accent)' : 'transparent',
                             border: msg.role === 'user' ? '1px solid var(--border)' : 'none',
                           }}>
                             <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>
-                              {msg.role === 'assistant' || msg.role === 'coach' ? 'Coach' : 'You'}
+                              {msg.role === 'assistant' || msg.role === 'coach' ? '🎯 Coach' : '💬 You'}
                             </div>
-                            <div style={{ fontSize: '0.82rem', lineHeight: 1.5, color: 'var(--text)' }}>{msg.content}</div>
+                            <div style={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text)' }}>{msg.content}</div>
                           </div>
                         ))}
                       </div>
