@@ -71,6 +71,7 @@ export default function VoiceCoaching() {
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
       setIsConnecting(false);
+      setIsSessionActive(false);
     },
     onError: (error) => {
       console.error('ElevenLabs error:', error);
