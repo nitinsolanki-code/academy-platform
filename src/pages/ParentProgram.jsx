@@ -91,9 +91,12 @@ export default function ParentProgram() {
     ];
     if (!dates.length) return 'No activity';
     const latest = new Date(Math.max(...dates));
-    const diff = Date.now() - latest.getTime();
-    if (diff < 86400000) return `Today, ${latest.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-    if (diff < 172800000) return 'Yesterday';
+    const today = new Date();
+    const isToday = latest.toDateString() === today.toDateString();
+    const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+    const isYesterday = latest.toDateString() === yesterday.toDateString();
+    if (isToday) return `Today, ${latest.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+    if (isYesterday) return `Yesterday, ${latest.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
     return latest.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
