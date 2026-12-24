@@ -433,19 +433,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
 
-      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID, 'prompt length:', sessionPrompt.length);
+      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID);
 
       await conversation.startSession({
         agentId: PERSISTENT_AGENT_ID,
-        overrides: {
-          agent: {
-            prompt: { prompt: sessionPrompt },
-            firstMessage: sessionFirstMessage,
-          },
-          tts: {
-            voiceId: coachConfig?.voice_id || undefined,
-          },
-        },
       });
     } catch (err) {
       console.error('ElevenLabs start error:', err);
