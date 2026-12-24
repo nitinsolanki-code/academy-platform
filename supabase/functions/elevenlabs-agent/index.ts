@@ -49,8 +49,6 @@ serve(async (req) => {
         agent: {
           prompt: {
             prompt: systemPrompt || 'You are a personal mastery coach.',
-            temperature: 0.7,
-            max_tokens: -1,
           },
           first_message: firstMessage || "Welcome. Let's begin today's coaching session.",
           language: 'en',
