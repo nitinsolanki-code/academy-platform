@@ -137,17 +137,21 @@ export default function VoiceCoaching() {
 
       // Load active commitments
       const { data: commitData } = await supabase
-        .from('commitments').select('action, life_area, status')
+        .from('commitments').select('title, life_area, status')
         .eq('user_id', user.id).eq('status', 'active')
         .limit(5);
       if (commitData) setCommitments(commitData);
 
       // Load approved operating model insights for coaching context
-      const { data: omData } = await supabase
-        .from('coaching_operating_model')
-        .select('dimension, content, classification_type')
-        .eq('user_id', user.id).eq('approved', true);
-      if (omData) setOperatingModel(omData);
+      try {
+        const { data: omData, error: omErr } = await supabase
+          .from('coaching_operating_model')
+          .select('dimension, content, classification_type')
+          .eq('user_id', user.id).eq('approved', true);
+        if (omData && !omErr) setOperatingModel(omData);
+      } catch (e) {
+        console.log('Operating model load skipped:', e.message);
+      }
 
       // Load curriculum from explicit progress tracking (not session count)
       const { data: progressData } = await supabase
