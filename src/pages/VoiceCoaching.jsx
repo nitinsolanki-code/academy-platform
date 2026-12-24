@@ -420,49 +420,25 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      const agentResponse = await supabase.functions.invoke('elevenlabs-agent', {
-        body: {
-          systemPrompt: buildPrompt(),
-          firstMessage: opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?",
-          sessionType,
-          discoveryNum,
-          duration,
-          provider: 'anthropic',
-          model: '',
-          intensity: coachConfig?.coaching_intensity || 'challenging',
-          coachingStyle: coachConfig?.coaching_style || 'adaptive',
-          profile: coachingProfile ? {
-            vision: coachingProfile.vision,
-            identity: coachingProfile.identity_statement,
-            northStar: coachingProfile.north_star,
-            values: coachingProfile.values,
-          } : null,
-          pastContext: pastContext || null,
-          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
-          operatingModel: operatingModel || [],
-          voiceId: '',
+      // Use the published persistent agent - override prompt per session
+      const PERSISTENT_AGENT_ID = 'agent_3101majy0az7evc8dw6h2vcr497d';
+      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+
+      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID, 'prompt length:', sessionPrompt.length);
+
+      await conversation.startSession({
+        agentId: PERSISTENT_AGENT_ID,
+        overrides: {
+          agent: {
+            prompt: { prompt: sessionPrompt },
+            firstMessage: sessionFirstMessage,
+          },
+          tts: {
+            voiceId: coachConfig?.voice_id || undefined,
+          },
         },
       });
-
-      console.log('ElevenLabs agent response:', JSON.stringify(agentResponse.data)?.substring(0, 500));
-
-      if (agentResponse.error || agentResponse.data?.error) {
-        console.error('Agent creation failed:', agentResponse.data?.error);
-        if (agentResponse.data?.agent_id) {
-          await conversation.startSession({ agentId: agentResponse.data.agent_id });
-          return;
-        }
-        throw new Error(agentResponse.data?.error || 'Failed to create agent');
-      }
-
-      const { agent_id, signed_url } = agentResponse.data;
-      console.log('ElevenLabs connecting with:', signed_url ? 'signed_url' : 'agent_id', agent_id);
-
-      if (signed_url) {
-        await conversation.startSession({ signedUrl: signed_url });
-      } else if (agent_id) {
-        await conversation.startSession({ agentId: agent_id });
-      }
     } catch (err) {
       console.error('ElevenLabs start error:', err);
     }
