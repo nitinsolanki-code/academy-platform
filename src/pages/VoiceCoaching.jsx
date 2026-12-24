@@ -64,7 +64,8 @@ export default function VoiceCoaching() {
     onConnect: (props) => {
       console.log('ElevenLabs connected', props?.conversationId || '');
       if (props?.conversationId) conversationIdRef.current = props.conversationId;
-      setIsSessionActive(true);
+      // Delay state update to let WebRTC connection stabilize before React re-renders
+      setTimeout(() => setIsSessionActive(true), 500);
     },
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
