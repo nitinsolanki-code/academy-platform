@@ -288,7 +288,7 @@ export default function CoachingHistory() {
                                   {Object.entries(dims).map(([key, val]) => (
                                     <div key={key} style={{ display: 'grid', gridTemplateColumns: '100px 1fr', alignItems: 'center', gap: 8 }}>
                                       <span style={{ fontSize: '0.75rem', color: 'var(--text)' }}>{dimensionLabels[key] || key}</span>
-                                      {renderGradeBar(val, 10)}
+                                      {renderGradeBar(typeof val === "object" && val !== null ? val.score : val, 10)}
                                     </div>
                                   ))}
                                 </div>
