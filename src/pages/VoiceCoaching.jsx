@@ -573,6 +573,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   const speakWithElevenLabs = async (text, onDone) => {
     try {
       setElStatus('speaking');
+      // Stop recognition while coach speaks to prevent mic picking up TTS audio
+      if (recognitionRef.current) { try { recognitionRef.current.stop(); } catch(e) {} }
       const { data, error } = await supabase.functions.invoke('elevenlabs-tts', {
         body: { text, voiceId: coachConfig?.voice_id || 'JBFqnCBsd6RMkjVDRZzb' },
       });
@@ -589,12 +591,15 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         URL.revokeObjectURL(url);
         hybridAudioRef.current = null;
         setElStatus('listening');
+        // Restart recognition after coach finishes speaking
+        if (recognitionRef.current) { try { recognitionRef.current.start(); } catch(e) {} }
         if (onDone) onDone();
       };
       audio.onerror = () => {
         URL.revokeObjectURL(url);
         hybridAudioRef.current = null;
         setElStatus('listening');
+        if (recognitionRef.current) { try { recognitionRef.current.start(); } catch(e) {} }
         if (onDone) onDone();
       };
 
@@ -734,8 +739,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       };
 
       recognition.onend = () => {
-        // Auto-restart recognition if session is active
-        if (isSessionActive && !hybridProcessingRef.current) {
+        // Auto-restart recognition if session is active, but NOT while coach is speaking
+        if (isSessionActive && !hybridProcessingRef.current && !hybridAudioRef.current) {
           setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300);
         }
       };
