@@ -446,20 +446,30 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         throw new Error(agentResponse.data?.error || 'Failed to create agent');
       }
 
-      const { agent_id, signed_url } = agentResponse.data;
-      console.log('ElevenLabs connecting with:', signed_url ? 'signed_url' : 'agent_id', agent_id);
+      const { agent_id, use_overrides, prompt, firstMessage: agentFirstMsg, voiceId: agentVoiceId } = agentResponse.data;
+      console.log('ElevenLabs connecting with agentId + overrides:', agent_id, 'prompt length:', prompt?.length);
 
       try {
-        if (signed_url) {
-          await conversation.startSession({ signedUrl: signed_url });
-        } else if (agent_id) {
-          await conversation.startSession({ agentId: agent_id });
-        }
+        // Use agentId with per-session overrides (prompt, voice, first message)
+        await conversation.startSession({
+          agentId: agent_id,
+          overrides: {
+            agent: {
+              prompt: { prompt: prompt || 'You are a personal mastery coach.' },
+              firstMessage: agentFirstMsg || "Welcome. Let's begin today's coaching session.",
+            },
+            tts: {
+              voiceId: agentVoiceId || undefined,
+            },
+          },
+        });
       } catch (connErr) {
-        console.error('ElevenLabs connection failed, retrying with agent_id:', connErr);
-        // If signed_url failed, try agent_id directly
-        if (signed_url && agent_id) {
+        console.error('ElevenLabs connection failed:', connErr);
+        // Retry without overrides as fallback
+        try {
           await conversation.startSession({ agentId: agent_id });
+        } catch (retryErr) {
+          console.error('ElevenLabs retry also failed:', retryErr);
         }
       }
     } catch (err) {
