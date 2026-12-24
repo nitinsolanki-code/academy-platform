@@ -599,15 +599,19 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     if (provider === 'elevenlabs' && elapsedTime > 0) {
       const elMinutes = Math.ceil(elapsedTime / 60);
       const elCost = elMinutes * 0.08;
-      await supabase.from('coaching_usage').insert({
-        user_id: user.id,
-        session_id: sessionId,
-        provider: 'elevenlabs',
-        model: 'elevenlabs-flash-v2',
-        input_tokens: 0,
-        output_tokens: 0,
-        estimated_cost_usd: elCost,
-      }).catch(e => console.log('ElevenLabs cost tracking skipped:', e.message));
+      try {
+        await supabase.from('coaching_usage').insert({
+          user_id: user.id,
+          session_id: sessionId,
+          provider: 'elevenlabs',
+          model: 'elevenlabs-flash-v2',
+          input_tokens: 0,
+          output_tokens: 0,
+          estimated_cost_usd: elCost,
+        });
+      } catch (costErr) {
+        console.log('ElevenLabs cost tracking skipped:', costErr.message);
+      }
       console.log('ElevenLabs cost tracked:', elMinutes, 'min, $' + elCost.toFixed(2));
     }
 
