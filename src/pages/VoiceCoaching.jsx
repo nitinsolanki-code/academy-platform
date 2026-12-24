@@ -64,6 +64,7 @@ export default function VoiceCoaching() {
   const elConvRef = useRef(null);
   const elStatusRef = useRef('disconnected');
   const [elStatus, setElStatus] = useState('disconnected');
+  const [interimText, setInterimText] = useState('');
 
   const onElMessage = (message) => {
       console.log('ElevenLabs message:', JSON.stringify(message)?.substring(0, 200));
