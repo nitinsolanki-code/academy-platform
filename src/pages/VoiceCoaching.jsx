@@ -20,8 +20,7 @@ export default function VoiceCoaching() {
   const [sessionId] = useState(() => crypto.randomUUID());
   const [elapsedTime, setElapsedTime] = useState(0);
   const [isSessionActive, setIsSessionActive] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [coachingProfile, setCoachingProfile] = useState(null);
+    const [coachingProfile, setCoachingProfile] = useState(null);
   const [pastContext, setPastContext] = useState('');
   const [showSummary, setShowSummary] = useState(false);
   const [summary, setSummary] = useState('');
@@ -65,12 +64,10 @@ export default function VoiceCoaching() {
     onConnect: (props) => {
       console.log('ElevenLabs connected', props?.conversationId || '');
       if (props?.conversationId) conversationIdRef.current = props.conversationId;
-      setIsConnecting(false);
       setIsSessionActive(true);
     },
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
-      setIsConnecting(false);
       setIsSessionActive(false);
     },
     onError: (error) => {
@@ -420,11 +417,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // === ElevenLabs ===
   const startElevenLabs = async () => {
-    if (isConnecting || isSessionActive) {
-      console.log('ElevenLabs: already connecting or active, skipping');
-      return;
-    }
-    setIsConnecting(true);
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
@@ -432,63 +424,26 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         body: {
           systemPrompt: buildPrompt(),
           firstMessage: opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?",
-          sessionType,
-          discoveryNum,
-          duration,
-          provider: coachConfig?.ai_provider || 'anthropic',
-          model: coachConfig?.ai_model || '',
-          intensity: coachConfig?.coaching_intensity || 'challenging',
-          coachingStyle: coachConfig?.coaching_style || 'adaptive',
-          profile: coachingProfile ? {
-            vision: coachingProfile.vision,
-            identity: coachingProfile.identity_statement,
-            northStar: coachingProfile.north_star,
-            values: coachingProfile.values,
-          } : null,
-          pastContext: pastContext || null,
-          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
-          operatingModel: operatingModel || [],
           voiceId: coachConfig?.voice_id || '',
         },
       });
 
-      console.log('ElevenLabs agent response:', JSON.stringify(agentResponse.data)?.substring(0, 300));
+      console.log('ElevenLabs agent response:', JSON.stringify(agentResponse.data)?.substring(0, 500));
 
       if (agentResponse.error || agentResponse.data?.error) {
-        console.error('Agent creation failed:', agentResponse.data?.error);
         throw new Error(agentResponse.data?.error || 'Failed to create agent');
       }
 
-      const { agent_id, use_overrides, prompt, firstMessage: agentFirstMsg, voiceId: agentVoiceId } = agentResponse.data;
-      console.log('ElevenLabs connecting with agentId + overrides:', agent_id, 'prompt length:', prompt?.length);
+      const { agent_id, signed_url } = agentResponse.data;
+      console.log('ElevenLabs connecting with:', signed_url ? 'signed_url' : 'agent_id', agent_id);
 
-      try {
-        // Use agentId with per-session overrides (prompt, voice, first message)
-        await conversation.startSession({
-          agentId: agent_id,
-          connectionType: 'websocket',
-          overrides: {
-            agent: {
-              prompt: { prompt: prompt || 'You are a personal mastery coach.' },
-              firstMessage: agentFirstMsg || "Welcome. Let's begin today's coaching session.",
-            },
-            tts: {
-              voiceId: agentVoiceId || undefined,
-            },
-          },
-        });
-      } catch (connErr) {
-        console.error('ElevenLabs connection failed:', connErr);
-        // Retry without overrides as fallback
-        try {
-          await conversation.startSession({ agentId: agent_id });
-        } catch (retryErr) {
-          console.error('ElevenLabs retry also failed:', retryErr);
-        }
+      if (signed_url) {
+        await conversation.startSession({ signedUrl: signed_url });
+      } else {
+        await conversation.startSession({ agentId: agent_id });
       }
     } catch (err) {
       console.error('ElevenLabs start error:', err);
-      setIsConnecting(false);
     }
   };
 

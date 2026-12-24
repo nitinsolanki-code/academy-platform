@@ -5,9 +5,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Persistent agent ID - created once, reused with overrides
-let persistentAgentId: string | null = null;
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -17,18 +14,7 @@ serve(async (req) => {
     const {
       systemPrompt,
       firstMessage,
-      sessionType,
-      discoveryNum,
-      provider = 'anthropic',
-      model,
-      intensity = 'challenging',
-      coachingStyle = 'adaptive',
-      duration,
-      profile,
-      pastContext,
-      commitments,
       voiceId,
-      operatingModel,
     } = await req.json()
 
     const elevenLabsKey = Deno.env.get('ELEVENLABS_API_KEY')
@@ -39,122 +25,90 @@ serve(async (req) => {
       )
     }
 
-    // === Build the system prompt (shared with ai-coach) ===
-    let promptSource = 'default'
-
-    // Try to fetch the shared prompt from ai-coach
-    let sharedPrompt = systemPrompt
-    if (!sharedPrompt) {
+    // Build prompt - try to get from ai-coach, fall back to passed prompt
+    let prompt = systemPrompt
+    if (!prompt) {
       try {
         const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
         const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-        
         const aiCoachResponse = await fetch(`${supabaseUrl}/functions/v1/ai-coach`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${supabaseKey}`,
           },
-          body: JSON.stringify({
-            provider: provider || 'anthropic',
-            model: model || '',
-            buildPromptOnly: true,
-            sessionType,
-            discoveryNum,
-            intensity,
-            coachingStyle,
-            duration,
-            profile,
-            pastContext,
-            commitments,
-            operatingModel,
-          }),
+          body: JSON.stringify({ buildPromptOnly: true }),
         })
-        
         if (aiCoachResponse.ok) {
-          const aiCoachData = await aiCoachResponse.json()
-          sharedPrompt = aiCoachData.systemPrompt || aiCoachData.prompt
-          if (sharedPrompt) promptSource = 'ai-coach-shared'
+          const data = await aiCoachResponse.json()
+          prompt = data.systemPrompt || data.prompt
         }
       } catch (e) {
-        console.log('Failed to fetch shared prompt:', e.message)
+        console.log('Shared prompt fetch failed:', e.message)
       }
     }
+    if (!prompt) {
+      prompt = 'You are a personal mastery coach. Help the user explore their goals and growth.'
+    }
+    prompt += '\n\nYou are in a voice conversation. Keep responses concise and natural.'
 
-    if (!sharedPrompt) {
-      sharedPrompt = 'You are a personal mastery coach. Help the user explore their goals, values, and growth areas through thoughtful questions and reflective dialogue.'
+    const finalFirstMessage = firstMessage || "Welcome. I'm your coach. What's on your mind today?"
+
+    // Create agent - minimal config, exactly what worked before
+    const agentConfig = {
+      conversation_config: {
+        agent: {
+          prompt: { prompt },
+          first_message: finalFirstMessage,
+          language: 'en',
+        },
+        tts: {
+          voice_id: voiceId || 'pNInz6obpgDQGcFmaJgB',
+        },
+      },
+      platform_settings: { auth: { enable_auth: false } },
     }
 
-    // Add voice-specific instructions
-    sharedPrompt += '\n\nYou are speaking out loud in a voice conversation. Keep responses concise and natural — like a real coaching session. Speak in complete but short sentences.'
+    console.log('Creating agent with prompt length:', prompt.length)
 
-    const finalFirstMessage = firstMessage || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?"
-    const finalVoiceId = voiceId || 'pNInz6obpgDQGcFmaJgB' // Default: Adam
+    const createResponse = await fetch('https://api.elevenlabs.io/v1/convai/agents/create', {
+      method: 'POST',
+      headers: {
+        'xi-api-key': elevenLabsKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(agentConfig),
+    })
 
-    // === Strategy: Create persistent agent once, reuse with overrides ===
-    if (!persistentAgentId) {
-      console.log('Creating persistent ElevenLabs agent...')
-      
-      const agentConfig = {
-        name: 'academy-coach-persistent',
-        conversation_config: {
-          agent: {
-            prompt: {
-              prompt: 'You are a personal mastery coach.',
-            },
-            first_message: 'Welcome to your coaching session.',
-            language: 'en',
-          },
-          tts: {
-            voice_id: finalVoiceId,
-          },
-        },
-        platform_settings: {
-          auth: {
-            enable_auth: false,
-          },
-        },
-      }
-
-      const createResponse = await fetch('https://api.elevenlabs.io/v1/convai/agents/create', {
-        method: 'POST',
-        headers: {
-          'xi-api-key': elevenLabsKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentConfig),
-      })
-
-      if (!createResponse.ok) {
-        const errorText = await createResponse.text()
-        console.error('Agent creation failed:', createResponse.status, errorText)
-        return new Response(
-          JSON.stringify({ error: 'Failed to create ElevenLabs agent', details: errorText }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      const agentData = await createResponse.json()
-      persistentAgentId = agentData.agent_id
-      console.log('Persistent agent created:', persistentAgentId)
-
-      // Wait for agent to become available
-      await new Promise(resolve => setTimeout(resolve, 5000))
+    if (!createResponse.ok) {
+      const err = await createResponse.text()
+      console.error('Agent creation failed:', createResponse.status, err)
+      return new Response(
+        JSON.stringify({ error: 'Failed to create agent', details: err }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
-    console.log('Returning persistent agent:', persistentAgentId, 'with prompt override length:', sharedPrompt.length)
+    const agentData = await createResponse.json()
+    const agentId = agentData.agent_id
+    console.log('Agent created:', agentId)
+
+    // Get signed URL
+    const signedUrlResponse = await fetch(
+      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${agentId}`,
+      { headers: { 'xi-api-key': elevenLabsKey } }
+    )
+
+    let signedUrl = null
+    if (signedUrlResponse.ok) {
+      const signedData = await signedUrlResponse.json()
+      signedUrl = signedData.signed_url
+      console.log('Signed URL obtained, length:', signedUrl?.length)
+    }
 
     return new Response(
-      JSON.stringify({
-        agent_id: persistentAgentId,
-        // Client will use agentId + overrides instead of signed_url
-        use_overrides: true,
-        prompt: sharedPrompt,
-        firstMessage: finalFirstMessage,
-        voiceId: finalVoiceId,
-        promptSource,
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
+      JSON.stringify({ agent_id: agentId, signed_url: signedUrl }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 
   } catch (error) {
