@@ -60,7 +60,15 @@ serve(async (req) => {
 
     // Return audio as base64 for easy frontend consumption
     const audioBuffer = await response.arrayBuffer()
-    const base64Audio = btoa(String.fromCharCode(...new Uint8Array(audioBuffer)))
+    // Chunked base64 encoding to handle large audio buffers
+    const bytes = new Uint8Array(audioBuffer)
+    let binary = ''
+    const chunkSize = 8192
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const chunk = bytes.subarray(i, i + chunkSize)
+      binary += String.fromCharCode(...chunk)
+    }
+    const base64Audio = btoa(binary)
 
     return new Response(
       JSON.stringify({

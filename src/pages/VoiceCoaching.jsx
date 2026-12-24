@@ -694,7 +694,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               const response = await supabase.functions.invoke('ai-coach', {
                 body: {
                   messages: [
-                    { role: 'system', content: buildPrompt() + '\n\nYou are in a live voice conversation. Keep responses conversational and concise — 2-4 sentences max. Pause after asking a question to let the person think. Do not rush.' },
+                    { role: 'system', content: buildPrompt() + '\n\nYou are in a live voice conversation. CRITICAL RULES FOR VOICE: 1) Keep every response to 1-2 sentences MAX. 2) Ask ONE question at a time. 3) Never repeat what the person said back to them. 4) Be direct, no preambles. 5) After asking a question, STOP and do not add more.' },
                     ...messages,
                   ],
                   provider: 'openai',
@@ -719,7 +719,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               hybridProcessingRef.current = false;
               setElStatus('listening');
             }
-          }, 1500); // 1.5s silence = user is done talking
+          }, 800); // 0.8s silence = user is done talking
         }
       };
 
