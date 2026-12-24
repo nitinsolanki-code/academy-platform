@@ -721,11 +721,19 @@ Return valid JSON only.`,
             const report = JSON.parse(jsonMatch[0]);
             setSessionReport(report);
 
-            // Save report to session record
+            // Save report to session record (coaching_context, not quality_notes — that's for triple grader)
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
+              // Read existing coaching_context and merge
+              const { data: existing } = await supabase.from('coaching_sessions')
+                .select('coaching_context').eq('id', sessionId).maybeSingle();
+              const ctx = existing?.coaching_context || {};
               await supabase.from('coaching_sessions')
-                .update({ quality_notes: JSON.stringify({ ...report, source: 'ai_report' }) })
+                .update({
+                  coaching_context: { ...ctx, report: { ...report, source: 'ai_report' } },
+                  takeaways: report.commitments || [],
+                  discovery_insight: report.what_emerged || null,
+                })
                 .eq('id', sessionId).eq('user_id', user.id);
             }
           }
@@ -791,9 +799,11 @@ Return valid JSON only.`,
     await generateSummary();
     generateReport(); // AI session report (runs in background)
     // Run quality evaluation in background (doesn't block UI)
-    if (elapsedTime >= 120) evaluateSession(); // Skip evaluation for test sessions
-    if (elapsedTime >= 120) extractInsights(); // Skip insight extraction for test sessions
-    if (elapsedTime >= 120) extractDrafts(); // Dedicated post-session extraction
+    // Grade any session with 4+ transcript messages (real conversation happened)
+    const hasRealTranscript = transcriptRef.current.length >= 4;
+    if (hasRealTranscript) evaluateSession();
+    if (hasRealTranscript) extractInsights();
+    if (hasRealTranscript) extractDrafts();
   };
 
   // ElevenLabs transcript capture handled by onMessage callback in startSession

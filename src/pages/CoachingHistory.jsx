@@ -210,15 +210,31 @@ export default function CoachingHistory() {
                 {isExpanded && (
                   <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
 
-                    {/* Summary section */}
-                    {s.summary && (
-                      <div>
-                        {sectionHeader('Session Summary')}
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.7, padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                          {s.summary}
+                    {/* Session report (from coaching_context.report or quality_notes with theme) */}
+                    {(() => {
+                      const report = s.coaching_context?.report || (() => {
+                        try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; }
+                      })();
+                      return report?.theme ? (
+                        <div>
+                          {sectionHeader('Session Report')}
+                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7 }}>
+                            <div style={{ fontWeight: 500, marginBottom: 8 }}>{report.theme}</div>
+                            {report.what_emerged && <div style={{ marginBottom: 8 }}>{report.what_emerged}</div>}
+                            {report.patterns_observed && <div style={{ marginBottom: 8, color: 'var(--text-mid)' }}><strong>Patterns:</strong> {report.patterns_observed}</div>}
+                            {report.coaching_moments && <div style={{ marginBottom: 8, color: 'var(--text-mid)' }}><strong>Key moment:</strong> {report.coaching_moments}</div>}
+                            {report.suggested_practice && <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)' }}>💡 <strong>Practice:</strong> {report.suggested_practice}</div>}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      ) : s.summary ? (
+                        <div>
+                          {sectionHeader('Session Summary')}
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.7, padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                            {s.summary}
+                          </div>
+                        </div>
+                      ) : null;
+                    })()}
 
                     {/* Takeaways */}
                     {s.takeaways && Array.isArray(s.takeaways) && s.takeaways.length > 0 && (
