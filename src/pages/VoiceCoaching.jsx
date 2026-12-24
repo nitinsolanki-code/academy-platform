@@ -416,11 +416,39 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
 
-      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID);
+      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID, 'prompt length:', sessionPrompt.length);
 
-      await conversation.startSession({
+      const conv = await Conversation.startSession({
         agentId: PERSISTENT_AGENT_ID,
+        overrides: {
+          agent: {
+            prompt: { prompt: sessionPrompt },
+            firstMessage: sessionFirstMessage,
+          },
+          tts: {
+            voiceId: coachConfig?.voice_id || undefined,
+          },
+        },
+        onConnect: (props) => {
+          console.log('ElevenLabs CONNECTED', props?.conversationId || '');
+          if (props?.conversationId) conversationIdRef.current = props.conversationId;
+          elConvRef.current = conv;
+          setTimeout(() => setIsSessionActive(true), 500);
+          connectingRef.current = false;
+        },
+        onDisconnect: () => {
+          console.log('ElevenLabs DISCONNECTED');
+          connectingRef.current = false;
+          setIsSessionActive(false);
+        },
+        onError: (err) => console.error('ElevenLabs error:', err),
+        onMessage: onElMessage,
+        onModeChange: (mode) => {
+          elStatusRef.current = mode?.mode || mode;
+          setElStatus(mode?.mode || mode);
+        },
       });
+      elConvRef.current = conv;
     } catch (err) {
       console.error('ElevenLabs start error:', err);
       connectingRef.current = false;
@@ -749,8 +777,9 @@ Return ONLY valid JSON (no markdown, no backticks):
           }
         }
       } catch (e) {
-        console.error(`${prov} evaluation failed:`, e);
+        console.error(`${prov} evaluation failed:`, e.message || e);
       }
+      console.warn(`${prov} evaluation returned no result`);
       return null;
     };
 
