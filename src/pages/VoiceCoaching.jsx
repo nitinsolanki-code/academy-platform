@@ -256,6 +256,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   const startSession = async () => {
     if (provider === 'openai') {
       await startOpenAI();
+    } else if (provider === 'hybrid') {
+      await startHybrid();
     } else if (provider === 'academy') {
       await startAcademyVoice();
     } else {
@@ -549,18 +551,198 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   const speakText = (text, onDone) => {
     if (!synthRef.current) { if (onDone) onDone(); return; }
-    // Cancel any current speech
     synthRef.current.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
-    // Try to find a good voice
     const voices = synthRef.current.getVoices();
     const preferred = voices.find(v => v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Google US'));
     if (preferred) utterance.voice = preferred;
     utterance.onend = () => { if (onDone) onDone(); };
     utterance.onerror = () => { if (onDone) onDone(); };
     synthRef.current.speak(utterance);
+  };
+
+  // === Hybrid Voice (Web Speech STT + GPT-5.5 brain + ElevenLabs TTS) ===
+  const hybridAudioRef = useRef(null);
+  const hybridProcessingRef = useRef(false);
+  const hybridRecognitionRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  const userSpeakingRef = useRef(false);
+
+  const speakWithElevenLabs = async (text, onDone) => {
+    try {
+      setElStatus('speaking');
+      const { data, error } = await supabase.functions.invoke('elevenlabs-tts', {
+        body: { text, voiceId: coachConfig?.voice_id || 'JBFqnCBsd6RMkjVDRZzb' },
+      });
+      if (error || !data?.audio) { console.error('TTS error:', error); if (onDone) onDone(); return; }
+
+      // Decode base64 audio and play
+      const audioBytes = Uint8Array.from(atob(data.audio), c => c.charCodeAt(0));
+      const blob = new Blob([audioBytes], { type: 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      hybridAudioRef.current = audio;
+
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        hybridAudioRef.current = null;
+        setElStatus('listening');
+        if (onDone) onDone();
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        hybridAudioRef.current = null;
+        setElStatus('listening');
+        if (onDone) onDone();
+      };
+
+      // If user starts speaking, interrupt the coach
+      audio.play().catch(err => { console.error('Audio play error:', err); if (onDone) onDone(); });
+    } catch (err) {
+      console.error('ElevenLabs TTS error:', err);
+      setElStatus('listening');
+      if (onDone) onDone();
+    }
+  };
+
+  const interruptCoach = () => {
+    if (hybridAudioRef.current) {
+      hybridAudioRef.current.pause();
+      hybridAudioRef.current.currentTime = 0;
+      hybridAudioRef.current = null;
+      setElStatus('listening');
+    }
+    // Also cancel browser speech (Academy Voice)
+    if (synthRef.current) synthRef.current.cancel();
+  };
+
+  const startHybrid = async () => {
+    if (connectingRef.current) return;
+    connectingRef.current = true;
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) throw new Error('Speech recognition not supported');
+
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      hybridRecognitionRef.current = recognition;
+
+      setIsSessionActive(true);
+      setElStatus('speaking');
+      connectingRef.current = false;
+      console.log('Hybrid Voice started — GPT-5.5 brain + ElevenLabs TTS');
+
+      // Speak the opening message with ElevenLabs
+      const firstMsg = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+      transcriptRef.current.push({ role: 'assistant', content: firstMsg, timestamp: Date.now() });
+      await speakWithElevenLabs(firstMsg, () => {
+        // Start listening after first message plays
+        try { recognition.start(); } catch(e) {}
+      });
+
+      let finalTranscript = '';
+      let interimTimeout = null;
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let final = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            final += event.results[i][0].transcript;
+          } else {
+            interim += event.results[i][0].transcript;
+          }
+        }
+
+        if (interim) {
+          // User is speaking — interrupt coach if needed
+          if (!userSpeakingRef.current) {
+            userSpeakingRef.current = true;
+            interruptCoach();
+            setElStatus('listening');
+          }
+          // Reset silence timer on each interim result
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        }
+
+        if (final) {
+          finalTranscript += ' ' + final;
+          userSpeakingRef.current = true;
+          interruptCoach();
+
+          // Wait for silence (1.5s after last speech) before sending to coach
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = setTimeout(async () => {
+            const userText = finalTranscript.trim();
+            finalTranscript = '';
+            userSpeakingRef.current = false;
+            if (!userText || hybridProcessingRef.current) return;
+
+            console.log('Hybrid heard:', userText.substring(0, 80));
+            transcriptRef.current.push({ role: 'user', content: userText, timestamp: Date.now() });
+            hybridProcessingRef.current = true;
+            setElStatus('thinking');
+
+            try {
+              // Send conversation to GPT-5.5 via ai-coach
+              const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+              const response = await supabase.functions.invoke('ai-coach', {
+                body: {
+                  messages: [
+                    { role: 'system', content: buildPrompt() + '\n\nYou are in a live voice conversation. Keep responses conversational and concise — 2-4 sentences max. Pause after asking a question to let the person think. Do not rush.' },
+                    ...messages,
+                  ],
+                  provider: 'openai',
+                  model: 'gpt-5.5',
+                },
+              });
+
+              const coachResponse = response.data?.response;
+              if (coachResponse) {
+                console.log('Hybrid coach:', coachResponse.substring(0, 80));
+                transcriptRef.current.push({ role: 'assistant', content: coachResponse, timestamp: Date.now() });
+                // Speak with ElevenLabs, then resume listening
+                await speakWithElevenLabs(coachResponse, () => {
+                  hybridProcessingRef.current = false;
+                });
+              } else {
+                hybridProcessingRef.current = false;
+                setElStatus('listening');
+              }
+            } catch (err) {
+              console.error('Hybrid ai-coach error:', err);
+              hybridProcessingRef.current = false;
+              setElStatus('listening');
+            }
+          }, 1500); // 1.5s silence = user is done talking
+        }
+      };
+
+      recognition.onerror = (e) => {
+        console.error('Hybrid recognition error:', e.error);
+        if (e.error === 'no-speech' || e.error === 'aborted') {
+          // Auto-restart after no-speech
+          if (!hybridProcessingRef.current) {
+            setTimeout(() => { try { recognition.start(); } catch(e) {} }, 500);
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        // Auto-restart recognition if session is active
+        if (isSessionActive && !hybridProcessingRef.current) {
+          setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300);
+        }
+      };
+    } catch (err) {
+      console.error('Hybrid start error:', err);
+      connectingRef.current = false;
+    }
   };
 
   // Save session record + transcript to database
@@ -579,8 +761,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         session_status: elapsedTime < 120 ? 'test' : 'completed',
         session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
-        resolved_model: provider === 'openai' ? 'gpt-realtime-2' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
-        prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
+        resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
+        prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
           provider,
           duration: elapsedTime,
@@ -763,7 +945,12 @@ Return valid JSON only.`,
         audioElementRef.current.srcObject = null;
       }
     } else {
-      if (provider === 'academy') {
+      if (provider === 'hybrid') {
+        if (hybridRecognitionRef.current) { hybridRecognitionRef.current.stop(); hybridRecognitionRef.current = null; }
+        interruptCoach();
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        hybridProcessingRef.current = false;
+      } else if (provider === 'academy') {
         if (recognitionRef.current) { recognitionRef.current.stop(); recognitionRef.current = null; }
         if (synthRef.current) synthRef.current.cancel();
       } else {
@@ -1140,7 +1327,7 @@ Rules:
     const text = transcriptRef.current
       .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
       .join('\n\n');
-    const header = `Session: ${sessionTitle}\nDate: ${new Date().toLocaleString()}\nDuration: ${formatTime(elapsedTime)}\nProvider: ${provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}\n\n---\n\n`;
+    const header = `Session: ${sessionTitle}\nDate: ${new Date().toLocaleString()}\nDuration: ${formatTime(elapsedTime)}\nProvider: ${provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}\n\n---\n\n`;
     navigator.clipboard.writeText(header + text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -1166,7 +1353,7 @@ Rules:
             fontSize: '1.1rem', fontWeight: 300, color: 'var(--text)',
             marginBottom: 8, textAlign: 'center',
           }}>
-            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
+            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}
           </div>
 
           <div style={{
@@ -1550,7 +1737,7 @@ Rules:
 
         {isSessionActive && (
           <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32 }}>
-            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : 'ElevenLabs'}
+            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}
           </div>
         )}
 

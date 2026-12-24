@@ -450,14 +450,15 @@ export default function CoachingToday() {
               }}>
                 <span style={{ fontSize: '1.1rem' }}>🎙</span> Voice · ElevenLabs
               </button>
-              <button onClick={() => startSession(pendingDuration, 'academy')} style={{
+              <button onClick={() => startSession(pendingDuration, 'hybrid')} style={{
                 padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
                 letterSpacing: '1.5px', textTransform: 'uppercase',
                 background: 'var(--bg)', color: 'var(--text)',
                 border: 'none', cursor: 'pointer', borderRadius: 4,
                 display: 'flex', alignItems: 'center', gap: 8,
+                boxShadow: '0 0 0 1px rgba(74,124,89,0.3)',
               }}>
-                <span style={{ fontSize: '1.1rem' }}>🧠</span> Voice · Academy
+                <span style={{ fontSize: '1.1rem' }}>🧠</span> Voice · Hybrid
               </button>
               <button onClick={() => startSession(pendingDuration, 'text')} style={{
                 padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
