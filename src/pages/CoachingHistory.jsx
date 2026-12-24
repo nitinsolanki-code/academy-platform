@@ -79,7 +79,7 @@ export default function CoachingHistory() {
 
   const formatTime = (d) => !d ? '' : new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
-  const isTestSession = (s) => s.session_status === 'test' || (formatDuration(s.coaching_context) === '0 min' && !s.summary);
+  const isTestSession = (s) => s.session_status === 'test' || (formatDuration(s.coaching_context) === '0 min' && !s.summary) || (!s.quality_rating && !s.summary && formatDuration(s.coaching_context) !== '');
 
   const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
   const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
