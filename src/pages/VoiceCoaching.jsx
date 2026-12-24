@@ -432,7 +432,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         onConnect: (props) => {
           console.log('ElevenLabs CONNECTED', props?.conversationId || '');
           if (props?.conversationId) conversationIdRef.current = props.conversationId;
-          elConvRef.current = conv;
           setTimeout(() => setIsSessionActive(true), 500);
           connectingRef.current = false;
         },
