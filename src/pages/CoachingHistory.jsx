@@ -94,7 +94,10 @@ export default function CoachingHistory() {
 
   const dimensionLabels = {
     p: 'Personalization', d: 'Depth', c: 'Challenge', m: 'Methodology',
-    k: 'Knowledge', l: 'Listening', a: 'Adaptability', act: 'Action', con: 'Continuity', e: 'Empowerment'
+    k: 'Knowledge', l: 'Listening', a: 'Adaptability', act: 'Action', con: 'Continuity', e: 'Empowerment',
+    personalization: 'Personalization', depth: 'Depth', challenge: 'Challenge', methodology: 'Methodology',
+    knowledge: 'Knowledge', listening: 'Listening', adaptability: 'Adaptability',
+    action_orientation: 'Action', continuity: 'Continuity', empowerment: 'Empowerment'
   };
 
   const renderGradeBar = (score, max = 10) => {
@@ -331,7 +334,20 @@ export default function CoachingHistory() {
                       <div>
                         {sectionHeader('Discovery Insight')}
                         <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6 }}>
-                          {s.discovery_insight}
+                          {(() => {
+                            try {
+                              const di = typeof s.discovery_insight === 'string' && s.discovery_insight.startsWith('{') ? JSON.parse(s.discovery_insight) : null;
+                              if (di?.extracted_insights) {
+                                return di.extracted_insights.map((ins, i) => (
+                                  <div key={i} style={{ marginBottom: 8 }}>
+                                    <div>{ins.content}</div>
+                                    {ins.evidence && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontStyle: 'italic', marginTop: 4 }}>{ins.evidence}</div>}
+                                  </div>
+                                ));
+                              }
+                              return s.discovery_insight;
+                            } catch { return s.discovery_insight; }
+                          })()}
                         </div>
                       </div>
                     )}
