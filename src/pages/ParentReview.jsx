@@ -28,7 +28,7 @@ function safeUrl(url) {
 function QuestionComment({ questionId, sectionId, studentId, programId, existingComments }) {
   const [text, setText] = useState('');
   const [saved, setSaved] = useState(false);
-  const comments = (Array.isArray(existingComments) ? existingComments : []).filter(c => {
+  const comments = existingComments.filter(c => {
     try { const d = JSON.parse(c.comment); return d.questionId === questionId; } catch { return false; }
   });
 
@@ -464,7 +464,7 @@ export default function ParentReview() {
                       sectionId={selectedSection}
                       studentId={studentId}
                       programId={programId}
-                      inlineComments={[]}
+                      inlineComments={{}}
                     />
                     {activeSub.v1_sources?.length > 0 && (
                       <div style={{ marginTop: 8 }}>
@@ -495,8 +495,10 @@ export default function ParentReview() {
               {activeSub.status === 'submitted' && (
                 <div style={{ marginTop: 20, marginBottom: 16 }}>
                   <div className="eyebrow" style={{ marginBottom: 12 }}>AI Learning Coach</div>
-                  {aiFeedbackItems.length > 0 ? (
-                    aiFeedbackItems.map((fb, i) => (
+                  {(() => {
+                    const validFeedback = aiFeedbackItems.filter(fb => fb.ai_feedback && !fb.ai_feedback.includes('Unable to generate'));
+                    return validFeedback.length > 0 ? (
+                    validFeedback.map((fb, i) => (
                       <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--text-mid)', background: 'var(--bg)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                           <span style={{ fontSize: 16 }}>🤖</span>
@@ -519,7 +521,8 @@ export default function ParentReview() {
                       style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {aiLoading ? (<><div className="loading-spinner" style={{ width: 16, height: 16 }} /> Analyzing...</>) : (<>🤖 Get AI feedback</>)}
                     </button>
-                  )}
+                  );
+                  })()}
                 </div>
               )}
             </>
