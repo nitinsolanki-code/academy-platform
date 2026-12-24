@@ -651,7 +651,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       });
 
       let finalTranscript = '';
-      let interimTimeout = null;
 
       recognition.onresult = (event) => {
         let interim = '';
@@ -665,7 +664,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         }
 
         if (interim) {
-          // User is speaking — interrupt coach if needed
+          // Show what the mic is hearing in real time
+          setInterimText(finalTranscript + ' ' + interim);
           if (!userSpeakingRef.current) {
             userSpeakingRef.current = true;
             interruptCoach();
@@ -677,16 +677,20 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
         if (final) {
           finalTranscript += ' ' + final;
+          setInterimText(finalTranscript);
           userSpeakingRef.current = true;
           interruptCoach();
 
-          // Wait for silence (1.5s after last speech) before sending to coach
+          // Wait 1.5s of silence before sending — gives user time to think
           if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
           silenceTimerRef.current = setTimeout(async () => {
             const userText = finalTranscript.trim();
             finalTranscript = '';
+            setInterimText('');
             userSpeakingRef.current = false;
-            if (!userText || hybridProcessingRef.current) return;
+
+            // Skip if empty, too short (noise), or already processing
+            if (!userText || userText.length < 3 || hybridProcessingRef.current) return;
 
             console.log('Hybrid heard:', userText.substring(0, 80));
             transcriptRef.current.push({ role: 'user', content: userText, timestamp: Date.now() });
@@ -694,12 +698,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             setElStatus('thinking');
 
             try {
-              // Send conversation to GPT-5.5 via ai-coach
               const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
               const response = await supabase.functions.invoke('ai-coach', {
                 body: {
                   messages: [
-                    { role: 'system', content: buildPrompt() + '\n\nYou are in a live voice conversation. CRITICAL RULES FOR VOICE: 1) Keep every response to 1-2 sentences MAX. 2) Ask ONE question at a time. 3) Never repeat what the person said back to them. 4) Be direct, no preambles. 5) After asking a question, STOP and do not add more.' },
+                    { role: 'system', content: buildPrompt() + '\n\nYou are in a LIVE VOICE conversation. RULES: 1) Max 2 sentences. 2) One question at a time. 3) Do not repeat what the person said. 4) Be direct. 5) Stop after your question.' },
                     ...messages,
                   ],
                   provider: 'openai',
@@ -711,7 +714,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               if (coachResponse) {
                 console.log('Hybrid coach:', coachResponse.substring(0, 80));
                 transcriptRef.current.push({ role: 'assistant', content: coachResponse, timestamp: Date.now() });
-                // Speak with ElevenLabs, then resume listening
                 await speakWithElevenLabs(coachResponse, () => {
                   hybridProcessingRef.current = false;
                 });
@@ -724,7 +726,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               hybridProcessingRef.current = false;
               setElStatus('listening');
             }
-          }, 800); // 0.8s silence = user is done talking
+          }, 1500); // 1.5s silence — natural pause for thinking
         }
       };
 
@@ -1770,14 +1772,24 @@ Rules:
                 Connecting...
               </div>
             )}
-            {isSessionActive && isSpeaking && (
+            {isSessionActive && elStatus === 'speaking' && (
               <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontWeight: 400 }}>
-                Coach speaking
+                🔊 Coach speaking
               </div>
             )}
-            {isSessionActive && !isSpeaking && (
+            {isSessionActive && elStatus === 'thinking' && (
+              <div style={{ fontSize: '0.9rem', color: '#d97706', fontWeight: 400 }}>
+                ⏳ Thinking...
+              </div>
+            )}
+            {isSessionActive && elStatus === 'listening' && (
               <div style={{ fontSize: '0.9rem', color: 'var(--success)', fontWeight: 400 }}>
-                Listening...
+                🎙️ Listening...
+              </div>
+            )}
+            {isSessionActive && interimText && elStatus === 'listening' && (
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic', marginTop: 8, maxWidth: 400, textAlign: 'center' }}>
+                "{interimText.trim()}"
               </div>
             )}
           </div>
