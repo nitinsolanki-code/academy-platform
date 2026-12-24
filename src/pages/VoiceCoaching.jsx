@@ -581,7 +581,6 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
         resolved_model: provider === 'openai' ? 'gpt-realtime-2' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
         prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
-        voice_provider: provider,
         coaching_context: {
           provider,
           duration: elapsedTime,
