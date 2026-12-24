@@ -495,10 +495,8 @@ export default function ParentReview() {
               {activeSub.status === 'submitted' && (
                 <div style={{ marginTop: 20, marginBottom: 16 }}>
                   <div className="eyebrow" style={{ marginBottom: 12 }}>AI Learning Coach</div>
-                  {(() => {
-                    const validFeedback = aiFeedbackItems.filter(fb => fb.ai_feedback && !fb.ai_feedback.includes('Unable to generate'));
-                    return validFeedback.length > 0 ? (
-                    validFeedback.map((fb, i) => (
+                  {aiFeedbackItems.filter(fb => fb.ai_feedback && !fb.ai_feedback.includes('Unable to generate')).length > 0 ? (
+                    aiFeedbackItems.filter(fb => fb.ai_feedback && !fb.ai_feedback.includes('Unable to generate')).map((fb, i) => (
                       <div key={fb.id || i} className="card" style={{ padding: '16px 20px', marginBottom: 8, borderLeft: '3px solid var(--text-mid)', background: 'var(--bg)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                           <span style={{ fontSize: 16 }}>🤖</span>
@@ -521,8 +519,7 @@ export default function ParentReview() {
                       style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {aiLoading ? (<><div className="loading-spinner" style={{ width: 16, height: 16 }} /> Analyzing...</>) : (<>🤖 Get AI feedback</>)}
                     </button>
-                  );
-                  })()}
+                  )}
                 </div>
               )}
             </>
