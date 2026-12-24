@@ -424,13 +424,34 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         body: {
           systemPrompt: buildPrompt(),
           firstMessage: opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?",
-          voiceId: coachConfig?.voice_id || '',
+          sessionType,
+          discoveryNum,
+          duration,
+          provider: 'anthropic',
+          model: '',
+          intensity: coachConfig?.coaching_intensity || 'challenging',
+          coachingStyle: coachConfig?.coaching_style || 'adaptive',
+          profile: coachingProfile ? {
+            vision: coachingProfile.vision,
+            identity: coachingProfile.identity_statement,
+            northStar: coachingProfile.north_star,
+            values: coachingProfile.values,
+          } : null,
+          pastContext: pastContext || null,
+          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
+          operatingModel: operatingModel || [],
+          voiceId: '',
         },
       });
 
       console.log('ElevenLabs agent response:', JSON.stringify(agentResponse.data)?.substring(0, 500));
 
       if (agentResponse.error || agentResponse.data?.error) {
+        console.error('Agent creation failed:', agentResponse.data?.error);
+        if (agentResponse.data?.agent_id) {
+          await conversation.startSession({ agentId: agentResponse.data.agent_id });
+          return;
+        }
         throw new Error(agentResponse.data?.error || 'Failed to create agent');
       }
 
@@ -439,7 +460,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
       if (signed_url) {
         await conversation.startSession({ signedUrl: signed_url });
-      } else {
+      } else if (agent_id) {
         await conversation.startSession({ agentId: agent_id });
       }
     } catch (err) {
