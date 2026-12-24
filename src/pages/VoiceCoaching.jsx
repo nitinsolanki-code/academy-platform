@@ -666,14 +666,60 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
         if (interim) {
           // Show what the mic is hearing in real time
-          setInterimText(finalTranscript + ' ' + interim);
+          const currentText = (finalTranscript + ' ' + interim).trim();
+          setInterimText(currentText);
           if (!userSpeakingRef.current) {
             userSpeakingRef.current = true;
             interruptCoach();
             setElStatus('listening');
           }
-          // Reset silence timer on each interim result
+          // If we have interim text, set a fallback timer — some browsers never finalize
           if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+          if (currentText.length >= 3) {
+            silenceTimerRef.current = setTimeout(async () => {
+              // Use interim as final if no final result came
+              const userText = currentText;
+              finalTranscript = '';
+              setInterimText('');
+              userSpeakingRef.current = false;
+              if (!userText || hybridProcessingRef.current) return;
+
+              console.log('Hybrid heard (interim fallback):', userText.substring(0, 80));
+              transcriptRef.current.push({ role: 'user', content: userText, timestamp: Date.now() });
+              hybridProcessingRef.current = true;
+              setElStatus('thinking');
+
+              try {
+                const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+                const response = await supabase.functions.invoke('ai-coach', {
+                  body: {
+                    messages: [
+                      { role: 'system', content: buildPrompt() + '\n\nYou are in a LIVE VOICE conversation. RULES: 1) Max 2 sentences. 2) One question at a time. 3) Do not repeat what the person said. 4) Be direct. 5) Stop after your question.' },
+                      ...messages,
+                    ],
+                    provider: 'openai',
+                    model: 'gpt-5.5',
+                  },
+                });
+
+                const coachResponse = response.data?.response;
+                if (coachResponse) {
+                  console.log('Hybrid coach:', coachResponse.substring(0, 80));
+                  transcriptRef.current.push({ role: 'assistant', content: coachResponse, timestamp: Date.now() });
+                  await speakWithElevenLabs(coachResponse, () => {
+                    hybridProcessingRef.current = false;
+                  });
+                } else {
+                  hybridProcessingRef.current = false;
+                  setElStatus('listening');
+                }
+              } catch (err) {
+                console.error('Hybrid ai-coach error:', err);
+                hybridProcessingRef.current = false;
+                setElStatus('listening');
+              }
+            }, 2000); // 2s fallback for interim-only results
+          }
         }
 
         if (final) {
