@@ -57,6 +57,7 @@ export default function VoiceCoaching() {
 
   // Transcript collection
   const transcriptRef = useRef([]);
+  const connectingRef = useRef(false);
   const conversationIdRef = useRef(null);
 
   // ElevenLabs conversation hook
@@ -69,6 +70,7 @@ export default function VoiceCoaching() {
     },
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
+      connectingRef.current = false;
       setIsSessionActive(false);
     },
     onError: (error) => {
@@ -418,6 +420,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // === ElevenLabs ===
   const startElevenLabs = async () => {
+    if (connectingRef.current) {
+      console.log('ElevenLabs: connection in progress, skipping duplicate call');
+      return;
+    }
+    connectingRef.current = true;
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
@@ -442,6 +449,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       });
     } catch (err) {
       console.error('ElevenLabs start error:', err);
+      connectingRef.current = false;
     }
   };
 
