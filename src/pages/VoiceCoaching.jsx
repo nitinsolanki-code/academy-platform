@@ -718,7 +718,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
                 hybridProcessingRef.current = false;
                 setElStatus('listening');
               }
-            }, 2000); // 2s fallback for interim-only results
+            }, 3000); // 3s fallback for interim-only results
           }
         }
 
@@ -779,18 +779,23 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
       recognition.onerror = (e) => {
         console.error('Hybrid recognition error:', e.error);
-        if (e.error === 'no-speech' || e.error === 'aborted') {
-          // Auto-restart after no-speech
-          if (!hybridProcessingRef.current) {
-            setTimeout(() => { try { recognition.start(); } catch(e) {} }, 500);
+        if (e.error === 'no-speech' || e.error === 'aborted' || e.error === 'network') {
+          // Auto-restart after any recoverable error
+          if (!hybridProcessingRef.current && !hybridAudioRef.current) {
+            try { recognition.start(); } catch(e2) {
+              setTimeout(() => { try { recognition.start(); } catch(e3) {} }, 200);
+            }
           }
         }
       };
 
       recognition.onend = () => {
-        // Auto-restart recognition if session is active, but NOT while coach is speaking
+        // Auto-restart recognition immediately if session is active
         if (isSessionActive && !hybridProcessingRef.current && !hybridAudioRef.current) {
-          setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300);
+          try { recognition.start(); } catch(e) {
+            // If immediate restart fails, retry after short delay
+            setTimeout(() => { try { recognition.start(); } catch(e2) {} }, 100);
+          }
         }
       };
     } catch (err) {
