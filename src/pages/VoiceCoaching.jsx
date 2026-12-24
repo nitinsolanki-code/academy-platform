@@ -423,15 +423,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
       const conv = await Conversation.startSession({
         agentId: PERSISTENT_AGENT_ID,
-        overrides: {
-          agent: {
-            prompt: { prompt: sessionPrompt },
-            firstMessage: sessionFirstMessage,
-          },
-          tts: {
-            voiceId: coachConfig?.voice_id || undefined,
-          },
-        },
+        // overrides temporarily disabled for debugging
         onConnect: (props) => {
           console.log('ElevenLabs CONNECTED', props?.conversationId || '');
           if (props?.conversationId) conversationIdRef.current = props.conversationId;
