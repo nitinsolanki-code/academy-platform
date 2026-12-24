@@ -256,6 +256,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   const startSession = async () => {
     if (provider === 'openai') {
       await startOpenAI();
+    } else if (provider === 'academy') {
+      await startAcademyVoice();
     } else {
       await startElevenLabs();
     }
@@ -325,7 +327,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
           // Capture user transcripts
           if (msg.type === 'conversation.item.input_audio_transcription.completed' ||
-              msg.type === 'conversation.item.input_audio_transcription.done') {
+              msg.type === 'conversation.item.input_audio_transcription.done' ||
+              msg.type === 'input_audio_transcription.completed') {
             transcriptRef.current.push({
               role: 'user',
               content: msg.transcript || '',
@@ -344,7 +347,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             }
           }
           // Capture coach transcripts (correct event name from logs)
-          if (msg.type === 'response.output_audio_transcript.done') {
+          if (msg.type === 'response.output_audio_transcript.done' || msg.type === 'response.audio_transcript.done') {
             transcriptRef.current.push({
               role: 'assistant',
               content: msg.transcript || '',
@@ -454,6 +457,116 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
   };
 
+
+  // === Academy Voice (Web Speech API + ai-coach + Browser TTS) ===
+  const recognitionRef = useRef(null);
+  const synthRef = useRef(window.speechSynthesis);
+  const academyProcessingRef = useRef(false);
+
+  const startAcademyVoice = async () => {
+    if (connectingRef.current) return;
+    connectingRef.current = true;
+    try {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) throw new Error('Speech recognition not supported in this browser');
+
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      recognitionRef.current = recognition;
+
+      // Speak the first message
+      const firstMsg = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+      transcriptRef.current.push({ role: 'assistant', content: firstMsg, timestamp: Date.now() });
+      speakText(firstMsg);
+
+      recognition.onresult = async (event) => {
+        const last = event.results[event.results.length - 1];
+        if (!last.isFinal) return;
+        const userText = last[0].transcript.trim();
+        if (!userText) return;
+
+        console.log('Academy Voice heard:', userText.substring(0, 80));
+        transcriptRef.current.push({ role: 'user', content: userText, timestamp: Date.now() });
+
+        // Pause recognition while processing
+        if (academyProcessingRef.current) return;
+        academyProcessingRef.current = true;
+        recognition.stop();
+
+        try {
+          // Send to ai-coach (GPT-5.5 K_OM engine)
+          const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+          const response = await supabase.functions.invoke('ai-coach', {
+            body: {
+              messages: [{ role: 'system', content: buildPrompt() + '\nKeep responses concise — 2-3 sentences max. You are in a voice conversation.' }, ...messages],
+              provider: 'openai',
+              model: 'gpt-5.5',
+            },
+          });
+
+          const coachResponse = response.data?.response;
+          if (coachResponse) {
+            console.log('Academy Voice coach:', coachResponse.substring(0, 80));
+            transcriptRef.current.push({ role: 'assistant', content: coachResponse, timestamp: Date.now() });
+            speakText(coachResponse, () => {
+              academyProcessingRef.current = false;
+              if (isSessionActive) recognition.start();
+            });
+          } else {
+            academyProcessingRef.current = false;
+            recognition.start();
+          }
+        } catch (err) {
+          console.error('Academy Voice ai-coach error:', err);
+          academyProcessingRef.current = false;
+          recognition.start();
+        }
+      };
+
+      recognition.onerror = (e) => {
+        console.error('Academy Voice recognition error:', e.error);
+        if (e.error === 'no-speech' || e.error === 'aborted') {
+          if (isSessionActive && !academyProcessingRef.current) {
+            setTimeout(() => recognition.start(), 500);
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        // Auto-restart if session is active and not processing
+        if (isSessionActive && !academyProcessingRef.current) {
+          setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300);
+        }
+      };
+
+      recognition.start();
+      setIsSessionActive(true);
+      connectingRef.current = false;
+      console.log('Academy Voice started with K_OM prompt');
+    } catch (err) {
+      console.error('Academy Voice start error:', err);
+      connectingRef.current = false;
+    }
+  };
+
+  const speakText = (text, onDone) => {
+    if (!synthRef.current) { if (onDone) onDone(); return; }
+    // Cancel any current speech
+    synthRef.current.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+    // Try to find a good voice
+    const voices = synthRef.current.getVoices();
+    const preferred = voices.find(v => v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Google US'));
+    if (preferred) utterance.voice = preferred;
+    utterance.onend = () => { if (onDone) onDone(); };
+    utterance.onerror = () => { if (onDone) onDone(); };
+    synthRef.current.speak(utterance);
+  };
+
   // Save session record + transcript to database
   const saveTranscript = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -472,6 +585,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
         resolved_model: provider === 'openai' ? 'gpt-realtime-2' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
         prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
+        voice_provider: provider,
         coaching_context: {
           provider,
           duration: elapsedTime,
@@ -484,6 +598,22 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       });
     if (sessionError) console.error('Failed to save session:', JSON.stringify(sessionError));
     else console.log('Session record saved:', sessionId);
+
+    // Track ElevenLabs voice costs
+    if (provider === 'elevenlabs' && elapsedTime > 0) {
+      const elMinutes = Math.ceil(elapsedTime / 60);
+      const elCost = elMinutes * 0.08;
+      await supabase.from('coaching_usage').insert({
+        user_id: user.id,
+        session_id: sessionId,
+        provider: 'elevenlabs',
+        model: 'elevenlabs-flash-v2',
+        input_tokens: 0,
+        output_tokens: 0,
+        estimated_cost_usd: elCost,
+      }).catch(e => console.log('ElevenLabs cost tracking skipped:', e.message));
+      console.log('ElevenLabs cost tracked:', elMinutes, 'min, $' + elCost.toFixed(2));
+    }
 
     // 2. Save transcript messages
     if (!transcriptRef.current.length) return;
@@ -626,7 +756,12 @@ Return valid JSON only.`,
         audioElementRef.current.srcObject = null;
       }
     } else {
-      if (elConvRef.current) await elConvRef.current.endSession();
+      if (provider === 'academy') {
+        if (recognitionRef.current) { recognitionRef.current.stop(); recognitionRef.current = null; }
+        if (synthRef.current) synthRef.current.cancel();
+      } else {
+        if (elConvRef.current) await elConvRef.current.endSession();
+      }
       // Fetch full transcript from ElevenLabs API after session ends
       if (conversationIdRef.current) {
         console.log('Fetching ElevenLabs transcript for:', conversationIdRef.current);
