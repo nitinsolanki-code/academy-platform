@@ -662,32 +662,7 @@ Return valid JSON only.`,
     if (elapsedTime >= 120) extractDrafts(); // Dedicated post-session extraction
   };
 
-  // ElevenLabs: watch for transcript capture (backup)
-  const lastMessageRef = useRef(null);
-  useEffect(() => {
-    if (provider !== 'elevenlabs' || !isSessionActive) return;
-    // No-op: transcript capture handled by onMessage callback now
-    // Avoid duplicates
-    if (JSON.stringify(msg) === JSON.stringify(lastMessageRef.current)) return;
-    lastMessageRef.current = msg;
-    console.log('ElevenLabs conversation.message:', JSON.stringify(msg)?.substring(0, 300));
-    // Try to extract transcript from whatever format the message is
-    if (typeof msg === 'string') {
-      transcriptRef.current.push({ role: 'assistant', content: msg, timestamp: Date.now() });
-    } else if (msg?.message) {
-      transcriptRef.current.push({
-        role: msg.source === 'user' ? 'user' : 'assistant',
-        content: msg.message,
-        timestamp: Date.now(),
-      });
-    } else if (msg?.content) {
-      transcriptRef.current.push({
-        role: msg.role === 'user' ? 'user' : 'assistant',
-        content: msg.content,
-        timestamp: Date.now(),
-      });
-    }
-  }, [provider, isSessionActive]);
+  // ElevenLabs transcript capture handled by onMessage callback in startSession
 
     const isSpeaking = provider === 'openai' ? openaiSpeaking : (elStatus === 'speaking');
   const status = provider === 'openai'
