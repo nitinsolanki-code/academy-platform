@@ -419,11 +419,15 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
 
-      console.log('ElevenLabs connecting to published agent:', PERSISTENT_AGENT_ID, 'prompt length:', sessionPrompt.length);
+      // Update agent prompt via edge function
+      console.log('ElevenLabs: updating agent prompt, length:', sessionPrompt.length);
+      const updateResp = await supabase.functions.invoke('elevenlabs-agent', {
+        body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
+      });
+      console.log('ElevenLabs: prompt updated, connecting...');
 
       const conv = await Conversation.startSession({
         agentId: PERSISTENT_AGENT_ID,
-        // overrides temporarily disabled for debugging
         onConnect: (props) => {
           console.log('ElevenLabs CONNECTED', props?.conversationId || '');
           if (props?.conversationId) conversationIdRef.current = props.conversationId;
