@@ -130,8 +130,8 @@ export default function VoiceCoaching() {
       try {
         const { data: omData, error: omErr } = await supabase
           .from('coaching_operating_model')
-          .select('dimension, content, classification_type')
-          .eq('user_id', user.id).eq('approved', true);
+          .select('*')
+          .eq('user_id', user.id);
         if (omData && !omErr) setOperatingModel(omData);
       } catch (e) {
         console.log('Operating model load skipped:', e.message);
