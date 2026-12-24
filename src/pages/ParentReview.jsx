@@ -28,7 +28,7 @@ function safeUrl(url) {
 function QuestionComment({ questionId, sectionId, studentId, programId, existingComments }) {
   const [text, setText] = useState('');
   const [saved, setSaved] = useState(false);
-  const comments = existingComments.filter(c => {
+  const comments = (Array.isArray(existingComments) ? existingComments : []).filter(c => {
     try { const d = JSON.parse(c.comment); return d.questionId === questionId; } catch { return false; }
   });
 
@@ -464,7 +464,7 @@ export default function ParentReview() {
                       sectionId={selectedSection}
                       studentId={studentId}
                       programId={programId}
-                      inlineComments={{}}
+                      inlineComments={[]}
                     />
                     {activeSub.v1_sources?.length > 0 && (
                       <div style={{ marginTop: 8 }}>
