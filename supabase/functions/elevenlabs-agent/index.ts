@@ -56,6 +56,7 @@ serve(async (req) => {
 
     // Create agent - minimal config, exactly what worked before
     const agentConfig = {
+      name: agentName,
       conversation_config: {
         agent: {
           prompt: { prompt },
@@ -70,6 +71,7 @@ serve(async (req) => {
     }
 
     console.log('Creating agent with prompt length:', prompt.length)
+    const agentName = 'academy-' + Date.now()
 
     const createResponse = await fetch('https://api.elevenlabs.io/v1/convai/agents/create', {
       method: 'POST',
@@ -93,21 +95,11 @@ serve(async (req) => {
     const agentId = agentData.agent_id
     console.log('Agent created:', agentId)
 
-    // Get signed URL
-    const signedUrlResponse = await fetch(
-      `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${agentId}`,
-      { headers: { 'xi-api-key': elevenLabsKey } }
-    )
-
-    let signedUrl = null
-    if (signedUrlResponse.ok) {
-      const signedData = await signedUrlResponse.json()
-      signedUrl = signedData.signed_url
-      console.log('Signed URL obtained, length:', signedUrl?.length)
-    }
+    // Wait for agent to become available before returning
+    await new Promise(resolve => setTimeout(resolve, 3000))
 
     return new Response(
-      JSON.stringify({ agent_id: agentId, signed_url: signedUrl }),
+      JSON.stringify({ agent_id: agentId }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 
