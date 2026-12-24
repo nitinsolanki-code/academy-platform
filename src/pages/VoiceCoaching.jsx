@@ -20,6 +20,7 @@ export default function VoiceCoaching() {
   const [sessionId] = useState(() => crypto.randomUUID());
   const [elapsedTime, setElapsedTime] = useState(0);
   const [isSessionActive, setIsSessionActive] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [coachingProfile, setCoachingProfile] = useState(null);
   const [pastContext, setPastContext] = useState('');
   const [showSummary, setShowSummary] = useState(false);
@@ -64,10 +65,12 @@ export default function VoiceCoaching() {
     onConnect: (props) => {
       console.log('ElevenLabs connected', props?.conversationId || '');
       if (props?.conversationId) conversationIdRef.current = props.conversationId;
+      setIsConnecting(false);
       setIsSessionActive(true);
     },
     onDisconnect: () => {
       console.log('ElevenLabs disconnected');
+      setIsConnecting(false);
     },
     onError: (error) => {
       console.error('ElevenLabs error:', error);
@@ -412,6 +415,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // === ElevenLabs ===
   const startElevenLabs = async () => {
+    if (isConnecting || isSessionActive) {
+      console.log('ElevenLabs: already connecting or active, skipping');
+      return;
+    }
+    setIsConnecting(true);
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
@@ -474,6 +482,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       }
     } catch (err) {
       console.error('ElevenLabs start error:', err);
+      setIsConnecting(false);
     }
   };
 
