@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useConversation } from '@elevenlabs/react';
+import { Conversation } from '@elevenlabs/client';
 import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
@@ -60,30 +60,15 @@ export default function VoiceCoaching() {
   const connectingRef = useRef(false);
   const conversationIdRef = useRef(null);
 
-  // ElevenLabs conversation hook
-  const conversation = useConversation({
-    onConnect: (props) => {
-      console.log('ElevenLabs connected', props?.conversationId || '');
-      if (props?.conversationId) conversationIdRef.current = props.conversationId;
-      // Delay state update to let WebRTC connection stabilize before React re-renders
-      setTimeout(() => setIsSessionActive(true), 500);
-    },
-    onDisconnect: () => {
-      console.log('ElevenLabs disconnected');
-      connectingRef.current = false;
-      setIsSessionActive(false);
-    },
-    onError: (error) => {
-      console.error('ElevenLabs error:', error);
-    },
-    onMessage: (message) => {
-      // Capture transcript from ElevenLabs
-      // SDK sends: user_transcript, agent_response, or {source, message} format
+  // ElevenLabs conversation - direct client, no React hook
+  const elConvRef = useRef(null);
+  const elStatusRef = useRef('disconnected');
+  const [elStatus, setElStatus] = useState('disconnected');
+
+  const onElMessage = (message) => {
       console.log('ElevenLabs message:', JSON.stringify(message)?.substring(0, 200));
-      // Capture conversation_id if present
       if (message?.conversation_id) conversationIdRef.current = message.conversation_id;
 
-      // Format 1: user_transcript event
       if (message?.type === 'user_transcript' && message?.user_transcription_event?.user_transcript) {
         transcriptRef.current.push({
           role: 'user',
@@ -91,7 +76,6 @@ export default function VoiceCoaching() {
           timestamp: Date.now(),
         });
       }
-      // Format 2: agent_response event
       else if (message?.type === 'agent_response' && message?.agent_response_event?.agent_response) {
         transcriptRef.current.push({
           role: 'assistant',
@@ -115,8 +99,7 @@ export default function VoiceCoaching() {
           timestamp: Date.now(),
         });
       }
-    },
-  });
+  };
 
   // Load coaching profile + past sessions
   useEffect(() => {
@@ -616,7 +599,7 @@ Return valid JSON only.`,
         audioElementRef.current.srcObject = null;
       }
     } else {
-      await conversation.endSession();
+      if (elConvRef.current) await elConvRef.current.endSession();
       // Fetch full transcript from ElevenLabs API after session ends
       if (conversationIdRef.current) {
         console.log('Fetching ElevenLabs transcript for:', conversationIdRef.current);
@@ -652,11 +635,11 @@ Return valid JSON only.`,
     if (elapsedTime >= 120) extractDrafts(); // Dedicated post-session extraction
   };
 
-  // ElevenLabs: watch conversation.message for transcript capture (backup for onMessage)
+  // ElevenLabs: watch for transcript capture (backup)
   const lastMessageRef = useRef(null);
   useEffect(() => {
-    if (provider !== 'elevenlabs' || !conversation.message || !isSessionActive) return;
-    const msg = conversation.message;
+    if (provider !== 'elevenlabs' || !isSessionActive) return;
+    // No-op: transcript capture handled by onMessage callback now
     // Avoid duplicates
     if (JSON.stringify(msg) === JSON.stringify(lastMessageRef.current)) return;
     lastMessageRef.current = msg;
@@ -677,12 +660,12 @@ Return valid JSON only.`,
         timestamp: Date.now(),
       });
     }
-  }, [conversation.message, provider, isSessionActive]);
+  }, [provider, isSessionActive]);
 
-    const isSpeaking = provider === 'openai' ? openaiSpeaking : conversation.isSpeaking;
+    const isSpeaking = provider === 'openai' ? openaiSpeaking : (elStatus === 'speaking');
   const status = provider === 'openai'
     ? (isSessionActive ? 'connected' : 'disconnected')
-    : conversation.status;
+    : elStatus;
 
   const saveQuality = async () => {
     const { data: { user } } = await supabase.auth.getUser();
