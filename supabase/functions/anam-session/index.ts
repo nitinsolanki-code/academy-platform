@@ -26,7 +26,8 @@ serve(async (req) => {
       });
     }
 
-    // Create an ephemeral session token with personaConfig
+    // Create ephemeral session token with audio passthrough enabled
+    // This lets Anam provide video only while ElevenLabs handles voice
     const response = await fetch("https://api.anam.ai/v1/auth/session-token", {
       method: "POST",
       headers: {
@@ -36,6 +37,7 @@ serve(async (req) => {
       body: JSON.stringify({
         personaConfig: {
           avatarId: avatarId,
+          enableAudioPassthrough: true,
         },
       }),
     });
@@ -46,7 +48,6 @@ serve(async (req) => {
       throw new Error(`Anam API ${response.status}: ${responseText}`);
     }
 
-    // Parse and return — pass through the full response so client can find the token
     let data;
     try {
       data = JSON.parse(responseText);
@@ -54,14 +55,13 @@ serve(async (req) => {
       throw new Error(`Anam API returned non-JSON: ${responseText.substring(0, 200)}`);
     }
 
-    // Try all possible token field names
     const token = data.sessionToken || data.session_token || data.token || data.access_token;
 
-    return new Response(JSON.stringify({
-      session_token: token || null,
-      // Include full response for debugging if token not found
-      ...(token ? {} : { debug_response: data, debug_keys: Object.keys(data) }),
-    }), {
+    if (!token) {
+      throw new Error(`Anam API returned no token. Keys: ${Object.keys(data).join(', ')}. Response: ${responseText.substring(0, 300)}`);
+    }
+
+    return new Response(JSON.stringify({ session_token: token }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
