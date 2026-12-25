@@ -13,6 +13,7 @@ export default function MethodologyMap() {
   const [frameworks, setFrameworks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedSections, setExpandedSections] = useState({});
+  const [allExpanded, setAllExpanded] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -111,8 +112,38 @@ export default function MethodologyMap() {
         Expert knowledge, principles, interventions and frameworks powering each program.
       </p>
 
-      <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginBottom: 32 }}>
-        {experts.length} experts &middot; {principles.length} principles &middot; {interventions.length} interventions &middot; {frameworks.length} frameworks
+      {/* Knowledge foundation summary */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
+        {[
+          { label: 'Experts', count: experts.length },
+          { label: 'Principles', count: principles.length },
+          { label: 'Interventions', count: interventions.length },
+          { label: 'Frameworks', count: frameworks.length },
+        ].map(item => (
+          <div key={item.label} style={{ textAlign: 'center', padding: '12px 8px', borderRadius: 8, border: '1px solid var(--border)' }}>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 300 }}>{item.count}</div>
+            <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>{item.label}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginBottom: 32 }}>
+        <button onClick={() => {
+          if (allExpanded) {
+            setExpandedSections({});
+            setAllExpanded(false);
+          } else {
+            const all = {};
+            sortedSlugs.forEach(slug => {
+              ['experts', 'principles', 'interventions', 'frameworks'].forEach(type => {
+                all[`${slug}-${type}`] = true;
+              });
+            });
+            setExpandedSections(all);
+            setAllExpanded(true);
+          }
+        }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 12px', fontSize: '0.72rem', cursor: 'pointer', color: 'var(--text-mid)' }}>
+          {allExpanded ? 'Collapse all' : 'Expand all'}
+        </button>
       </div>
 
       {sortedSlugs.map(slug => {

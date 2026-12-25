@@ -213,7 +213,7 @@ export default function CoachingCosts() {
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>{data.calls} API calls</div>
                       </div>
                     </div>
-                    {Object.keys(providerTotals).length > 1 && (
+                    {data.calls > 1 && (
                       <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6, display: 'grid', gap: 2 }}>
                         {Object.entries(providerTotals).map(([key, val]) => (
                           <div key={key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-mid)' }}>

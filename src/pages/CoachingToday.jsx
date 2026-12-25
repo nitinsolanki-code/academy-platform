@@ -59,28 +59,86 @@ async function getRecommendation(userId) {
   // Check for recent completed discovery sessions to build continuity
   const { data: recentSessions } = await supabase
     .from('coaching_sessions')
-    .select('summary, focus, coaching_context, session_status, discovery_insight, commitment_made')
+    .select('summary, focus, coaching_context, session_status, discovery_insight, commitment_made, quality_notes')
     .eq('user_id', userId)
     .order('session_date', { ascending: false })
     .limit(5);
 
-  // Get last session with a usable summary (skip system artifacts and very short summaries)
+  // Get last session with a usable continuity insight
+  const isGenericOpening = (s) => {
+    if (!s) return true;
+    const lower = s.toLowerCase();
+    // Generic opening questions that aren't real insights
+    if (lower.includes("what's on your mind") || lower.includes("what are you bringing into this session")) return true;
+    if (lower.includes("let me start fresh") || lower.includes("i'd like to continue from there")) return true;
+    if (lower.includes("what has come up for you since")) return true;
+    if (lower.includes("what would you be doing or experiencing differently")) return true;
+    return false;
+  };
+
   const isUsableSummary = (s) => {
     if (!s) return false;
     const lower = s.toLowerCase();
-    // Skip summaries that are system artifacts or coach meta-commentary
     if (lower.includes('system artifact') || lower.includes('session template') || lower.includes('opening message appears')) return false;
     if (lower.includes('let me stop there') || lower.includes('i notice the opening')) return false;
     if (s.length < 30) return false;
+    if (isGenericOpening(s)) return false;
     return true;
   };
-  const lastRealSession = recentSessions?.find(s => isUsableSummary(s.summary));
-  const lastSummary = lastRealSession?.summary;
-  const lastInsight = lastRealSession?.discovery_insight;
-  const lastCommitment = lastRealSession?.commitment_made;
+
+  // Extract meaningful insight from quality_notes (grader observations)
+  const extractGraderInsight = (qualityNotes) => {
+    if (!qualityNotes) return null;
+    try {
+      const notes = typeof qualityNotes === 'string' ? JSON.parse(qualityNotes) : qualityNotes;
+      // Try each grader for observations
+      for (const grader of [notes.claude, notes.gpt, notes.gemini]) {
+        if (!grader) continue;
+        // Session effectiveness observations
+        const seObs = grader.session_effectiveness?.observations;
+        if (seObs && seObs.length > 30 && !isGenericOpening(seObs)) return seObs;
+        // Coach excellence strengths
+        const strengths = grader.coach_excellence?.strengths || grader.strengths;
+        if (Array.isArray(strengths) && strengths.length > 0) {
+          const s = typeof strengths[0] === 'string' ? strengths[0] : strengths[0]?.description || strengths[0]?.text;
+          if (s && s.length > 20) return s;
+        }
+        // Participant engagement observations
+        const peObs = grader.participant_engagement?.observations;
+        if (peObs && peObs.length > 30 && !isGenericOpening(peObs)) return peObs;
+      }
+    } catch (e) { /* graceful fallback */ }
+    return null;
+  };
+
+  // Priority: discovery_insight (if real text) → summary (if real) → grader observation
+  let bestInsight = null;
+  let lastCommitment = null;
+  for (const session of (recentSessions || [])) {
+    if (bestInsight) break;
+    // Try discovery_insight first (skip JSON blobs)
+    if (session.discovery_insight && typeof session.discovery_insight === 'string' && session.discovery_insight.length > 20 && !session.discovery_insight.startsWith('{')) {
+      bestInsight = session.discovery_insight;
+      lastCommitment = session.commitment_made;
+      break;
+    }
+    // Try summary
+    if (isUsableSummary(session.summary)) {
+      bestInsight = session.summary;
+      lastCommitment = session.commitment_made;
+      break;
+    }
+    // Try grader observations
+    const graderInsight = extractGraderInsight(session.quality_notes);
+    if (graderInsight) {
+      bestInsight = graderInsight;
+      lastCommitment = session.commitment_made;
+      break;
+    }
+  }
 
   // Build continuity context (clean markdown before using)
-  const cleanedSummary = lastSummary ? cleanSummary(lastSummary) : '';
+  const cleanedSummary = bestInsight ? cleanSummary(bestInsight) : '';
   let continuityContext = '';
   if (cleanedSummary) {
     continuityContext = cleanedSummary;
@@ -89,7 +147,7 @@ async function getRecommendation(userId) {
 
   // Build a continuation opening that references what was discussed
   const continuationOpening = cleanedSummary
-    ? `Last time, we explored some important themes. ${cleanedSummary.split('.').slice(0, 2).join('.')}. I'd like to continue from there — what has come up for you since our last conversation?`
+    ? `Last time, we explored some important themes. ${cleanedSummary.split('.').filter(s => s.trim().length > 10).slice(0, 2).join('.')}. What's on your mind today? What are you bringing into this session?`
     : 'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?';
 
   // Priority 1: First-time user with NO sessions at all → Discovery Session 1
@@ -131,7 +189,7 @@ async function getRecommendation(userId) {
       opening: continuationOpening,
       duration: '25 minutes',
       shortDuration: '5 minutes',
-      isContinuation: !!lastSummary,
+      isContinuation: !!bestInsight,
       continuityContext,
     };
   }

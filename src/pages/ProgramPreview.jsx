@@ -164,14 +164,67 @@ const PROGRAM_CONTENT = {
   },
 };
 
-const DISCOVERY_SESSIONS = [
-  { num: 1, title: 'Understanding the Participant', desc: 'Explore what transformation would look like in behavior and experience.' },
-  { num: 2, title: 'Identity & Self-Image', desc: 'Examine self-concept versus observable behavior.' },
-  { num: 3, title: 'Potential & Internal Interference', desc: 'Separate event from interpretation; identify what gets in the way.' },
-  { num: 4, title: 'Success & Failure', desc: 'How do you evaluate setbacks? What patterns emerge?' },
-  { num: 5, title: 'Personal Power & Action', desc: 'What meaningful action is being avoided and why?' },
-  { num: 6, title: 'Transformation Strategy', desc: 'Synthesize findings and agree on priorities going forward.' },
-];
+// Program-specific discovery sessions — Personal Mastery has 6 deep sessions;
+// other programs have shorter discovery aligned to their domain.
+const DISCOVERY_SESSIONS_MAP = {
+  'personal-mastery': [
+    { num: 1, title: 'Understanding the Participant', desc: 'Explore what transformation would look like in behavior and experience.' },
+    { num: 2, title: 'Identity & Self-Image', desc: 'Examine self-concept versus observable behavior.' },
+    { num: 3, title: 'Potential & Internal Interference', desc: 'Separate event from interpretation; identify what gets in the way.' },
+    { num: 4, title: 'Success & Failure', desc: 'How do you evaluate setbacks? What patterns emerge?' },
+    { num: 5, title: 'Personal Power & Action', desc: 'What meaningful action is being avoided and why?' },
+    { num: 6, title: 'Transformation Strategy', desc: 'Synthesize findings and agree on priorities going forward.' },
+  ],
+  'executive-business': [
+    { num: 1, title: 'Leadership & Decision-Making', desc: 'Explore how you approach business decisions and what drives your leadership.' },
+    { num: 2, title: 'Execution Patterns', desc: 'Identify what you prioritize, what you avoid, and where preparation becomes procrastination.' },
+    { num: 3, title: 'Growth Strategy', desc: 'Define your commercial priorities and build an execution plan.' },
+  ],
+  'dating-relationships': [
+    { num: 1, title: 'Relationship Foundations', desc: 'Explore your relationship history, patterns, and what authentic connection means to you.' },
+    { num: 2, title: 'Confidence & Vulnerability', desc: 'Examine how you show up in social and romantic contexts and what holds you back.' },
+    { num: 3, title: 'Connection Strategy', desc: 'Define what you want in a relationship and build a natural approach to pursuing it.' },
+  ],
+  'spiritual-mastery': [
+    { num: 1, title: 'Spiritual Foundations', desc: 'Explore your relationship with presence, surrender, and inner peace.' },
+    { num: 2, title: 'Practice & Integration', desc: 'Identify where spiritual principles strengthen or conflict with daily life.' },
+  ],
+  'communication-influence': [
+    { num: 1, title: 'Communication Baseline', desc: 'Explore your current communication strengths, habits, and areas for growth.' },
+    { num: 2, title: 'Influence Strategy', desc: 'Build your approach to persuasion, negotiation, and high-stakes conversations.' },
+  ],
+  'financial-entrepreneurship': [
+    { num: 1, title: 'Financial Mindset', desc: 'Explore your relationship with money, risk, and financial decision-making.' },
+    { num: 2, title: 'Entrepreneurial Strategy', desc: 'Identify opportunities and build a disciplined approach to wealth creation.' },
+  ],
+  'mental-performance': [
+    { num: 1, title: 'Performance Baseline', desc: 'Assess your current focus, composure under pressure, and flow access.' },
+    { num: 2, title: 'Performance Strategy', desc: 'Design routines and mental frameworks for consistent high performance.' },
+  ],
+  'health-vitality': [
+    { num: 1, title: 'Health Foundations', desc: 'Explore your current energy, exercise, and recovery patterns.' },
+    { num: 2, title: 'Vitality Strategy', desc: 'Build sustainable habits for long-term health and performance.' },
+  ],
+  'sales-deals': [
+    { num: 1, title: 'Sales Foundations', desc: 'Explore your approach to prospecting, negotiation, and closing.' },
+    { num: 2, title: 'Deal Strategy', desc: 'Identify your sales strengths and build a systematic approach to closing.' },
+    { num: 3, title: 'Pipeline Mastery', desc: 'Design a repeatable process from first contact to closed deal.' },
+  ],
+};
+
+// Get discovery sessions for a program, falling back to a generic set
+const getDiscoverySessions = (slug, programName, dbCount) => {
+  if (DISCOVERY_SESSIONS_MAP[slug]) return DISCOVERY_SESSIONS_MAP[slug];
+  // Fallback: generate generic sessions based on count from DB
+  const count = dbCount || 2;
+  const area = programName || slug.replace(/-/g, ' ');
+  const generic = [
+    { num: 1, title: `Understanding Your ${area}`, desc: `Explore your starting point, goals, and what transformation looks like in ${area.toLowerCase()}.` },
+    { num: 2, title: 'Patterns & Beliefs', desc: `Identify the patterns, habits, and beliefs that shape your approach to ${area.toLowerCase()}.` },
+    { num: 3, title: 'Development Strategy', desc: `Synthesize findings and agree on priorities for ${area.toLowerCase()}.` },
+  ];
+  return generic.slice(0, count);
+};
 
 export default function ProgramPreview() {
   const { slug } = useParams();
@@ -292,24 +345,29 @@ export default function ProgramPreview() {
           </div>
         </div>
         {/* Discovery Sessions */}
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="eyebrow" style={{ marginBottom: 12 }}>Discovery Sessions</div>
-          {DISCOVERY_SESSIONS.map((ds, i) => {
-            const done = discoveryProgress?.discovery_sessions_done || [];
-            const completed = done.includes(ds.num);
-            return (
-              <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < 5 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
-                <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
-                  {completed ? '✓' : ds.num}
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {(() => {
+          const sessions = getDiscoverySessions(slug, program?.name, program?.discovery_sessions);
+          return (
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="eyebrow" style={{ marginBottom: 12 }}>Discovery Sessions ({sessions.length})</div>
+              {sessions.map((ds, i) => {
+                const done = discoveryProgress?.discovery_sessions_done || [];
+                const completed = done.includes(ds.num);
+                return (
+                  <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < sessions.length - 1 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
+                      {completed ? '✓' : ds.num}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Curriculum Modules */}
         {modules.length > 0 ? (
@@ -324,11 +382,11 @@ export default function ProgramPreview() {
               </div>
             ))}
           </div>
-        ) : (
+        ) : content ? null : (
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="eyebrow" style={{ marginBottom: 8 }}>Curriculum</div>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', margin: 0, fontStyle: 'italic' }}>
-              Curriculum details available when program is activated
+              {program?.status === 'active' ? 'Curriculum is delivered through coaching sessions — your coach adapts to your progress.' : 'Curriculum details available when program is activated.'}
             </p>
           </div>
         )}
@@ -412,29 +470,34 @@ export default function ProgramPreview() {
       )}
 
       {/* Discovery Sessions */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
-          textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
-          Discovery Sessions
-        </div>
-        {DISCOVERY_SESSIONS.map((ds, i) => {
-          const done = discoveryProgress?.discovery_sessions_done || [];
-          const completed = done.includes(ds.num);
-          return (
-            <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < 5 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
-                {completed ? '✓' : ds.num}
-              </div>
-              <div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
-              </div>
+      {(() => {
+        const sessions = getDiscoverySessions(slug, content?.title, null);
+        return (
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+              textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+              Discovery Sessions ({sessions.length})
             </div>
-          );
-        })}
-      </div>
+            {sessions.map((ds, i) => {
+              const done = discoveryProgress?.discovery_sessions_done || [];
+              const completed = done.includes(ds.num);
+              return (
+                <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < sessions.length - 1 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
+                    {completed ? '✓' : ds.num}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
-      {/* Curriculum Modules */}
+      {/* Curriculum — show from DB modules, or from content weekly structure */}
       {modules.length > 0 ? (
         <div className="card" style={{ marginBottom: 16 }}>
           <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
@@ -448,17 +511,18 @@ export default function ProgramPreview() {
             </div>
           ))}
         </div>
-      ) : (
+      ) : content?.weeklyStructure ? (
         <div className="card" style={{ marginBottom: 16 }}>
           <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
             textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
-            Curriculum
+            Weekly Structure
           </div>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', margin: 0, fontStyle: 'italic' }}>
-            Curriculum details available when program is activated
+          <p style={{ fontSize: '0.85rem', lineHeight: 1.6, margin: 0 }}>{content.weeklyStructure}</p>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', margin: '8px 0 0', fontStyle: 'italic' }}>
+            Curriculum is delivered through coaching sessions — your coach adapts to your progress.
           </p>
         </div>
-      )}
+      ) : null}
 
       {/* Source Material */}
       <div className="card" style={{ marginBottom: 16 }}>
