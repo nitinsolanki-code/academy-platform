@@ -35,6 +35,7 @@ export default function VoiceCoaching() {
   const [coachConfig, setCoachConfig] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
   const [sessionMode, setSessionMode] = useState('voice'); // 'voice', 'face-to-face'
+  const [avatarIntegrated, setAvatarIntegrated] = useState(false); // true when Anam manages ElevenLabs
   const [commitments, setCommitments] = useState([]);
   const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
@@ -266,6 +267,43 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Start session — route by provider
   const startSession = async () => {
+    // In face-to-face mode with an avatar, Anam manages ElevenLabs server-side
+    // so we skip the separate ElevenLabs widget start
+    if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
+      // Update the agent prompt via edge function first
+      const PERSISTENT_AGENT_ID = 'agent_3101majy0az7evc8dw6h2vcr497d';
+      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+
+      try {
+        await supabase.functions.invoke('elevenlabs-agent', {
+          body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
+        });
+      } catch (err) {
+        console.warn('Failed to update agent prompt for face-to-face:', err);
+      }
+
+      // Start session — AvatarRenderer handles the Anam+ElevenLabs connection
+      setIsSessionActive(true);
+      setElapsedTime(0);
+      timerRef.current = setInterval(() => setElapsedTime(t => t + 1), 1000);
+
+      // Create session record
+      const sessionId = crypto.randomUUID();
+      sessionIdRef.current = sessionId;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('coaching_sessions').insert({
+          id: sessionId,
+          user_id: user.id,
+          session_type: sessionType,
+          coaching_program: activeCoach?.name || 'Personal Mastery',
+          started_at: new Date().toISOString(),
+        });
+      }
+      return;
+    }
+
     if (provider === 'openai') {
       await startOpenAI();
     } else if (provider === 'hybrid') {
@@ -919,6 +957,16 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           .eq('id', sessionId).eq('user_id', user.id);
         if (updateErr) console.error('Failed to update session summary:', JSON.stringify(updateErr));
         else console.log('Session summary saved');
+
+        // Track summarization cost
+        try {
+          await supabase.from('coaching_usage').insert({
+            user_id: user.id, session_id: sessionId,
+            provider: 'anthropic', model: 'claude-sonnet-5-6',
+            input_tokens: 0, output_tokens: 0,
+            estimated_cost_usd: 0.01, purpose: 'summarization',
+          });
+        } catch (e) { console.log('Summary cost tracking skipped:', e.message); }
       }
     } catch {
       setSummary('Session completed. Transcript saved.');
@@ -1221,7 +1269,13 @@ Return ONLY valid JSON (no markdown, no backticks):
     console.log('Claude evaluation:', claudeResult?.overall);
     console.log('Gemini evaluation:', geminiResult?.overall);
 
-    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult };
+    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult,
+      grader_status: {
+        gpt: gptResult ? 'completed' : 'failed',
+        claude: claudeResult ? 'completed' : 'failed',
+        gemini: geminiResult ? 'completed' : 'failed',
+      },
+    };
     if (gptResult || claudeResult || geminiResult) {
       const gptScore = gptResult?.overall || null;
       const claudeScore = claudeResult?.overall || null;
@@ -1268,6 +1322,23 @@ Return ONLY valid JSON (no markdown, no backticks):
           })
           .eq('id', sessionId).eq('user_id', user.id);
         console.log(`v3.0 evaluation saved: CE=${avg} PE=${scores.participant_engagement_avg} SE=${scores.session_effectiveness_avg} GPT=${gptScore} Claude=${claudeScore} Gemini=${geminiScore}`);
+
+        // Track grading costs per grader
+        const gradingCosts = [
+          gptResult && { provider: 'openai', model: 'gpt-6.2-sol', cost: 0.03 },
+          claudeResult && { provider: 'anthropic', model: 'claude-sonnet-5-6', cost: 0.02 },
+          geminiResult && { provider: 'google', model: 'gemini-4-carbon', cost: 0.01 },
+        ].filter(Boolean);
+        for (const gc of gradingCosts) {
+          try {
+            await supabase.from('coaching_usage').insert({
+              user_id: user.id, session_id: sessionId,
+              provider: gc.provider, model: gc.model,
+              input_tokens: 0, output_tokens: 0,
+              estimated_cost_usd: gc.cost, purpose: 'grading',
+            });
+          } catch (e) { console.log(`Grading cost tracking skipped (${gc.provider}):`, e.message); }
+        }
 
         // Update discovery progress if this was a real discovery session
         if (sessionType === 'discovery' && elapsedTime >= 120) {
@@ -1362,6 +1433,16 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
                 }));
                 await supabase.from('coaching_operating_model').insert(rows);
                 console.log(`Extracted ${rows.length} operating model insights`);
+
+                // Track extraction cost
+                try {
+                  await supabase.from('coaching_usage').insert({
+                    user_id: user.id, session_id: sessionId,
+                    provider: 'anthropic', model: 'claude-sonnet-5-6',
+                    input_tokens: 0, output_tokens: 0,
+                    estimated_cost_usd: 0.02, purpose: 'extraction',
+                  });
+                } catch (e) { console.log('Extraction cost tracking skipped:', e.message); }
               }
             }
           }
@@ -1900,11 +1981,27 @@ Rules:
         {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
           <AvatarRenderer
             personaId={activeCoach.avatar_id}
+            agentId="agent_3101majy0az7evc8dw6h2vcr497d"
             coachName={activeCoach.coach_name || 'Coach'}
             programName={activeCoach.name || 'Personal Mastery'}
             onReady={() => console.log('Avatar connected')}
             onError={(err) => { console.error('Avatar error:', err); }}
-            onSpeakingChange={(speaking) => {}}
+            onSpeakingChange={(speaking) => setIsSpeaking(speaking)}
+            onModeResolved={(mode) => {
+              setAvatarIntegrated(mode === 'integrated');
+              console.log('Avatar mode:', mode);
+            }}
+            onTranscriptMessage={(msg) => {
+              // Collect transcript from integrated mode for coaching history
+              if (msg?.text) {
+                transcriptRef.current = transcriptRef.current || [];
+                transcriptRef.current.push({
+                  role: msg.role,
+                  text: msg.text,
+                  timestamp: Date.now(),
+                });
+              }
+            }}
           />
         ) : (
           <div style={{

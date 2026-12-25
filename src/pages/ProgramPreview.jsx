@@ -291,6 +291,9 @@ export default function ProgramPreview() {
         'sales-deals': 'sales-deal-mastery',
         'executive-business': 'business-mastery',
         'dating-relationships': 'dating-mastery',
+        'communication-influence': 'communication',
+        'financial-entrepreneurship': 'financial-mindset',
+        'mental-performance': 'mental-performance',
       };
       const REVERSE_ALIASES = Object.fromEntries(Object.entries(CURRICULA_ALIASES).map(([k, v]) => [v, k]));
       const slugsToTry = [slug, CURRICULA_ALIASES[slug], REVERSE_ALIASES[slug]].filter(Boolean);

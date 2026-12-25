@@ -293,7 +293,7 @@ export default function CoachingHistory() {
                     {/* Quality grades breakdown */}
                     {grades && (grades.gpt || grades.claude || grades.gemini) && (
                       <div>
-                        {sectionHeader('Coaching Session Assessment v3.0')}
+                        {sectionHeader(`Coaching Session Assessment${grades.rubric_version ? ` v${grades.rubric_version}` : ''}`)}
                         <div style={{ display: 'grid', gap: 8 }}>
                           {/* Overall scores by grader */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
@@ -316,6 +316,18 @@ export default function CoachingHistory() {
                               </div>
                             )}
                           </div>
+
+                          {/* Grader status */}
+                          {grades.grader_status && (
+                            <div style={{ padding: '8px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.72rem', display: 'flex', gap: 16, color: 'var(--text-mid)' }}>
+                              {Object.entries(grades.grader_status).map(([grader, status]) => (
+                                <span key={grader} style={{ display: 'flex', alignItems: 'center', gap: 4, textTransform: 'capitalize' }}>
+                                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: status === 'completed' ? '#059669' : '#dc2626', display: 'inline-block' }} />
+                                  {grader}: {status}
+                                </span>
+                              ))}
+                            </div>
+                          )}
 
                           {/* Dimension breakdown — Coach Excellence */}
                           {(() => {

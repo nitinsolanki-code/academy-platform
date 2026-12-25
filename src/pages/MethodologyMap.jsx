@@ -55,14 +55,16 @@ export default function MethodologyMap() {
     return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
   }
 
-  // Group experts by their programs (with slug normalization)
+  // Group experts by their programs (with slug normalization + deduplication)
   const programGroups = {};
   experts.forEach(exp => {
-    const progs = exp.program_slugs || exp.programs || ['general'];
-    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
-      const slug = normalizeSlug(rawSlug);
+    const progs = exp.programs || ['general'];
+    const normalizedSlugs = [...new Set((Array.isArray(progs) ? progs : [progs]).map(normalizeSlug))];
+    normalizedSlugs.forEach(slug => {
       if (!programGroups[slug]) programGroups[slug] = [];
-      programGroups[slug].push(exp);
+      if (!programGroups[slug].some(existing => existing.id === exp.id)) {
+        programGroups[slug].push(exp);
+      }
     });
   });
 
@@ -80,34 +82,43 @@ export default function MethodologyMap() {
   };
 
   // Group principles, interventions, frameworks per program
-  // Principles use 'programs' array field, not 'program_slug'
+  // WS3: Normalize slugs AND deduplicate by id to prevent items with both legacy
+  // and canonical slugs from appearing twice under the same canonical program
   const principlesByProgram = {};
   principles.forEach(p => {
-    const progs = p.programs || (p.program_slug ? [p.program_slug] : ['general']);
-    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
-      const slug = normalizeSlug(rawSlug);
+    const progs = p.programs || ['general'];
+    // Normalize all slugs and deduplicate
+    const normalizedSlugs = [...new Set((Array.isArray(progs) ? progs : [progs]).map(normalizeSlug))];
+    normalizedSlugs.forEach(slug => {
       if (!principlesByProgram[slug]) principlesByProgram[slug] = [];
-      principlesByProgram[slug].push(p);
+      // Deduplicate by id — don't add if already present
+      if (!principlesByProgram[slug].some(existing => existing.id === p.id)) {
+        principlesByProgram[slug].push(p);
+      }
     });
   });
 
   const interventionsByProgram = {};
   interventions.forEach(i => {
-    const progs = i.programs || (i.program_slug ? [i.program_slug] : ['general']);
-    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
-      const slug = normalizeSlug(rawSlug);
+    const progs = i.programs || ['general'];
+    const normalizedSlugs = [...new Set((Array.isArray(progs) ? progs : [progs]).map(normalizeSlug))];
+    normalizedSlugs.forEach(slug => {
       if (!interventionsByProgram[slug]) interventionsByProgram[slug] = [];
-      interventionsByProgram[slug].push(i);
+      if (!interventionsByProgram[slug].some(existing => existing.id === i.id)) {
+        interventionsByProgram[slug].push(i);
+      }
     });
   });
 
   const frameworksByProgram = {};
   frameworks.forEach(f => {
-    const progs = f.program_slugs || f.programs || ['general'];
-    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
-      const slug = normalizeSlug(rawSlug);
+    const progs = f.programs || ['general'];
+    const normalizedSlugs = [...new Set((Array.isArray(progs) ? progs : [progs]).map(normalizeSlug))];
+    normalizedSlugs.forEach(slug => {
       if (!frameworksByProgram[slug]) frameworksByProgram[slug] = [];
-      frameworksByProgram[slug].push(f);
+      if (!frameworksByProgram[slug].some(existing => existing.id === f.id)) {
+        frameworksByProgram[slug].push(f);
+      }
     });
   });
 
@@ -285,7 +296,7 @@ export default function MethodologyMap() {
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                       <span style={{ fontSize: '0.85rem', fontWeight: 400, color: 'var(--text)' }}>
-                        {intv.title}
+                        {intv.name || intv.title}
                       </span>
                       {intv.barrier_type && (
                         <span style={{ fontSize: '0.62rem', padding: '2px 8px', borderRadius: 3, background: 'rgba(26,28,30,0.04)', color: 'var(--text-light)' }}>
