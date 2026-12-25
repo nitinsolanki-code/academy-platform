@@ -193,11 +193,11 @@ export default function CoachingHistory() {
                           background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
                           color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
                         }}>
-                          {grades.gpt?.overall != null && `GPT: ${grades.gpt.overall}`}
+                          {grades.gpt?.overall != null && `${grades.gpt.requested_model || 'GPT'}: ${grades.gpt.overall}`}
                           {grades.gpt?.overall != null && grades.claude?.overall != null && ' · '}
-                          {grades.claude?.overall != null && `Claude: ${grades.claude.overall}`}
+                          {grades.claude?.overall != null && `${grades.claude.requested_model || 'Claude'}: ${grades.claude.overall}`}
                           {(grades.gpt?.overall != null || grades.claude?.overall != null) && grades.gemini?.overall != null && ' · '}
-                          {grades.gemini?.overall != null && `Gemini: ${grades.gemini.overall}`}
+                          {grades.gemini?.overall != null && `${grades.gemini.requested_model || 'Gemini'}: ${grades.gemini.overall}`}
                           {grades.average != null && ` · Avg: ${grades.average}`}
                         </span>
                       )}

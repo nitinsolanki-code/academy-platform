@@ -71,20 +71,21 @@ export default function CoachingCosts() {
       // Group by 5-minute time proximity
       const ts = new Date(u.created_at).getTime();
       const existingKey = Object.keys(bySession).find(k => {
-        if (k.startsWith('session_')) return false; // only match time-based keys
+        if (k.startsWith('session_')) return false;
         const keyTs = parseInt(k);
-        return !isNaN(keyTs) && Math.abs(ts - keyTs) < 300000; // 5 minutes
+        return !isNaN(keyTs) && Math.abs(ts - keyTs) < 300000;
       });
       sid = existingKey || String(ts);
     }
-    if (!bySession[sid]) bySession[sid] = { cost: 0, calls: 0, date: u.created_at, providers: new Set(), models: new Set(), purpose: u.purpose || '' };
+    if (!bySession[sid]) bySession[sid] = { cost: 0, calls: 0, date: u.created_at, providers: new Set(), models: new Set(), purpose: u.purpose || '', breakdown: [] };
     bySession[sid].cost += parseFloat(u.estimated_cost_usd) || 0;
     bySession[sid].calls += 1;
     bySession[sid].providers.add(u.provider || 'unknown');
     if (u.model) bySession[sid].models.add(u.model);
     if (u.purpose) bySession[sid].purpose = u.purpose;
-    // Keep earliest date for the session
     if (new Date(u.created_at) < new Date(bySession[sid].date)) bySession[sid].date = u.created_at;
+    // Track per-provider costs for breakdown
+    bySession[sid].breakdown.push({ provider: u.provider || 'unknown', model: u.model || '', cost: parseFloat(u.estimated_cost_usd) || 0, purpose: u.purpose || '' });
   });
 
   // Projection
@@ -178,34 +179,53 @@ export default function CoachingCosts() {
               : 'Usage records could not be grouped into sessions. Session attribution will improve as new sessions are recorded.'}
           </div>
         ) : (
-          <div style={{ maxHeight: 400, overflow: 'auto' }}>
+          <div style={{ maxHeight: 400, overflow: 'auto', display: 'grid', gap: 8 }}>
             {Object.entries(bySession)
               .sort((a, b) => new Date(b[1].date) - new Date(a[1].date))
-              .map(([sid, data]) => (
-                <div key={sid} style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-                  padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '0.82rem',
-                }}>
-                  <div>
-                    <div style={{ fontWeight: 400 }}>
-                      {new Date(data.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      {' '}
-                      <span style={{ color: 'var(--text-mid)', fontWeight: 300 }}>
-                        {new Date(data.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                      </span>
+              .map(([sid, data]) => {
+                // Consolidate breakdown by provider
+                const providerTotals = {};
+                data.breakdown.forEach(b => {
+                  const key = b.provider + (b.model ? ` (${b.model})` : '');
+                  if (!providerTotals[key]) providerTotals[key] = { cost: 0, count: 0, purpose: b.purpose };
+                  providerTotals[key].cost += b.cost;
+                  providerTotals[key].count += 1;
+                  if (b.purpose) providerTotals[key].purpose = b.purpose;
+                });
+                return (
+                  <div key={sid} style={{
+                    padding: '12px 16px', borderRadius: 8, border: '1px solid var(--border)',
+                    background: 'var(--accent)', fontSize: '0.82rem',
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 500 }}>
+                          {new Date(data.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {' '}
+                          <span style={{ color: 'var(--text-mid)', fontWeight: 300 }}>
+                            {new Date(data.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        {data.purpose && <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2, textTransform: 'capitalize' }}>{data.purpose}</div>}
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>${data.cost.toFixed(4)}</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>{data.calls} API calls</div>
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>
-                      {Array.from(data.providers).join(', ')}
-                      {data.models.size > 0 && ` · ${Array.from(data.models).join(', ')}`}
-                      {data.purpose && ` · ${data.purpose}`}
-                    </div>
+                    {Object.keys(providerTotals).length > 1 && (
+                      <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6, display: 'grid', gap: 2 }}>
+                        {Object.entries(providerTotals).map(([key, val]) => (
+                          <div key={key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-mid)' }}>
+                            <span style={{ textTransform: 'capitalize' }}>{key}{val.purpose ? ` · ${val.purpose}` : ''}</span>
+                            <span>${val.cost.toFixed(4)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    <div style={{ fontWeight: 400 }}>${data.cost.toFixed(4)}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>{data.calls} calls</div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         )}
       </div>

@@ -205,7 +205,7 @@ async function getRecommendation(userId) {
 // Strip raw markdown artifacts from AI-generated summaries
 const cleanSummary = (text) => {
   if (!text) return '';
-  const cleaned = text
+  let cleaned = text
     .replace(/\*\*/g, '')                    // bold markers
     .replace(/^---+$/gm, '')                 // horizontal rules
     .replace(/^#+\s/gm, '')                  // heading markers
@@ -222,6 +222,40 @@ const cleanSummary = (text) => {
     .replace(/^(I (?:notice|see|detect) (?:that )?(?:this|the) (?:is|was|appears)).*$/gim, '') // AI self-commentary
     .replace(/\n{3,}/g, '\n\n')              // excessive newlines
     .trim();
+
+  // Deduplication: if same text block appears twice, keep only the first
+  if (cleaned.length > 60) {
+    const half = Math.floor(cleaned.length / 2);
+    const firstHalf = cleaned.substring(0, half).trim();
+    const secondHalf = cleaned.substring(half).trim();
+    // Check if the second half starts the same way as the first
+    if (firstHalf.length > 30 && secondHalf.startsWith(firstHalf.substring(0, 30))) {
+      cleaned = firstHalf;
+    }
+    // Also check for sentence-level duplication
+    const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 10);
+    if (sentences.length > 2) {
+      const seen = new Set();
+      const unique = [];
+      for (const s of sentences) {
+        const normalized = s.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!seen.has(normalized)) {
+          seen.add(normalized);
+          unique.push(s.trim());
+        }
+      }
+      if (unique.length < sentences.length) {
+        cleaned = unique.join(' ');
+      }
+    }
+  }
+
+  // Strip mid-sentence leading fragments
+  cleaned = cleaned.replace(/^\s*(and|but|or|that|which|where|when|so|then|also|however|moreover|furthermore|additionally)\s+/i, '');
+  // If starts with lowercase (mid-sentence fragment), capitalize it
+  if (cleaned.length > 0 && /^[a-z]/.test(cleaned)) {
+    cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
 
   // If cleaned text is empty or very short (just noise was removed), return a fallback
   if (cleaned.length < 20) return 'Continue from where you left off.';

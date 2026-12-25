@@ -211,14 +211,16 @@ export default function PeopleAccess() {
                         letterSpacing: '0.03em',
                         borderRadius: 100,
                         background: role === 'platform_owner'
-                          ? 'rgba(201, 169, 110, 0.15)'
+                          ? member._altAccount ? 'rgba(26, 28, 30, 0.06)' : 'rgba(201, 169, 110, 0.15)'
                           : 'rgba(26, 28, 30, 0.06)',
                         color: role === 'platform_owner'
-                          ? 'var(--accent)'
+                          ? member._altAccount ? 'var(--text-light)' : 'var(--accent)'
                           : 'var(--text-mid)',
                       }}
                     >
-                      {ROLE_LABELS[role] || role}
+                      {role === 'platform_owner' && member._altAccount
+                        ? 'Owner (alternate)'
+                        : (ROLE_LABELS[role] || role)}
                     </span>
                   ))}
                 </div>

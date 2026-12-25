@@ -164,12 +164,23 @@ const PROGRAM_CONTENT = {
   },
 };
 
+const DISCOVERY_SESSIONS = [
+  { num: 1, title: 'Understanding the Participant', desc: 'Explore what transformation would look like in behavior and experience.' },
+  { num: 2, title: 'Identity & Self-Image', desc: 'Examine self-concept versus observable behavior.' },
+  { num: 3, title: 'Potential & Internal Interference', desc: 'Separate event from interpretation; identify what gets in the way.' },
+  { num: 4, title: 'Success & Failure', desc: 'How do you evaluate setbacks? What patterns emerge?' },
+  { num: 5, title: 'Personal Power & Action', desc: 'What meaningful action is being avoided and why?' },
+  { num: 6, title: 'Transformation Strategy', desc: 'Synthesize findings and agree on priorities going forward.' },
+];
+
 export default function ProgramPreview() {
   const { slug } = useParams();
   const { profile } = useUser();
   const navigate = useNavigate();
   const [program, setProgram] = useState(null);
   const [experts, setExperts] = useState([]);
+  const [modules, setModules] = useState([]);
+  const [discoveryProgress, setDiscoveryProgress] = useState(null);
   const [loaded, setLoaded] = useState(false);
 
   // Map database slugs to content keys (programs table uses different slugs than knowledge library)
@@ -219,6 +230,25 @@ export default function ProgramPreview() {
         .eq('user_id', user.id)
         .contains('programs', [knowledgeSlug]);
       setExperts(exps || []);
+
+      // Load coaching modules (curriculum) for this program
+      const { data: mods } = await supabase
+        .from('coaching_modules')
+        .select('week_number, title, description, coaching_playbook')
+        .eq('user_id', user.id)
+        .eq('program_slug', slug)
+        .order('week_number');
+      setModules(mods || []);
+
+      // Load discovery progress for this program
+      const { data: progress } = await supabase
+        .from('coaching_progress')
+        .select('discovery_completed, discovery_sessions_done')
+        .eq('user_id', user.id)
+        .eq('program_slug', slug)
+        .maybeSingle();
+      setDiscoveryProgress(progress);
+
       setLoaded(true);
     };
     load();
@@ -261,8 +291,50 @@ export default function ProgramPreview() {
             <div><span style={{ color: 'var(--text-mid)' }}>Status:</span> {program.status}</div>
           </div>
         </div>
+        {/* Discovery Sessions */}
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>Discovery Sessions</div>
+          {DISCOVERY_SESSIONS.map((ds, i) => {
+            const done = discoveryProgress?.discovery_sessions_done || [];
+            const completed = done.includes(ds.num);
+            return (
+              <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < 5 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
+                <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
+                  {completed ? '✓' : ds.num}
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Curriculum Modules */}
+        {modules.length > 0 ? (
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="eyebrow" style={{ marginBottom: 12 }}>Curriculum ({modules.length} weeks)</div>
+            {modules.map((mod, i) => (
+              <div key={mod.week_number} style={{ padding: '10px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>Week {mod.week_number}: {mod.title}</span>
+                </div>
+                {mod.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 2, lineHeight: 1.4 }}>{mod.description}</div>}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="eyebrow" style={{ marginBottom: 8 }}>Curriculum</div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', margin: 0, fontStyle: 'italic' }}>
+              Curriculum details available when program is activated
+            </p>
+          </div>
+        )}
+
         {experts.length > 0 && (
-          <div className="card">
+          <div className="card" style={{ marginBottom: 16 }}>
             <div className="eyebrow" style={{ marginBottom: 12 }}>Expert Faculty ({experts.length})</div>
             {experts.map((exp, i) => (
               <div key={i} style={{ padding: '8px 0', borderBottom: i < experts.length - 1 ? '1px solid var(--border)' : 'none', fontSize: '0.82rem' }}>
@@ -336,6 +408,55 @@ export default function ProgramPreview() {
               {ex}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Discovery Sessions */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+          textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+          Discovery Sessions
+        </div>
+        {DISCOVERY_SESSIONS.map((ds, i) => {
+          const done = discoveryProgress?.discovery_sessions_done || [];
+          const completed = done.includes(ds.num);
+          return (
+            <div key={ds.num} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: i < 5 ? '1px solid var(--border)' : 'none', alignItems: 'flex-start' }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.72rem', fontWeight: 600, background: completed ? 'var(--accent)' : 'rgba(26,28,30,0.04)', color: completed ? 'white' : 'var(--text-mid)', border: completed ? 'none' : '1px solid var(--border)' }}>
+                {completed ? '✓' : ds.num}
+              </div>
+              <div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{ds.title}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', lineHeight: 1.4 }}>{ds.desc}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Curriculum Modules */}
+      {modules.length > 0 ? (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+            Curriculum ({modules.length} weeks)
+          </div>
+          {modules.map((mod, i) => (
+            <div key={mod.week_number} style={{ padding: '10px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
+              <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>Week {mod.week_number}: {mod.title}</div>
+              {mod.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 2, lineHeight: 1.4 }}>{mod.description}</div>}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
+            Curriculum
+          </div>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', margin: 0, fontStyle: 'italic' }}>
+            Curriculum details available when program is activated
+          </p>
         </div>
       )}
 

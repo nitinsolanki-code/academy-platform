@@ -80,6 +80,7 @@ export default function MyCoach() {
     if (progEdits.coach_style !== undefined) updates.coach_style = progEdits.coach_style;
     if (progEdits.coach_intensity !== undefined) updates.coach_intensity = progEdits.coach_intensity;
     if (progEdits.coach_model !== undefined) updates.coach_model = progEdits.coach_model;
+    if (progEdits.coach_voice_id !== undefined) updates.coach_voice_id = progEdits.coach_voice_id;
 
     if (Object.keys(updates).length === 0) {
       setSaving(prev => ({ ...prev, [prog.id]: false }));
@@ -217,14 +218,18 @@ export default function MyCoach() {
               </div>
               <div>
                 <label style={labelStyle}>Voice</label>
-                <div style={{ ...inputStyle, background: 'rgba(26, 28, 30, 0.02)', color: 'var(--text-mid)', fontSize: '0.78rem' }}>
-                  {prog.coach_voice_id
-                    ? prog.coach_voice_id.slice(0, 16) + '...'
-                    : 'Not configured'}
-                </div>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 4 }}>
-                  Voice selection coming soon
-                </div>
+                <select
+                  value={getField(prog.id, 'coach_voice_id', prog.coach_voice_id) || ''}
+                  onChange={e => setField(prog.id, 'coach_voice_id', e.target.value)}
+                  style={inputStyle}
+                >
+                  <option value="">Default (Rachel)</option>
+                  <option value="JBFqnCBsd6RMkjVDRZzb">Rachel — Calm, professional</option>
+                  <option value="EXAVITQu4vr4xnSDxMaL">Sarah — Warm, conversational</option>
+                  <option value="pNInz6obpgDQGcFmaJgB">Adam — Deep, authoritative</option>
+                  <option value="yoZ06aMxZJJ28mfd3POQ">Sam — Casual, friendly</option>
+                  <option value="onwK4e9ZLuTAKqWW03F9">Daniel — British, articulate</option>
+                </select>
               </div>
             </div>
 

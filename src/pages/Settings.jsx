@@ -154,25 +154,36 @@ export default function Settings() {
         </div>
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
-            Grading Models
+            Configured Grading Pipeline
           </div>
-          {graderModels ? (
-            <div style={{ display: 'grid', gap: 6 }}>
+          <div style={{ display: 'grid', gap: 4, marginBottom: 12 }}>
+            {[
+              { provider: 'OpenAI', model: 'gpt-6.2-sol' },
+              { provider: 'Anthropic', model: 'claude-sonnet-5-6' },
+              { provider: 'Google', model: 'gemini-4-carbon' },
+            ].map(g => (
+              <div key={g.provider} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', fontWeight: 300 }}>
+                <span>{g.provider}: <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.78rem' }}>{g.model}</span></span>
+                <span style={{ fontSize: '0.62rem', color: 'var(--text-light)', padding: '1px 6px', borderRadius: 3, background: 'rgba(26,28,30,0.03)' }}>Active</span>
+              </div>
+            ))}
+          </div>
+          {graderModels && (
+            <div style={{ display: 'grid', gap: 4 }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 2 }}>
+                Last Session Scores
+              </div>
               {graderModels.map(g => (
-                <div key={g.provider} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', fontWeight: 300 }}>
-                  <span>{g.provider}: <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.78rem' }}>{g.model}</span></span>
+                <div key={g.provider} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', fontWeight: 300 }}>
+                  <span>{g.provider}: <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.74rem' }}>{g.model}</span></span>
                   <span style={{ color: 'var(--text-light)', fontSize: '0.72rem' }}>
-                    {g.score ? `Last: ${g.score}/100` : 'No score'}
+                    {g.score ? `${g.score}/100` : 'No score'}
                   </span>
                 </div>
               ))}
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', marginTop: 2 }}>
+              <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 2 }}>
                 From most recent graded session
               </div>
-            </div>
-          ) : (
-            <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
-              Triple grader (OpenAI &middot; Anthropic &middot; Google)
             </div>
           )}
         </div>

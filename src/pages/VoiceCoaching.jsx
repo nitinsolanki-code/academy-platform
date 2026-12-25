@@ -1899,7 +1899,7 @@ Rules:
         {/* Session visualization — avatar or voice pulse */}
         {sessionMode === 'face-to-face' && isSessionActive ? (
           <AvatarRenderer
-            personaId={activeCoach?.avatar_id}
+            personaId={activeCoach?.avatar_id || 'default'}
             onReady={() => console.log('Avatar connected')}
             onError={(err) => { console.warn('Avatar failed, falling back to voice:', err); setSessionMode('voice'); }}
             onSpeakingChange={(speaking) => {}}
@@ -1963,7 +1963,7 @@ Rules:
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
                 {[
-                  { mode: 'face-to-face', label: 'Face-to-face', desc: 'Live interactive video', disabled: !activeCoach?.avatar_id },
+                  { mode: 'face-to-face', label: 'Face-to-face', desc: activeCoach?.avatar_id ? 'Live interactive video' : 'Experimental', disabled: false },
                   { mode: 'voice', label: 'Voice', desc: 'Natural conversation', disabled: false },
                   { mode: 'text', label: 'Text', desc: 'Written coaching', disabled: false },
                 ].map(opt => (
@@ -1989,7 +1989,7 @@ Rules:
                   >
                     <div style={{ fontSize: '0.82rem', fontWeight: 500, marginBottom: 4, color: 'var(--text)' }}>{opt.label}</div>
                     <div style={{ fontSize: '0.68rem', color: 'var(--text-mid)' }}>
-                      {opt.disabled ? 'Coming soon' : opt.desc}
+                      {opt.desc}
                     </div>
                   </button>
                 ))}
