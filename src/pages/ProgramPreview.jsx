@@ -286,12 +286,26 @@ export default function ProgramPreview() {
 
       // Load curriculum from coaching_curricula table
       // Table has: curriculum_weeks (array of {week, theme, focus}), objectives, exercises, expert_names
-      const { data: curricula } = await supabase
-        .from('coaching_curricula')
-        .select('curriculum_weeks, objectives, exercises, expert_names, outcomes')
-        .eq('user_id', user.id)
-        .eq('program_slug', slug)
-        .maybeSingle();
+      // Try canonical slug first, then known aliases (e.g. sales-deals → sales-deal-mastery)
+      const CURRICULA_ALIASES = {
+        'sales-deals': 'sales-deal-mastery',
+        'executive-business': 'business-mastery',
+        'dating-relationships': 'dating-mastery',
+      };
+      const REVERSE_ALIASES = Object.fromEntries(Object.entries(CURRICULA_ALIASES).map(([k, v]) => [v, k]));
+      const slugsToTry = [slug, CURRICULA_ALIASES[slug], REVERSE_ALIASES[slug]].filter(Boolean);
+
+      let curricula = null;
+      for (const trySlug of slugsToTry) {
+        const { data } = await supabase
+          .from('coaching_curricula')
+          .select('curriculum_weeks, objectives, exercises, expert_names, outcomes')
+          .eq('user_id', user.id)
+          .eq('program_slug', trySlug)
+          .maybeSingle();
+        if (data?.curriculum_weeks?.length) { curricula = data; break; }
+        if (data && !curricula) curricula = data;
+      }
 
       if (curricula?.curriculum_weeks?.length) {
         const weeks = curricula.curriculum_weeks.map((w, i) => ({
@@ -450,8 +464,7 @@ export default function ProgramPreview() {
       <div className="card" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: '0.9rem', lineHeight: 1.7, margin: 0 }}>{content.description}</p>
         <div style={{ marginTop: 16, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--text-mid)' }}>
-          <span>Duration: {content.duration}</span>
-          {content.weeklyStructure && <span>{content.weeklyStructure}</span>}
+          <span>Duration: {modules.length > 0 ? `${modules.length} weeks` : content.duration}</span>
         </div>
       </div>
 

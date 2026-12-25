@@ -1900,6 +1900,8 @@ Rules:
         {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
           <AvatarRenderer
             personaId={activeCoach.avatar_id}
+            coachName={activeCoach.coach_name || 'Coach'}
+            programName={activeCoach.name || 'Personal Mastery'}
             onReady={() => console.log('Avatar connected')}
             onError={(err) => { console.error('Avatar error:', err); }}
             onSpeakingChange={(speaking) => {}}

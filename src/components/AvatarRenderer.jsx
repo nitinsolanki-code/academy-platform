@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../services/supabase';
 
-export default function AvatarRenderer({ personaId, onReady, onError, onSpeakingChange }) {
+export default function AvatarRenderer({ personaId, coachName, programName, onReady, onError, onSpeakingChange }) {
   const videoRef = useRef(null);
   const clientRef = useRef(null);
-  const [status, setStatus] = useState('initializing'); // initializing, ready, speaking, listening, error
+  const [status, setStatus] = useState('initializing');
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (!personaId) return;
@@ -15,16 +16,18 @@ export default function AvatarRenderer({ personaId, onReady, onError, onSpeaking
       try {
         const { createClient } = await import('@anam-ai/js-sdk');
 
-        // Get session token from our edge function
+        // Get session token from edge function — send avatarId (current Anam API)
         const { data, error } = await supabase.functions.invoke('anam-session', {
-          body: { persona_id: personaId },
+          body: { avatarId: personaId },
         });
 
-        if (error || !data?.session_token) {
-          throw new Error(error?.message || 'Failed to get avatar session token');
+        if (error || (!data?.session_token && !data?.sessionToken)) {
+          const msg = data?.error || error?.message || 'Failed to get avatar session token';
+          throw new Error(msg);
         }
 
-        const client = createClient(data.session_token, {
+        const token = data.session_token || data.sessionToken;
+        const client = createClient(token, {
           personaId,
           disableFillerPhrases: true,
           disableIdleTimeout: true,
@@ -32,30 +35,20 @@ export default function AvatarRenderer({ personaId, onReady, onError, onSpeaking
 
         clientRef.current = client;
 
-        // Connect video stream
         if (videoRef.current) {
           client.addVideoStream(videoRef.current);
         }
 
         client.on('connectionEstablished', () => {
-          if (mounted) {
-            setStatus('ready');
-            onReady?.();
-          }
+          if (mounted) { setStatus('ready'); onReady?.(); }
         });
 
         client.on('messageSent', () => {
-          if (mounted) {
-            setStatus('speaking');
-            onSpeakingChange?.(true);
-          }
+          if (mounted) { setStatus('speaking'); onSpeakingChange?.(true); }
         });
 
         client.on('messageReceived', () => {
-          if (mounted) {
-            setStatus('listening');
-            onSpeakingChange?.(false);
-          }
+          if (mounted) { setStatus('listening'); onSpeakingChange?.(false); }
         });
 
         client.on('connectionClosed', () => {
@@ -67,6 +60,7 @@ export default function AvatarRenderer({ personaId, onReady, onError, onSpeaking
         console.error('Avatar init error:', err);
         if (mounted) {
           setStatus('error');
+          setErrorMsg(err.message || 'Avatar initialization failed');
           onError?.(err.message || 'Avatar initialization failed');
         }
       }
@@ -84,7 +78,11 @@ export default function AvatarRenderer({ personaId, onReady, onError, onSpeaking
   }, [personaId]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', maxWidth: 480, aspectRatio: '4/3', borderRadius: 16, overflow: 'hidden', background: '#1a1c1e', marginBottom: 40 }}>
+    <div style={{
+      position: 'relative', width: '100%', maxWidth: 640,
+      aspectRatio: '16/9', borderRadius: 16, overflow: 'hidden',
+      background: '#1a1c1e', marginBottom: 24,
+    }}>
       <video
         ref={videoRef}
         autoPlay
@@ -92,20 +90,55 @@ export default function AvatarRenderer({ personaId, onReady, onError, onSpeaking
         muted={false}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
+
       {status === 'initializing' && (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem' }}>
-          Connecting to your coach...
+        <div style={{
+          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center', gap: 12,
+        }}>
+          <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem' }}>
+            Connecting to your coach...
+          </div>
         </div>
       )}
+
       {status === 'error' && (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.5)', fontSize: '0.85rem', textAlign: 'center', padding: 24 }}>
-          Video unavailable — falling back to voice
+        <div style={{
+          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24,
+        }}>
+          <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem', textAlign: 'center' }}>
+            Video unavailable — voice coaching active
+          </div>
+          {errorMsg && (
+            <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.7rem', textAlign: 'center', maxWidth: 400 }}>
+              {errorMsg}
+            </div>
+          )}
         </div>
       )}
-      {/* Coach name overlay */}
-      {status === 'ready' && (
-        <div style={{ position: 'absolute', bottom: 16, left: 16, color: 'rgba(255,255,255,0.8)', fontSize: '0.75rem', fontWeight: 500 }}>
-          Face-to-face
+
+      {/* Coach identity overlay */}
+      {(status === 'ready' || status === 'speaking' || status === 'listening') && (
+        <div style={{
+          position: 'absolute', bottom: 0, left: 0, right: 0,
+          background: 'linear-gradient(transparent, rgba(0,0,0,0.6))',
+          padding: '24px 20px 16px',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end',
+        }}>
+          <div>
+            <div style={{ color: 'white', fontSize: '0.9rem', fontWeight: 500 }}>
+              {coachName || 'Coach'}
+            </div>
+            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.7rem' }}>
+              {programName || 'Face-to-face'} · {status === 'speaking' ? 'Speaking' : status === 'listening' ? 'Listening' : 'Connected'}
+            </div>
+          </div>
+          <div style={{
+            width: 10, height: 10, borderRadius: '50%',
+            background: status === 'speaking' ? '#fff' : '#4ade80',
+            animation: status === 'speaking' ? 'pulse 1s ease-in-out infinite' : 'none',
+          }} />
         </div>
       )}
     </div>

@@ -4,6 +4,19 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
+// Normalize legacy knowledge slugs to canonical coaching_programs slugs
+const SLUG_ALIASES = {
+  'business-mastery': 'executive-business',
+  'dating-mastery': 'dating-relationships',
+  'sales-deal-mastery': 'sales-deals',
+  'spiritual-development': 'spiritual-mastery',
+  'mental-performance-mastery': 'mental-performance',
+  'health-vitality-mastery': 'health-vitality',
+  'communication-mastery': 'communication-influence',
+  'financial-mastery': 'financial-entrepreneurship',
+};
+const normalizeSlug = (slug) => SLUG_ALIASES[slug] || slug;
+
 export default function MethodologyMap() {
   const navigate = useNavigate();
   const { profile } = useUser();
@@ -42,11 +55,12 @@ export default function MethodologyMap() {
     return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
   }
 
-  // Group experts by their programs
+  // Group experts by their programs (with slug normalization)
   const programGroups = {};
   experts.forEach(exp => {
     const progs = exp.program_slugs || exp.programs || ['general'];
-    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
+      const slug = normalizeSlug(rawSlug);
       if (!programGroups[slug]) programGroups[slug] = [];
       programGroups[slug].push(exp);
     });
@@ -70,7 +84,8 @@ export default function MethodologyMap() {
   const principlesByProgram = {};
   principles.forEach(p => {
     const progs = p.programs || (p.program_slug ? [p.program_slug] : ['general']);
-    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
+      const slug = normalizeSlug(rawSlug);
       if (!principlesByProgram[slug]) principlesByProgram[slug] = [];
       principlesByProgram[slug].push(p);
     });
@@ -79,7 +94,8 @@ export default function MethodologyMap() {
   const interventionsByProgram = {};
   interventions.forEach(i => {
     const progs = i.programs || (i.program_slug ? [i.program_slug] : ['general']);
-    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
+      const slug = normalizeSlug(rawSlug);
       if (!interventionsByProgram[slug]) interventionsByProgram[slug] = [];
       interventionsByProgram[slug].push(i);
     });
@@ -88,7 +104,8 @@ export default function MethodologyMap() {
   const frameworksByProgram = {};
   frameworks.forEach(f => {
     const progs = f.program_slugs || f.programs || ['general'];
-    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+    (Array.isArray(progs) ? progs : [progs]).forEach(rawSlug => {
+      const slug = normalizeSlug(rawSlug);
       if (!frameworksByProgram[slug]) frameworksByProgram[slug] = [];
       frameworksByProgram[slug].push(f);
     });
