@@ -1872,7 +1872,7 @@ Rules:
 
         {isSessionActive && (
           <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32 }}>
-            {formatTime(elapsedTime)} · Voice
+            {formatTime(elapsedTime)} · {sessionMode === 'face-to-face' ? 'Face-to-face' : 'Voice'}
           </div>
         )}
 
@@ -1897,9 +1897,9 @@ Rules:
         )}
 
         {/* Session visualization — avatar or voice pulse */}
-        {sessionMode === 'face-to-face' && isSessionActive ? (
+        {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
           <AvatarRenderer
-            personaId={activeCoach?.avatar_id || 'default'}
+            personaId={activeCoach.avatar_id}
             onReady={() => console.log('Avatar connected')}
             onError={(err) => { console.warn('Avatar failed, falling back to voice:', err); setSessionMode('voice'); }}
             onSpeakingChange={(speaking) => {}}
@@ -1941,6 +1941,11 @@ Rules:
               {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
                 <div style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 400 }}>
                   Listening
+                </div>
+              )}
+              {isSessionActive && sessionMode === 'face-to-face' && !activeCoach?.avatar_id && (
+                <div style={{ fontSize: '0.6rem', color: 'var(--text-light)', marginTop: 6 }}>
+                  Face-to-face · Voice only
                 </div>
               )}
             </div>
