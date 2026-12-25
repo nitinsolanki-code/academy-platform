@@ -80,7 +80,7 @@ export default function Home() {
 
   return (
     <Layout userName={profile?.display_name}>
-      {showTour && <WelcomeTour onDismiss={dismissTour} />}
+      {showTour && <WelcomeTour name={firstName} isParent={isParent} onComplete={dismissTour} />}
 
       <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>
         {getGreeting()}, <em>{firstName}</em>.
