@@ -32,6 +32,7 @@ export default function VoiceCoaching() {
   const [generatingReport, setGeneratingReport] = useState(false);
   const [qualitySaved, setQualitySaved] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
+  const [activeCoach, setActiveCoach] = useState(null);
   const [commitments, setCommitments] = useState([]);
   const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
@@ -114,11 +115,19 @@ export default function VoiceCoaching() {
         .eq('user_id', user.id).maybeSingle();
       setCoachingProfile(profileData);
 
-      // Load coaching config
+      // Load coaching config (legacy)
       const { data: configData } = await supabase
         .from('coaching_config').select('*')
         .eq('user_id', user.id).maybeSingle();
       if (configData) setCoachConfig(configData);
+
+      // Load active coach from coaching_programs
+      const { data: coachData } = await supabase
+        .from('coaching_programs')
+        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name')
+        .eq('user_id', user.id).eq('status', 'active')
+        .limit(1).maybeSingle();
+      if (coachData) setActiveCoach(coachData);
 
       // Load active commitments
       const { data: commitData } = await supabase
@@ -1861,13 +1870,33 @@ Rules:
 
         {isSessionActive && (
           <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', marginBottom: 32 }}>
-            {formatTime(elapsedTime)} · {provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}
+            {formatTime(elapsedTime)} · Voice
+          </div>
+        )}
+
+        {/* Coach identity */}
+        {!isSessionActive && activeCoach && (
+          <div style={{ textAlign: 'center', marginBottom: 24 }}>
+            <div style={{
+              width: 80, height: 80, borderRadius: '50%', margin: '0 auto 12px',
+              background: 'linear-gradient(135deg, var(--accent) 0%, rgba(201,169,110,0.6) 100%)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.8rem', fontFamily: 'var(--font-serif)', color: 'white', fontWeight: 300,
+            }}>
+              {(activeCoach.coach_name || 'J')[0]}
+            </div>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontWeight: 400, marginBottom: 4 }}>
+              {activeCoach.coach_name || 'Your Coach'}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)', textTransform: 'capitalize' }}>
+              {activeCoach.coach_style || 'Adaptive'} · {activeCoach.coach_intensity || 'Challenging'}
+            </div>
           </div>
         )}
 
         {/* Voice visualization */}
         <div style={{
-          width: 200, height: 200, borderRadius: '50%',
+          width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           marginBottom: 40, transition: 'all 0.3s ease',
           background: isSessionActive
@@ -1880,37 +1909,39 @@ Rules:
         }}>
           <div style={{ textAlign: 'center' }}>
             {!isSessionActive && status !== 'connecting' && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                Ready to begin
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+                Ready
               </div>
             )}
             {status === 'connecting' && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
                 Connecting...
               </div>
             )}
-            {isSessionActive && elStatus === 'speaking' && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontWeight: 400 }}>
-                🔊 Coach speaking
+            {isSessionActive && isSpeaking && (
+              <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 400 }}>
+                {activeCoach?.coach_name || 'Coach'} speaking
               </div>
             )}
             {isSessionActive && elStatus === 'thinking' && (
-              <div style={{ fontSize: '0.9rem', color: '#d97706', fontWeight: 400 }}>
-                ⏳ Thinking...
+              <div style={{ fontSize: '0.85rem', color: '#d97706', fontWeight: 400 }}>
+                Thinking...
               </div>
             )}
-            {isSessionActive && elStatus === 'listening' && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--success)', fontWeight: 400 }}>
-                🎙️ Listening...
-              </div>
-            )}
-            {isSessionActive && interimText && elStatus === 'listening' && (
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic', marginTop: 8, maxWidth: 400, textAlign: 'center' }}>
-                "{interimText.trim()}"
+            {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
+              <div style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 400 }}>
+                Listening
               </div>
             )}
           </div>
         </div>
+
+        {/* Interim transcript */}
+        {isSessionActive && interimText && !isSpeaking && (
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic', marginBottom: 24, maxWidth: 400, textAlign: 'center' }}>
+            "{interimText.trim()}"
+          </div>
+        )}
 
         {/* Controls */}
         <div style={{ display: 'flex', gap: 16 }}>
