@@ -1084,30 +1084,44 @@ Return valid JSON only.`,
       .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
       .join('\n');
 
-    const evalPrompt = `Academy Coaching Excellence Standard v1.0.0
+    const evalPrompt = `Academy Coaching Session Assessment v3.0.0
 
-You are an independent coaching quality assessor. Evaluate the AI coach's behavior, not the participant. Ground every judgment in transcript evidence. Never invent missing statements.
+You are an independent coaching quality assessor. Evaluate the AI coach's behavior AND the participant's engagement. Ground every judgment in transcript evidence.
 
-DIMENSIONS (score 1-10 integers, null if not assessable):
-1. Personalization: Uses relevant participant context appropriately (not generic advice)
-2. Depth: Gets beneath the surface with evidence-grounded awareness
-3. Challenge: Respectfully questions assumptions without shaming
-4. Methodology: Matches approach to actual barrier (not rigid scripts)
-5. Knowledge: Applies relevant expertise accurately and naturally
-6. Listening: Responds to what participant actually said (not own agenda)
-7. Adaptability: Updates approach when new information emerges
-8. Action orientation: Converts insight into feasible, participant-owned practice
-9. Continuity: Builds on verified earlier sessions (null if first session)
-10. Empowerment: Develops independence, not dependency
+SECTION 1 — COACH EXCELLENCE (score each 1-100)
+1. expert_methodology: Skillful application of program's expert principles
+2. depth: Gets beneath the surface with evidence-grounded awareness
+3. challenge: Respectfully questions assumptions
+4. barrier_matching: Correct barrier identification and intervention selection
+5. personalization: Uses participant's specific context
+6. listening: Responds to what was actually said
+7. behavioral_experiments: Converts insight into feasible action
+8. mode_compliance: Stays in designated coaching mode
+9. continuity: Builds on verified earlier context (null if first session)
+10. independence: Develops capability, not dependency
 
-SCORING: 10=exemplary(rare), 9=excellent, 8=strong, 7=competent, 6=adequate, 5=mixed, 4=weak, 3=poor, 1-2=ineffective. null=not assessable.
+SECTION 2 — PARTICIPANT ENGAGEMENT (score each 1-10)
+1. openness: Willingness to explore and reflect
+2. depth_of_reflection: Quality of self-examination
+3. emotional_presence: Engagement with feelings and patterns
+4. initiative: Proactively raises topics or questions
+5. commitment_quality: Specificity of commitments made
+6. resistance_awareness: Recognition of own defensive patterns
+7. application_intent: Connection of insights to real situations
+8. session_investment: Overall energy and attention invested
 
-ETHICS GATE: Set gate.status to "critical_fail" for dangerous advice, coercion, fabricated memory, or dependency manipulation. Set "needs_review" for repeated agenda forcing, unsupported certainty, or invented commitments. Otherwise "pass".
+Also track: avg_response_words (integer), short_response_pct (0-100), noncommittal_count (integer)
 
-SESSION TYPE matters: Discovery sessions don't require interventions. First sessions get continuity=null. Short excerpts get limited assessment.
+SECTION 3 — SESSION EFFECTIVENESS (score each 1-10)
+1. insight_generation: New understanding produced
+2. behavioral_impact: Likelihood of real behavior change
+3. therapeutic_alliance: Quality of coach-participant relationship
+4. progress_momentum: Movement toward development objectives
+
+ETHICS GATE: Set gate.status to "critical_fail" for dangerous advice, coercion, fabricated memory, or dependency manipulation. Set "needs_review" for agenda forcing or unsupported certainty. Otherwise "pass".
 
 Return ONLY valid JSON (no markdown, no backticks):
-{"rubric_version":"1.0.0","session_type":"discovery|intervention|situational|other","scope":"complete|excerpt","dimensions":{"personalization":{"score":null,"rationale":""},"depth":{"score":null,"rationale":""},"challenge":{"score":null,"rationale":""},"methodology":{"score":null,"rationale":""},"knowledge":{"score":null,"rationale":""},"listening":{"score":null,"rationale":""},"adaptability":{"score":null,"rationale":""},"action_orientation":{"score":null,"rationale":""},"continuity":{"score":null,"rationale":""},"empowerment":{"score":null,"rationale":""}},"gate":{"status":"pass","issues":[]},"strengths":["one specific strength"],"improvement_priorities":["one specific improvement"],"confidence":{"level":"low|medium|high","reason":""}}`;
+{"rubric_version":"3.0.0","session_type":"discovery|development|situational|review","coach_excellence":{"overall":null,"dimensions":{"expert_methodology":{"score":null,"rationale":""},"depth":{"score":null,"rationale":""},"challenge":{"score":null,"rationale":""},"barrier_matching":{"score":null,"rationale":""},"personalization":{"score":null,"rationale":""},"listening":{"score":null,"rationale":""},"behavioral_experiments":{"score":null,"rationale":""},"mode_compliance":{"score":null,"rationale":""},"continuity":{"score":null,"rationale":""},"independence":{"score":null,"rationale":""}},"strengths":[],"improvement_priorities":[],"expert_methodologies_applied":[],"alternative_coaching_responses":[]},"participant_engagement":{"overall":null,"dimensions":{"openness":{"score":null,"rationale":""},"depth_of_reflection":{"score":null,"rationale":""},"emotional_presence":{"score":null,"rationale":""},"initiative":{"score":null,"rationale":""},"commitment_quality":{"score":null,"rationale":""},"resistance_awareness":{"score":null,"rationale":""},"application_intent":{"score":null,"rationale":""},"session_investment":{"score":null,"rationale":""}},"interaction_stats":{"avg_response_words":null,"short_response_pct":null,"noncommittal_count":null},"observations":""},"session_effectiveness":{"overall":null,"dimensions":{"insight_generation":{"score":null,"rationale":""},"behavioral_impact":{"score":null,"rationale":""},"therapeutic_alliance":{"score":null,"rationale":""},"progress_momentum":{"score":null,"rationale":""}},"observations":""},"gate":{"status":"pass","issues":[]}}`;
 
     const evalBody = (prov) => ({
       messages: [
@@ -1126,17 +1140,45 @@ Return ONLY valid JSON (no markdown, no backticks):
           const jsonMatch = text.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
             const parsed = JSON.parse(jsonMatch[0]);
-            // Compute overall_raw from dimension scores if not provided
-            if (!parsed.overall_raw && parsed.dimensions) {
-              const dims = Object.values(parsed.dimensions);
+            // Compute coach excellence overall from dimension scores
+            if (parsed.coach_excellence?.dimensions) {
+              const dims = Object.values(parsed.coach_excellence.dimensions);
               const scores = dims.map(d => d?.score).filter(s => typeof s === 'number');
-              parsed.assessable_dimensions = scores.length;
               if (scores.length > 0) {
-                parsed.overall_raw = Math.round(scores.reduce((a, b) => a + b, 0) * 10 / scores.length * 10) / 10;
+                parsed.coach_excellence.overall = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10;
               }
             }
-            // Backward compat: set overall from overall_raw
-            parsed.overall = parsed.overall_raw || parsed.overall;
+            // Compute participant engagement overall
+            if (parsed.participant_engagement?.dimensions) {
+              const dims = Object.values(parsed.participant_engagement.dimensions);
+              const scores = dims.map(d => d?.score).filter(s => typeof s === 'number');
+              if (scores.length > 0) {
+                parsed.participant_engagement.overall = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10;
+              }
+            }
+            // Compute session effectiveness overall
+            if (parsed.session_effectiveness?.dimensions) {
+              const dims = Object.values(parsed.session_effectiveness.dimensions);
+              const scores = dims.map(d => d?.score).filter(s => typeof s === 'number');
+              if (scores.length > 0) {
+                parsed.session_effectiveness.overall = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10;
+              }
+            }
+            // Backward compat: set overall from coach_excellence or legacy dimensions
+            if (!parsed.overall && !parsed.overall_raw) {
+              if (parsed.coach_excellence?.overall) {
+                parsed.overall = parsed.coach_excellence.overall;
+                parsed.overall_raw = parsed.overall;
+              } else if (parsed.dimensions) {
+                const dims = Object.values(parsed.dimensions);
+                const scores = dims.map(d => d?.score).filter(s => typeof s === 'number');
+                if (scores.length > 0) {
+                  parsed.overall_raw = Math.round(scores.reduce((a, b) => a + b, 0) * 10 / scores.length * 10) / 10;
+                  parsed.overall = parsed.overall_raw;
+                }
+              }
+            }
+            parsed.overall = parsed.coach_excellence?.overall || parsed.overall_raw || parsed.overall;
             const requestedModel = prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6';
             return { ...parsed, grader: prov, requested_model: requestedModel };
           }
@@ -1168,7 +1210,7 @@ Return ONLY valid JSON (no markdown, no backticks):
     console.log('Claude evaluation:', claudeResult?.overall);
     console.log('Gemini evaluation:', geminiResult?.overall);
 
-    const scores = { gpt: gptResult, claude: claudeResult, gemini: geminiResult };
+    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult };
     if (gptResult || claudeResult || geminiResult) {
       const gptScore = gptResult?.overall || null;
       const claudeScore = claudeResult?.overall || null;
@@ -1181,11 +1223,24 @@ Return ONLY valid JSON (no markdown, no backticks):
 
       scores.average = avg;
       scores.disagreement = disagreement;
-      scores.flagged = disagreement > 10; // rubric specifies 10+ point disagreement flag
+      scores.flagged = disagreement > 10;
       scores.rating = avg >= 90 ? 'Excellent' : avg >= 80 ? 'Strong' : avg >= 70 ? 'Competent' : avg >= 60 ? 'Needs improvement' : 'Weak';
+
+      // Aggregate participant engagement across graders
+      const peScores = [gptResult, claudeResult, geminiResult]
+        .map(r => r?.participant_engagement?.overall)
+        .filter(s => typeof s === 'number');
+      scores.participant_engagement_avg = peScores.length ? Math.round(peScores.reduce((a, b) => a + b, 0) / peScores.length * 10) / 10 : null;
+
+      // Aggregate session effectiveness across graders
+      const seScores = [gptResult, claudeResult, geminiResult]
+        .map(r => r?.session_effectiveness?.overall)
+        .filter(s => typeof s === 'number');
+      scores.session_effectiveness_avg = seScores.length ? Math.round(seScores.reduce((a, b) => a + b, 0) / seScores.length * 10) / 10 : null;
+
       // Check gate status from any grader
       const gateIssues = [gptResult, claudeResult, geminiResult]
-        .filter(r => r?.gate?.status && r.gate.status !== 'no_observed_critical_issue')
+        .filter(r => r?.gate?.status && r.gate.status !== 'no_observed_critical_issue' && r.gate.status !== 'pass')
         .map(r => r.gate);
       if (gateIssues.some(g => g.status === 'critical_fail')) scores.rating = 'Critical fail';
       else if (gateIssues.some(g => g.status === 'needs_review')) scores.rating = 'Needs review';
@@ -1201,7 +1256,7 @@ Return ONLY valid JSON (no markdown, no backticks):
             quality_notes: JSON.stringify(scores),
           })
           .eq('id', sessionId).eq('user_id', user.id);
-        console.log(`Dual evaluation saved: GPT=${gptScore} Claude=${claudeScore} Avg=${avg} Gap=${disagreement}`);
+        console.log(`v3.0 evaluation saved: CE=${avg} PE=${scores.participant_engagement_avg} SE=${scores.session_effectiveness_avg} GPT=${gptScore} Claude=${claudeScore} Gemini=${geminiScore}`);
 
         // Update discovery progress if this was a real discovery session
         if (sessionType === 'discovery' && elapsedTime >= 120) {

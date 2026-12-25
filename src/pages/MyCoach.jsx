@@ -4,8 +4,19 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
-const STYLES = ['Adaptive', 'Transformational', 'Performance', 'Spiritual', 'Executive', 'Relationship'];
-const INTENSITIES = ['Gentle', 'Balanced', 'Challenging'];
+const STYLES = [
+  { value: 'adaptive', label: 'Adaptive' },
+  { value: 'transformational', label: 'Transformational' },
+  { value: 'performance', label: 'Performance' },
+  { value: 'spiritual', label: 'Spiritual' },
+  { value: 'executive', label: 'Executive' },
+  { value: 'relationship', label: 'Relationship' },
+];
+const INTENSITIES = [
+  { value: 'gentle', label: 'Gentle' },
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'challenging', label: 'Challenging' },
+];
 const MODELS = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
   { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
@@ -177,21 +188,21 @@ export default function MyCoach() {
               <div>
                 <label style={labelStyle}>Style</label>
                 <select
-                  value={getField(prog.id, 'coach_style', prog.coach_style) || 'Adaptive'}
+                  value={(getField(prog.id, 'coach_style', prog.coach_style) || 'adaptive').toLowerCase()}
                   onChange={e => setField(prog.id, 'coach_style', e.target.value)}
                   style={inputStyle}
                 >
-                  {STYLES.map(s => <option key={s} value={s}>{s}</option>)}
+                  {STYLES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
               </div>
               <div>
                 <label style={labelStyle}>Intensity</label>
                 <select
-                  value={getField(prog.id, 'coach_intensity', prog.coach_intensity) || 'Balanced'}
+                  value={(getField(prog.id, 'coach_intensity', prog.coach_intensity) || 'balanced').toLowerCase()}
                   onChange={e => setField(prog.id, 'coach_intensity', e.target.value)}
                   style={inputStyle}
                 >
-                  {INTENSITIES.map(i => <option key={i} value={i}>{i}</option>)}
+                  {INTENSITIES.map(i => <option key={i.value} value={i.value}>{i.label}</option>)}
                 </select>
               </div>
               <div>

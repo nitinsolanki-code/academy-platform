@@ -190,6 +190,18 @@ export default function CoachingHistory() {
                           {grades.average != null && ` · Avg: ${grades.average}`}
                         </span>
                       )}
+                      {/* PE/SE badges */}
+                      {grades && (() => {
+                        const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
+                        const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
+                        return (pe?.overall || se?.overall) ? (
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-mid)' }}>
+                            {pe?.overall != null && `PE: ${pe.overall}/10`}
+                            {pe?.overall != null && se?.overall != null && ' · '}
+                            {se?.overall != null && `SE: ${se.overall}/10`}
+                          </span>
+                        ) : null;
+                      })()}
                       {s.quality_rating && !grades && (
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
                           Quality: {s.quality_rating * 20}/100
@@ -257,25 +269,25 @@ export default function CoachingHistory() {
                     {/* Quality grades breakdown */}
                     {grades && (grades.gpt || grades.claude || grades.gemini) && (
                       <div>
-                        {sectionHeader('Quality Assessment')}
+                        {sectionHeader('Coaching Session Assessment v3.0')}
                         <div style={{ display: 'grid', gap: 8 }}>
                           {/* Overall scores by grader */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                             {grades.gpt?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>GPT-5.5</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gpt?.requested_model || 'GPT'}</div>
                                 {renderGradeBar(grades.gpt.overall, 100)}
                               </div>
                             )}
                             {grades.claude?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>Claude</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.claude?.requested_model || 'Claude'}</div>
                                 {renderGradeBar(grades.claude.overall, 100)}
                               </div>
                             )}
                             {grades.gemini?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>Gemini</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gemini?.requested_model || 'Gemini'}</div>
                                 {renderGradeBar(grades.gemini.overall, 100)}
                               </div>
                             )}
@@ -308,6 +320,73 @@ export default function CoachingHistory() {
                         </div>
                       </div>
                     )}
+
+                    {/* Participant Engagement */}
+                    {grades && (() => {
+                      const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
+                      if (!pe) return null;
+                      return (
+                        <div>
+                          {sectionHeader('Participant Engagement')}
+                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>Overall</span>
+                              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{pe.overall}/10</span>
+                            </div>
+                            {pe.interaction_stats && (
+                              <div style={{ display: 'flex', gap: 16, marginBottom: 12, fontSize: '0.72rem', color: 'var(--text-mid)' }}>
+                                {pe.interaction_stats.avg_response_words != null && <span>Avg words: {pe.interaction_stats.avg_response_words}</span>}
+                                {pe.interaction_stats.short_response_pct != null && <span>Short responses: {pe.interaction_stats.short_response_pct}%</span>}
+                                {pe.interaction_stats.noncommittal_count != null && <span>Noncommittal: {pe.interaction_stats.noncommittal_count}</span>}
+                              </div>
+                            )}
+                            {pe.dimensions && (
+                              <div style={{ display: 'grid', gap: 6 }}>
+                                {Object.entries(pe.dimensions).map(([key, dim]) => (
+                                  dim?.score != null && (
+                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 8 }}>
+                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
+                                      {renderGradeBar(dim.score, 10)}
+                                    </div>
+                                  )
+                                ))}
+                              </div>
+                            )}
+                            {pe.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{pe.observations}</p>}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Session Effectiveness */}
+                    {grades && (() => {
+                      const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
+                      if (!se) return null;
+                      return (
+                        <div>
+                          {sectionHeader('Session Effectiveness')}
+                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>Overall</span>
+                              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{se.overall}/10</span>
+                            </div>
+                            {se.dimensions && (
+                              <div style={{ display: 'grid', gap: 6 }}>
+                                {Object.entries(se.dimensions).map(([key, dim]) => (
+                                  dim?.score != null && (
+                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 8 }}>
+                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
+                                      {renderGradeBar(dim.score, 10)}
+                                    </div>
+                                  )
+                                ))}
+                              </div>
+                            )}
+                            {se.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{se.observations}</p>}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* User feedback */}
                     {s.session_helpful != null && (
