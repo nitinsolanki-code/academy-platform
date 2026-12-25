@@ -57,10 +57,12 @@ async function getRecommendation(userId) {
     .maybeSingle();
 
   // Check for recent completed discovery sessions to build continuity
+  // WS2: Filter out test sessions and failed sessions to prevent memory contamination
   const { data: recentSessions } = await supabase
     .from('coaching_sessions')
     .select('summary, focus, coaching_context, session_status, discovery_insight, commitment_made, quality_notes')
     .eq('user_id', userId)
+    .neq('session_status', 'test')
     .order('session_date', { ascending: false })
     .limit(5);
 
@@ -79,8 +81,13 @@ async function getRecommendation(userId) {
   const isUsableSummary = (s) => {
     if (!s) return false;
     const lower = s.toLowerCase();
+    // WS2: Filter out error text, AI self-commentary, and system artifacts
     if (lower.includes('system artifact') || lower.includes('session template') || lower.includes('opening message appears')) return false;
     if (lower.includes('let me stop there') || lower.includes('i notice the opening')) return false;
+    if (lower.includes('error') && lower.includes('session')) return false;
+    if (lower.includes('failed to') || lower.includes('connection error') || lower.includes('api error')) return false;
+    if (lower.includes('the above message') || lower.includes('the previous message')) return false;
+    if (lower.includes('i detect') || lower.includes('i see that this')) return false;
     if (s.length < 30) return false;
     if (isGenericOpening(s)) return false;
     return true;
@@ -112,10 +119,14 @@ async function getRecommendation(userId) {
   };
 
   // Priority: discovery_insight (if real text) → summary (if real) → grader observation
+  // WS2: Skip sessions marked as errors or with zero-duration failed starts
   let bestInsight = null;
   let lastCommitment = null;
   for (const session of (recentSessions || [])) {
     if (bestInsight) break;
+    // Skip failed/error sessions
+    if (session.session_status === 'error' || session.session_status === 'failed') continue;
+    if (session.coaching_context?.duration === 0 && !session.summary) continue;
     // Try discovery_insight first (skip JSON blobs)
     if (session.discovery_insight && typeof session.discovery_insight === 'string' && session.discovery_insight.length > 20 && !session.discovery_insight.startsWith('{')) {
       bestInsight = session.discovery_insight;

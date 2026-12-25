@@ -248,20 +248,23 @@ export default function ProgramPreview() {
     'sales-deals': 'sales-deals',
     'health-vitality': 'health-vitality',
   };
-  // Map to knowledge library program tags
-  const KNOWLEDGE_SLUG_MAP = {
-    'personal-mastery': 'personal-mastery',
-    'executive-business': 'business-mastery',
-    'dating-relationships': 'dating-mastery',
-    'spiritual-mastery': 'spiritual-mastery',
-    'mental-performance': 'mental-performance',
-    'communication-influence': 'communication',
-    'financial-entrepreneurship': 'financial-mindset',
-    'health-vitality': 'health-vitality',
-    'sales-deals': 'sales-mastery',
+  // WS3: Map canonical slugs to knowledge library program tags
+  // Experts already use canonical slugs. Principles/interventions use a mix of legacy and canonical.
+  // We query with BOTH canonical and legacy slugs to find all matching knowledge.
+  const KNOWLEDGE_SLUG_VARIANTS = {
+    'personal-mastery': ['personal-mastery'],
+    'executive-business': ['executive-business', 'business-mastery'],
+    'dating-relationships': ['dating-relationships', 'dating-mastery'],
+    'spiritual-mastery': ['spiritual-mastery'],
+    'mental-performance': ['mental-performance'],
+    'communication-influence': ['communication-influence', 'communication-mastery'],
+    'financial-entrepreneurship': ['financial-entrepreneurship', 'financial-mastery'],
+    'health-vitality': ['health-vitality'],
+    'sales-deals': ['sales-deals', 'sales-deal-mastery'],
   };
   const content = PROGRAM_CONTENT[slug];
-  const knowledgeSlug = KNOWLEDGE_SLUG_MAP[slug] || slug;
+  const knowledgeSlugs = KNOWLEDGE_SLUG_VARIANTS[slug] || [slug];
+  const knowledgeSlug = knowledgeSlugs[0]; // Primary slug for experts query
 
   useEffect(() => {
     const load = async () => {
@@ -276,13 +279,20 @@ export default function ProgramPreview() {
         .maybeSingle();
       setProgram(prog);
 
-      // Load experts for this program
-      const { data: exps } = await supabase
-        .from('knowledge_experts')
-        .select('name, specialty, evidence_level, notes')
-        .eq('user_id', user.id)
-        .contains('programs', [knowledgeSlug]);
-      setExperts(exps || []);
+      // WS3: Load experts for this program — try all slug variants and deduplicate
+      let allExps = [];
+      const seenExpIds = new Set();
+      for (const ks of knowledgeSlugs) {
+        const { data: exps } = await supabase
+          .from('knowledge_experts')
+          .select('id, name, specialty, evidence_level, notes')
+          .eq('user_id', user.id)
+          .contains('programs', [ks]);
+        (exps || []).forEach(e => {
+          if (!seenExpIds.has(e.id)) { seenExpIds.add(e.id); allExps.push(e); }
+        });
+      }
+      setExperts(allExps);
 
       // Load curriculum from coaching_curricula table
       // Table has: curriculum_weeks (array of {week, theme, focus}), objectives, exercises, expert_names
@@ -291,6 +301,9 @@ export default function ProgramPreview() {
         'sales-deals': 'sales-deal-mastery',
         'executive-business': 'business-mastery',
         'dating-relationships': 'dating-mastery',
+        'communication-influence': 'communication',
+        'financial-entrepreneurship': 'financial-mindset',
+        'mental-performance': 'mental-performance',
       };
       const REVERSE_ALIASES = Object.fromEntries(Object.entries(CURRICULA_ALIASES).map(([k, v]) => [v, k]));
       const slugsToTry = [slug, CURRICULA_ALIASES[slug], REVERSE_ALIASES[slug]].filter(Boolean);
