@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Conversation } from '@elevenlabs/client';
 import Layout from '../components/Layout';
+import AvatarRenderer from '../components/AvatarRenderer';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -33,6 +34,7 @@ export default function VoiceCoaching() {
   const [qualitySaved, setQualitySaved] = useState(false);
   const [coachConfig, setCoachConfig] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
+  const [sessionMode, setSessionMode] = useState('voice'); // 'voice', 'face-to-face'
   const [commitments, setCommitments] = useState([]);
   const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
@@ -1894,47 +1896,56 @@ Rules:
           </div>
         )}
 
-        {/* Voice visualization */}
-        <div style={{
-          width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          marginBottom: 40, transition: 'all 0.3s ease',
-          background: isSessionActive
-            ? isSpeaking
-              ? 'radial-gradient(circle, rgba(26,28,30,0.15) 0%, rgba(26,28,30,0.05) 70%)'
-              : 'radial-gradient(circle, rgba(74,124,89,0.15) 0%, rgba(74,124,89,0.05) 70%)'
-            : 'radial-gradient(circle, rgba(26,28,30,0.06) 0%, rgba(26,28,30,0.02) 70%)',
-          border: `2px solid ${isSpeaking ? 'var(--text)' : isSessionActive ? 'var(--success)' : 'var(--border)'}`,
-          animation: isSpeaking ? 'pulse 1.5s ease-in-out infinite' : isSessionActive ? 'pulse 2s ease-in-out infinite' : 'none',
-        }}>
-          <div style={{ textAlign: 'center' }}>
-            {!isSessionActive && status !== 'connecting' && (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                Ready
-              </div>
-            )}
-            {status === 'connecting' && (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                Connecting...
-              </div>
-            )}
-            {isSessionActive && isSpeaking && (
-              <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 400 }}>
-                {activeCoach?.coach_name || 'Coach'} speaking
-              </div>
-            )}
-            {isSessionActive && elStatus === 'thinking' && (
-              <div style={{ fontSize: '0.85rem', color: '#d97706', fontWeight: 400 }}>
-                Thinking...
-              </div>
-            )}
-            {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
-              <div style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 400 }}>
-                Listening
-              </div>
-            )}
+        {/* Session visualization — avatar or voice pulse */}
+        {sessionMode === 'face-to-face' && isSessionActive ? (
+          <AvatarRenderer
+            personaId={activeCoach?.avatar_id}
+            onReady={() => console.log('Avatar connected')}
+            onError={(err) => { console.warn('Avatar failed, falling back to voice:', err); setSessionMode('voice'); }}
+            onSpeakingChange={(speaking) => {}}
+          />
+        ) : (
+          <div style={{
+            width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            marginBottom: 40, transition: 'all 0.3s ease',
+            background: isSessionActive
+              ? isSpeaking
+                ? 'radial-gradient(circle, rgba(26,28,30,0.15) 0%, rgba(26,28,30,0.05) 70%)'
+                : 'radial-gradient(circle, rgba(74,124,89,0.15) 0%, rgba(74,124,89,0.05) 70%)'
+              : 'radial-gradient(circle, rgba(26,28,30,0.06) 0%, rgba(26,28,30,0.02) 70%)',
+            border: `2px solid ${isSpeaking ? 'var(--text)' : isSessionActive ? 'var(--success)' : 'var(--border)'}`,
+            animation: isSpeaking ? 'pulse 1.5s ease-in-out infinite' : isSessionActive ? 'pulse 2s ease-in-out infinite' : 'none',
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              {!isSessionActive && status !== 'connecting' && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+                  Ready
+                </div>
+              )}
+              {status === 'connecting' && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+                  Connecting...
+                </div>
+              )}
+              {isSessionActive && isSpeaking && (
+                <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 400 }}>
+                  {activeCoach?.coach_name || 'Coach'} speaking
+                </div>
+              )}
+              {isSessionActive && elStatus === 'thinking' && (
+                <div style={{ fontSize: '0.85rem', color: '#d97706', fontWeight: 400 }}>
+                  Thinking...
+                </div>
+              )}
+              {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
+                <div style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 400 }}>
+                  Listening
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Interim transcript */}
         {isSessionActive && interimText && !isSpeaking && (
@@ -1943,26 +1954,69 @@ Rules:
           </div>
         )}
 
-        {/* Controls */}
-        <div style={{ display: 'flex', gap: 16 }}>
-          {!isSessionActive ? (
-            <button className="btn-primary" onClick={startSession}
-              style={{ padding: '14px 40px', fontSize: '0.85rem' }}>
-              Start session
-            </button>
-          ) : (
-            <button className="btn-secondary" onClick={endSession}
-              style={{ padding: '14px 40px', fontSize: '0.85rem' }}>
-              End session
-            </button>
+        {/* Session mode selector + controls */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
+          {!isSessionActive && status !== 'connecting' && (
+            <>
+              <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>
+                Choose your experience
+              </div>
+              <div style={{ display: 'flex', gap: 12 }}>
+                {[
+                  { mode: 'face-to-face', label: 'Face-to-face', desc: 'Live interactive video', disabled: !activeCoach?.avatar_id },
+                  { mode: 'voice', label: 'Voice', desc: 'Natural conversation', disabled: false },
+                  { mode: 'text', label: 'Text', desc: 'Written coaching', disabled: false },
+                ].map(opt => (
+                  <button
+                    key={opt.mode}
+                    onClick={() => {
+                      if (opt.mode === 'text') {
+                        navigate(`/coaching/chat?${new URLSearchParams({ type: sessionType || 'open', opening: opening || '', title: sessionTitle || '', duration: duration || 'standard' }).toString()}`);
+                      } else {
+                        setSessionMode(opt.mode);
+                      }
+                    }}
+                    disabled={opt.disabled}
+                    style={{
+                      padding: '16px 20px', minWidth: 140, borderRadius: 8,
+                      cursor: opt.disabled ? 'default' : 'pointer',
+                      border: sessionMode === opt.mode && !opt.disabled ? '2px solid var(--text)' : '1px solid var(--border)',
+                      background: sessionMode === opt.mode && !opt.disabled ? 'rgba(26,28,30,0.04)' : 'transparent',
+                      opacity: opt.disabled ? 0.4 : 1,
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-sans)',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.82rem', fontWeight: 500, marginBottom: 4, color: 'var(--text)' }}>{opt.label}</div>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-mid)' }}>
+                      {opt.disabled ? 'Coming soon' : opt.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
 
-          {!isSessionActive && (
-            <button className="btn-secondary" onClick={() => navigate('/coaching')}
-              style={{ padding: '14px 24px', fontSize: '0.85rem' }}>
-              Back
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: 16 }}>
+            {!isSessionActive ? (
+              <button className="btn-primary" onClick={startSession}
+                style={{ padding: '14px 40px', fontSize: '0.85rem' }}>
+                Start session
+              </button>
+            ) : (
+              <button className="btn-secondary" onClick={endSession}
+                style={{ padding: '14px 40px', fontSize: '0.85rem' }}>
+                End session
+              </button>
+            )}
+
+            {!isSessionActive && (
+              <button className="btn-secondary" onClick={() => navigate('/coaching')}
+                style={{ padding: '14px 24px', fontSize: '0.85rem' }}>
+                Back
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

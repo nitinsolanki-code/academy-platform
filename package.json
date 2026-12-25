@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@anam-ai/js-sdk": "^4.31.0",
     "@elevenlabs/react": "^1.26.6",
     "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",
