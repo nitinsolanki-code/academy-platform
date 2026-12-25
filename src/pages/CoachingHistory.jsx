@@ -375,11 +375,11 @@ export default function CoachingHistory() {
                                   const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
                                   return (
                                     <div key={key}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 4 }}>
-                                        <span style={{ color: 'var(--text)' }}>{dimLabel(key)}</span>
-                                        <span style={{ color, fontWeight: 500, minWidth: 40, textAlign: 'right' }}>{dim.score}/10</span>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 4, gap: 8 }}>
+                                        <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
+                                        <span style={{ color, fontWeight: 500, minWidth: 36, textAlign: 'right', flexShrink: 0 }}>{dim.score}/10</span>
                                       </div>
-                                      <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
+                                      <div style={{ height: 5, background: 'var(--border)', borderRadius: 3 }}>
                                         <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
                                       </div>
                                     </div>
@@ -387,7 +387,7 @@ export default function CoachingHistory() {
                                 })}
                               </div>
                             )}
-                            {pe.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{pe.observations}</p>}
+                            {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{pe.observations}</p>}
                           </div>
                         </div>
                       );
@@ -402,7 +402,7 @@ export default function CoachingHistory() {
                           {sectionHeader('Session Effectiveness')}
                           <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>Overall</span>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>Overall</span>
                               <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{se.overall}/10</span>
                             </div>
                             {se.dimensions && (
@@ -413,9 +413,9 @@ export default function CoachingHistory() {
                                   const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
                                   return (
                                     <div key={key}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 4 }}>
-                                        <span style={{ color: 'var(--text)' }}>{dimLabel(key)}</span>
-                                        <span style={{ color, fontWeight: 500, minWidth: 40, textAlign: 'right' }}>{dim.score}/10</span>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 4, gap: 8 }}>
+                                        <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
+                                        <span style={{ color, fontWeight: 500, minWidth: 36, textAlign: 'right', flexShrink: 0 }}>{dim.score}/10</span>
                                       </div>
                                       <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
                                         <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />

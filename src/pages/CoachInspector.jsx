@@ -13,40 +13,44 @@ export default function CoachInspector() {
 
   useEffect(() => {
     const load = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setLoading(false); return; }
-    const uid = user.id;
-    await Promise.allSettled([
-      supabase.from('coaching_programs').select('*').eq('user_id', uid).eq('status', 'active').limit(1).maybeSingle(),
-      supabase.from('knowledge_principles').select('program_slug').eq('user_id', uid),
-      supabase.from('knowledge_interventions').select('program_slug').eq('user_id', uid),
-      supabase.from('knowledge_experts').select('id', { count: 'exact', head: true }).eq('user_id', uid),
-      supabase.from('knowledge_frameworks').select('id', { count: 'exact', head: true }).eq('user_id', uid),
-    ]).then(([progRes, prinRes, intRes, expRes, fwRes]) => {
-      setActiveProgram(progRes.status === 'fulfilled' ? progRes.value.data : null);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setLoading(false); return; }
 
-      // Count principles by program
-      const prinData = prinRes.status === 'fulfilled' ? (prinRes.value.data || []) : [];
-      const intData = intRes.status === 'fulfilled' ? (intRes.value.data || []) : [];
-      const counts = {
+      const [progRes, prinRes, intRes, expRes, fwRes] = await Promise.all([
+        supabase.from('coaching_programs').select('*').eq('user_id', user.id).eq('status', 'active').limit(1).maybeSingle(),
+        supabase.from('knowledge_principles').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_experts').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_frameworks').select('*').eq('user_id', user.id),
+      ]);
+
+      setActiveProgram(progRes.data || null);
+
+      const prinData = prinRes.data || [];
+      const intData = intRes.data || [];
+
+      const principlesByProgram = {};
+      prinData.forEach(p => {
+        (p.programs || []).forEach(slug => {
+          principlesByProgram[slug] = (principlesByProgram[slug] || 0) + 1;
+        });
+      });
+      const interventionsByProgram = {};
+      intData.forEach(i => {
+        (i.programs || []).forEach(slug => {
+          interventionsByProgram[slug] = (interventionsByProgram[slug] || 0) + 1;
+        });
+      });
+
+      setKnowledgeCounts({
         totalPrinciples: prinData.length,
         totalInterventions: intData.length,
-        totalExperts: expRes.status === 'fulfilled' ? (expRes.value.count || 0) : 0,
-        totalFrameworks: fwRes.status === 'fulfilled' ? (fwRes.value.count || 0) : 0,
-        principlesByProgram: {},
-        interventionsByProgram: {},
-      };
-      prinData.forEach(p => {
-        const s = p.program_slug || 'general';
-        counts.principlesByProgram[s] = (counts.principlesByProgram[s] || 0) + 1;
+        totalExperts: expRes.data?.length || 0,
+        totalFrameworks: fwRes.data?.length || 0,
+        principlesByProgram,
+        interventionsByProgram,
       });
-      intData.forEach(p => {
-        const s = p.program_slug || 'general';
-        counts.interventionsByProgram[s] = (counts.interventionsByProgram[s] || 0) + 1;
-      });
-      setKnowledgeCounts(counts);
       setLoading(false);
-    });
     };
     load();
   }, []);
@@ -73,6 +77,20 @@ export default function CoachInspector() {
     'Calibration or drafts instruction',
   ];
 
+  const KNOWLEDGE_SLUG_MAP = {
+    'personal-mastery': 'personal-mastery',
+    'executive-business': 'business-mastery',
+    'dating-relationships': 'dating-mastery',
+    'spiritual-mastery': 'spiritual-mastery',
+    'mental-performance': 'mental-performance',
+    'communication-influence': 'communication',
+    'financial-entrepreneurship': 'financial-mindset',
+    'health-vitality': 'health-vitality',
+    'sales-deals': 'sales-mastery',
+  };
+
+  const activeProgramKnowledgeSlug = activeProgram ? (KNOWLEDGE_SLUG_MAP[activeProgram.slug] || activeProgram.slug) : null;
+
   return (
     <Layout userName={profile?.display_name}>
       <button className="btn-secondary" onClick={() => navigate('/coaching')}
@@ -85,7 +103,6 @@ export default function CoachInspector() {
         What the coach actually uses at runtime.
       </p>
 
-      {/* Active Program Config */}
       {activeProgram && (
         <>
           <div className="eyebrow" style={{ marginBottom: 12 }}>Active Program Configuration</div>
@@ -101,13 +118,13 @@ export default function CoachInspector() {
                 ['Intensity', activeProgram.coach_intensity],
                 ['Mode', activeProgram.coaching_mode],
                 ['Model', activeProgram.coach_model || 'Default'],
-                ['Voice', activeProgram.coach_voice_id?.slice(0, 12) + '...'],
+                ['Voice', activeProgram.coach_voice_id ? activeProgram.coach_voice_id.slice(0, 12) + '...' : null],
                 ['Slug', activeProgram.slug],
                 ['Status', activeProgram.status],
               ].map(([label, val]) => (
                 <div key={label}>
                   <div className="stat-label">{label}</div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 300 }}>{val || '—'}</div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 300 }}>{val || '\u2014'}</div>
                 </div>
               ))}
             </div>
@@ -115,7 +132,6 @@ export default function CoachInspector() {
         </>
       )}
 
-      {/* Knowledge Counts */}
       <div className="eyebrow" style={{ marginBottom: 12 }}>Knowledge Library</div>
       <div className="card" style={{ padding: '24px 28px', marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 20 }}>
@@ -132,29 +148,26 @@ export default function CoachInspector() {
           ))}
         </div>
 
-        {activeProgram && (
+        {activeProgram && activeProgramKnowledgeSlug && (
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
             <div className="stat-label" style={{ marginBottom: 8 }}>
               Available for {activeProgram.name}
             </div>
             <div style={{ fontSize: '0.82rem', fontWeight: 300 }}>
-              {knowledgeCounts.principlesByProgram[activeProgram.slug] || 0} principles &middot;{' '}
-              {knowledgeCounts.interventionsByProgram[activeProgram.slug] || 0} interventions
+              {knowledgeCounts.principlesByProgram[activeProgramKnowledgeSlug] || 0} principles &middot;{' '}
+              {knowledgeCounts.interventionsByProgram[activeProgramKnowledgeSlug] || 0} interventions
             </div>
           </div>
         )}
       </div>
 
-      {/* Prompt Layers */}
       <div className="eyebrow" style={{ marginBottom: 12 }}>Prompt Architecture (15 Layers)</div>
       <div className="card" style={{ padding: 0 }}>
         {promptLayers.map((layer, i) => (
           <div key={i} style={{
             padding: '12px 28px',
             borderBottom: i < promptLayers.length - 1 ? '1px solid rgba(26,28,30,0.06)' : 'none',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
+            display: 'flex', alignItems: 'center', gap: 12,
           }}>
             <span style={{
               width: 22, height: 22, borderRadius: '50%',

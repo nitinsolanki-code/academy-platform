@@ -170,6 +170,7 @@ export default function ProgramPreview() {
   const navigate = useNavigate();
   const [program, setProgram] = useState(null);
   const [experts, setExperts] = useState([]);
+  const [loaded, setLoaded] = useState(false);
 
   // Map database slugs to content keys (programs table uses different slugs than knowledge library)
   const SLUG_MAP = {
@@ -218,16 +219,30 @@ export default function ProgramPreview() {
         .eq('user_id', user.id)
         .contains('programs', [knowledgeSlug]);
       setExperts(exps || []);
+      setLoaded(true);
     };
     load();
   }, [slug]);
 
   if (!content) {
     // No hardcoded content — render from DB data
-    if (!program) {
+    if (!loaded) {
       return (
         <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
           <div className="loading"><div className="loading-spinner" /></div>
+        </Layout>
+      );
+    }
+    if (!program) {
+      return (
+        <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
+          <h1 className="page-title" style={{ fontWeight: 300 }}>Program Not Found</h1>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', marginBottom: 24 }}>
+            This program may not be configured yet or the slug "{slug}" doesn't match any program in your account.
+          </p>
+          <button className="btn-secondary" onClick={() => navigate('/coaching/programs')} style={{ padding: '8px 16px', fontSize: '0.75rem' }}>
+            &larr; Back to Programs
+          </button>
         </Layout>
       );
     }

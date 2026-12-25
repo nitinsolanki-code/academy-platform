@@ -205,7 +205,7 @@ async function getRecommendation(userId) {
 // Strip raw markdown artifacts from AI-generated summaries
 const cleanSummary = (text) => {
   if (!text) return '';
-  return text
+  const cleaned = text
     .replace(/\*\*/g, '')                    // bold markers
     .replace(/^---+$/gm, '')                 // horizontal rules
     .replace(/^#+\s/gm, '')                  // heading markers
@@ -217,8 +217,15 @@ const cleanSummary = (text) => {
     .replace(/^(This session|In this session|During this session|During today'?s?\s+session).*?:\s*/gim, '') // "This session..." prefixes
     .replace(/^(Here are|Here is).*?:\s*/gim, '') // "Here are the..." prefixes
     .replace(/^(I'?d?\s+suggest|I would suggest|Records?\s+I'?d?\s+suggest).*?:\s*/gim, '') // "Records I'd suggest saving:" prefixes
+    .replace(/^(Let me stop (?:there|here)|That opening message|(?:This|That) (?:appears|seems) to be a? ?system (?:artifact|template|message)).*$/gim, '') // system template artifacts
+    .replace(/^(The (?:above|previous|opening) (?:message|text|content)).*$/gim, '') // "The above message..." prefixes
+    .replace(/^(I (?:notice|see|detect) (?:that )?(?:this|the) (?:is|was|appears)).*$/gim, '') // AI self-commentary
     .replace(/\n{3,}/g, '\n\n')              // excessive newlines
     .trim();
+
+  // If cleaned text is empty or very short (just noise was removed), return a fallback
+  if (cleaned.length < 20) return 'Continue from where you left off.';
+  return cleaned;
 };
 
 export default function CoachingToday() {
