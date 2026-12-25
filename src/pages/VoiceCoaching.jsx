@@ -1977,6 +1977,13 @@ Rules:
             onModeResolved={(mode) => {
               setAvatarIntegrated(mode === 'integrated');
               console.log('Avatar mode:', mode);
+              // If Anam is managing ElevenLabs server-side, stop the separate ElevenLabs widget
+              // to prevent double audio
+              if (mode === 'integrated' && elConvRef.current) {
+                console.log('Integrated mode — stopping separate ElevenLabs to prevent double audio');
+                try { elConvRef.current.endSession(); } catch (e) {}
+                elConvRef.current = null;
+              }
             }}
             onTranscriptMessage={(msg) => {
               // Collect transcript from integrated mode for coaching history
