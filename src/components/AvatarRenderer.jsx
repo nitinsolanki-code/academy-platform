@@ -3,6 +3,7 @@ import { supabase } from '../services/supabase';
 
 export default function AvatarRenderer({ personaId, coachName, programName, onReady, onError, onSpeakingChange }) {
   const videoRef = useRef(null);
+  const audioRef = useRef(null);
   const clientRef = useRef(null);
   const [status, setStatus] = useState('initializing');
   const [errorMsg, setErrorMsg] = useState('');
@@ -16,7 +17,7 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
       try {
         const { createClient } = await import('@anam-ai/js-sdk');
 
-        // Get session token from edge function — send avatarId (current Anam API)
+        // Get session token from edge function
         const { data, error } = await supabase.functions.invoke('anam-session', {
           body: { avatarId: personaId },
         });
@@ -35,10 +36,14 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
 
         clientRef.current = client;
 
-        if (videoRef.current) {
-          client.addVideoStream(videoRef.current);
-        }
+        // Current SDK uses streamToVideoAndAudioElements
+        const videoId = 'anam-video-' + personaId.substring(0, 8);
+        const audioId = 'anam-audio-' + personaId.substring(0, 8);
 
+        if (videoRef.current) videoRef.current.id = videoId;
+        if (audioRef.current) audioRef.current.id = audioId;
+
+        // Listen for connection events
         client.on('connectionEstablished', () => {
           if (mounted) { setStatus('ready'); onReady?.(); }
         });
@@ -55,7 +60,9 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
           if (mounted) setStatus('disconnected');
         });
 
-        await client.connect();
+        // Use the current SDK streaming method
+        await client.streamToVideoAndAudioElements(videoId, audioId);
+
       } catch (err) {
         console.error('Avatar init error:', err);
         if (mounted) {
@@ -71,7 +78,8 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
     return () => {
       mounted = false;
       if (clientRef.current) {
-        try { clientRef.current.disconnect(); } catch (e) {}
+        try { clientRef.current.stopStreaming?.(); } catch (e) {}
+        try { clientRef.current.disconnect?.(); } catch (e) {}
         clientRef.current = null;
       }
     };
@@ -87,9 +95,10 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
         ref={videoRef}
         autoPlay
         playsInline
-        muted={false}
+        muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
+      <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
 
       {status === 'initializing' && (
         <div style={{
