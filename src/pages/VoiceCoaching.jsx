@@ -1035,6 +1035,16 @@ Return valid JSON only.`,
                   discovery_insight: report.what_emerged || null,
                 })
                 .eq('id', sessionId).eq('user_id', user.id);
+
+              // Track report generation cost
+              try {
+                await supabase.from('coaching_usage').insert({
+                  user_id: user.id, session_id: sessionId,
+                  provider: 'anthropic', model: 'claude-sonnet-5-6',
+                  input_tokens: 0, output_tokens: 0,
+                  estimated_cost_usd: 0.02, purpose: 'report',
+                });
+              } catch (e) { console.log('Report cost tracking skipped:', e.message); }
             }
           }
         } catch (e) {
@@ -1529,6 +1539,16 @@ Rules:
                 .eq('id', sessionId).eq('user_id', user.id);
               console.log(`Saved ${(extracted.insights?.length || 0)} insights, ${(extracted.beliefs?.length || 0)} beliefs`);
             }
+
+            // Track extraction cost
+            try {
+              await supabase.from('coaching_usage').insert({
+                user_id: user.id, session_id: sessionId,
+                provider: 'anthropic', model: 'claude-sonnet-5-6',
+                input_tokens: 0, output_tokens: 0,
+                estimated_cost_usd: 0.02, purpose: 'extraction',
+              });
+            } catch (e) { console.log('Draft extraction cost tracking skipped:', e.message); }
           }
         } catch (e) {
           console.error('Failed to parse extracted drafts:', e);
