@@ -58,20 +58,21 @@ export default function MyPrograms() {
   };
 
   const enrichWithDiscovery = async (dbPrograms) => {
-    // Use coaching_profiles.life_ratings.discoverySession as the authoritative source
-    // This is the same field CoachingToday uses, ensuring consistency across pages
-    const { data: profiles } = await supabase
-      .from('coaching_profiles')
-      .select('life_ratings')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    // Use coaching_progress table as the authoritative discovery source
+    // This is the same source CoachingToday uses, ensuring consistency
+    const { data: progressRecords } = await supabase
+      .from('coaching_progress')
+      .select('program_slug, discovery_completed')
+      .eq('user_id', user.id);
 
-    const discoveryCount = profiles?.life_ratings?.discoverySession || 0;
+    const progressBySlug = {};
+    (progressRecords || []).forEach(p => {
+      progressBySlug[p.program_slug] = p.discovery_completed || 0;
+    });
 
-    // Apply authoritative discovery count to personal-mastery; other programs use their DB value
     const enriched = dbPrograms.map(p => ({
       ...p,
-      discovery_completed: p.slug === 'personal-mastery' ? discoveryCount : (p.discovery_completed || 0),
+      discovery_completed: progressBySlug[p.slug] ?? p.discovery_completed ?? 0,
     }));
 
     setPrograms(enriched.sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));

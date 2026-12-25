@@ -14,17 +14,17 @@ async function getRecommendation(userId) {
     .order('created_at', { ascending: false })
     .limit(1);
 
-  // 2. Check coaching profile completeness (discovery status)
-  const { data: profile } = await supabase
-    .from('coaching_profiles')
-    .select('*')
+  // 2. Check discovery progress from coaching_progress (authoritative source)
+  const { data: progress } = await supabase
+    .from('coaching_progress')
+    .select('discovery_completed, discovery_sessions_done')
     .eq('user_id', userId)
+    .eq('program_slug', 'personal-mastery')
     .maybeSingle();
 
   // 3. Check discovery completion
-  const discoveryComplete = profile?.vision && profile?.values?.length > 0
-    && profile?.transformation_objectives?.length > 0;
-  const discoverySession = profile?.life_ratings?.discoverySession || 0;
+  const discoverySession = progress?.discovery_completed || 0;
+  const discoveryComplete = discoverySession >= 6;
 
   // 4. Check weekly review status
   const { data: lastReview } = await supabase
