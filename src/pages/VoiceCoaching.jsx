@@ -267,43 +267,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Start session — route by provider
   const startSession = async () => {
-    // In face-to-face mode with an avatar, Anam manages ElevenLabs server-side
-    // so we skip the separate ElevenLabs widget start
-    if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
-      // Update the agent prompt via edge function first
-      const PERSISTENT_AGENT_ID = 'agent_3101majy0az7evc8dw6h2vcr497d';
-      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
-      const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
-
-      try {
-        await supabase.functions.invoke('elevenlabs-agent', {
-          body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
-        });
-      } catch (err) {
-        console.warn('Failed to update agent prompt for face-to-face:', err);
-      }
-
-      // Start session — AvatarRenderer handles the Anam+ElevenLabs connection
-      setIsSessionActive(true);
-      setElapsedTime(0);
-      timerRef.current = setInterval(() => setElapsedTime(t => t + 1), 1000);
-
-      // Create session record
-      const sessionId = crypto.randomUUID();
-      sessionIdRef.current = sessionId;
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from('coaching_sessions').insert({
-          id: sessionId,
-          user_id: user.id,
-          session_type: sessionType,
-          coaching_program: activeCoach?.name || 'Personal Mastery',
-          started_at: new Date().toISOString(),
-        });
-      }
-      return;
-    }
-
+    // Face-to-face mode: always start ElevenLabs voice first (reliable),
+    // then AvatarRenderer connects Anam on top. If Anam gets "integrated" mode,
+    // it manages ElevenLabs server-side with lip sync. If Anam fails or gets
+    // "passthrough" mode, ElevenLabs voice still works independently.
     if (provider === 'openai') {
       await startOpenAI();
     } else if (provider === 'hybrid') {
