@@ -51,6 +51,10 @@ import MyPrograms from './pages/MyPrograms';
 import MyLife from './pages/MyLife';
 import PeopleAccess from './pages/PeopleAccess';
 import GiftProgram from './pages/GiftProgram';
+import MyCoach from './pages/MyCoach';
+import MethodologyMap from './pages/MethodologyMap';
+import CoachInspector from './pages/CoachInspector';
+import ProgramCatalog from './pages/ProgramCatalog';
 import CoachingGuard from './components/CoachingGuard';
 
 function Unauthorized() {
@@ -200,8 +204,12 @@ function AuthenticatedApp() {
       <Route path="/coaching/understanding" element={<CoachingGuard><CoachUnderstanding /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
       <Route path="/coaching/my-life" element={<CoachingGuard><MyLife /></CoachingGuard>} />
+      <Route path="/coaching/my-coach" element={<CoachingGuard><MyCoach /></CoachingGuard>} />
+      <Route path="/coaching/methodology" element={<CoachingGuard><MethodologyMap /></CoachingGuard>} />
+      <Route path="/coaching/inspector" element={<CoachingGuard><CoachInspector /></CoachingGuard>} />
       <Route path="/academy/people" element={<PeopleAccess />} />
       <Route path="/academy/gift" element={<GiftProgram />} />
+      <Route path="/academy/catalog" element={<ProgramCatalog />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

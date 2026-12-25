@@ -16,6 +16,7 @@ export default function Settings() {
   const [passwordError, setPasswordError] = useState('');
   const [sessionCount, setSessionCount] = useState(null);
   const [estimatedCost, setEstimatedCost] = useState(null);
+  const [graderModels, setGraderModels] = useState(null);
 
   useEffect(() => {
     if (profile) setDisplayName(profile.display_name || '');
@@ -24,24 +25,49 @@ export default function Settings() {
   useEffect(() => {
     if (!user?.id) return;
     loadUsageStats();
+    loadGraderModels();
   }, [user?.id]);
 
   const loadUsageStats = async () => {
-    const results = await Promise.allSettled([
-      supabase
+    // Try coaching_usage first (actual cost tracking), fall back to coaching_sessions
+    const { data: usage, error: usageErr } = await supabase
+      .from('coaching_usage')
+      .select('estimated_cost, session_id')
+      .eq('user_id', user.id);
+
+    if (!usageErr && usage && usage.length > 0) {
+      const uniqueSessions = new Set(usage.map(u => u.session_id).filter(Boolean));
+      setSessionCount(uniqueSessions.size || usage.length);
+      const totalCost = usage.reduce((sum, u) => sum + (u.estimated_cost || 0), 0);
+      setEstimatedCost(totalCost.toFixed(2));
+    } else {
+      // Fallback to coaching_sessions
+      const { count } = await supabase
         .from('coaching_sessions')
-        .select('id, estimated_cost_usd', { count: 'exact' })
-        .eq('user_id', user.id),
-    ]);
-    if (results[0].status === 'fulfilled') {
-      const { data, count } = results[0].value;
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id);
       setSessionCount(count || 0);
-      if (data && data.length > 0) {
-        const totalCost = data.reduce((sum, s) => sum + (s.estimated_cost_usd || 0.15), 0);
-        setEstimatedCost(totalCost.toFixed(2));
-      } else {
-        setEstimatedCost('0.00');
-      }
+      setEstimatedCost(null); // Don't fake a cost
+    }
+  };
+
+  const loadGraderModels = async () => {
+    const { data } = await supabase
+      .from('coaching_sessions')
+      .select('scores')
+      .not('scores', 'is', null)
+      .eq('user_id', user.id)
+      .order('session_date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data?.scores) {
+      const s = data.scores;
+      const models = [];
+      if (s.openai) models.push({ provider: 'OpenAI', model: s.openai.requested_model || s.openai.grader || 'GPT' });
+      if (s.anthropic) models.push({ provider: 'Anthropic', model: s.anthropic.requested_model || s.anthropic.grader || 'Claude' });
+      if (s.google) models.push({ provider: 'Google', model: s.google.requested_model || s.google.grader || 'Gemini' });
+      if (models.length > 0) setGraderModels(models);
     }
   };
 
@@ -78,18 +104,21 @@ export default function Settings() {
   };
 
   const providers = [
-    { name: 'OpenAI', status: 'Active', model: 'GPT-6.2 Sol' },
-    { name: 'Anthropic', status: 'Active', model: 'Claude Sonnet 5.6' },
-    { name: 'Google', status: 'Active', model: 'Gemini 4 Carbon' },
-    { name: 'ElevenLabs', status: 'Active', model: 'Voice synthesis' },
-    { name: 'Anam', status: 'Testing', model: 'Avatar' },
+    { name: 'OpenAI', model: 'Coaching and grading' },
+    { name: 'Anthropic', model: 'Coaching and grading' },
+    { name: 'Google', model: 'Coaching and grading' },
+    { name: 'ElevenLabs', model: 'Voice synthesis' },
+    { name: 'Anam', model: 'Avatar (optional)' },
   ];
 
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="Home">
       <h1 className="page-title" style={{ fontSize: '1.6rem', fontWeight: 300 }}>Academy Settings</h1>
-      <p className="page-subtitle" style={{ marginBottom: 32, fontWeight: 300 }}>
+      <p className="page-subtitle" style={{ marginBottom: 8, fontWeight: 300 }}>
         Manage your personal coaching platform
+      </p>
+      <p style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginBottom: 32, fontWeight: 300 }}>
+        Platform configuration is managed through the database. This page shows current settings.
       </p>
 
       {/* AI Providers */}
@@ -105,12 +134,8 @@ export default function Settings() {
               <div style={{ fontSize: '0.88rem', fontWeight: 400 }}>{p.name}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontWeight: 300 }}>{p.model}</div>
             </div>
-            <span className="badge badge-active" style={{
-              fontSize: '0.65rem',
-              background: p.status === 'Active' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(255, 193, 7, 0.1)',
-              color: p.status === 'Active' ? '#4caf50' : '#f9a825',
-            }}>
-              {p.status}
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-light)', fontWeight: 300 }}>
+              Configured
             </span>
           </div>
         ))}
@@ -130,8 +155,15 @@ export default function Settings() {
             Grading Models
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
-            GPT-6.2 Sol &middot; Claude Sonnet 5.6 &middot; Gemini 4 Carbon
+            {graderModels
+              ? graderModels.map(g => g.model).join(' \u00b7 ')
+              : 'Triple grader (OpenAI \u00b7 Anthropic \u00b7 Google)'}
           </div>
+          {graderModels && (
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', marginTop: 4 }}>
+              Based on most recent graded session
+            </div>
+          )}
         </div>
         <div>
           <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
@@ -157,10 +189,10 @@ export default function Settings() {
           </div>
           <div>
             <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
-              Estimated Cost
+              {estimatedCost !== null ? 'Tracked Cost' : 'Cost Tracking'}
             </div>
             <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 300 }}>
-              ${estimatedCost || '—'}
+              {estimatedCost !== null ? `$${estimatedCost}` : 'See analytics'}
             </div>
           </div>
         </div>
@@ -185,9 +217,9 @@ export default function Settings() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
           <div>
             <div style={{ fontSize: '0.88rem', fontWeight: 400 }}>Data export</div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Download your coaching data</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Contact administrator for data export</div>
           </div>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Available</span>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 300 }}>Manual</span>
         </div>
       </div>
 

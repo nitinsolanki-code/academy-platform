@@ -16,11 +16,7 @@ const DEFAULT_PROGRAMS = [
 ];
 
 const statusColors = {
-  draft: '#999', available: '#5B7BA5', active: '#4A7C59', paused: '#C9A96E', completed: '#333',
-};
-
-const statusLabels = {
-  draft: 'Draft', available: 'Available', active: 'Active', paused: 'Paused', completed: 'Completed',
+  draft: '#5B7BA5', available: '#5B7BA5', active: '#4A7C59', paused: '#C9A96E', completed: '#333',
 };
 
 const priorityOrder = { immediate: 0, high: 1, medium: 2, low: 3 };
@@ -36,7 +32,7 @@ export default function MyPrograms() {
   const initPrograms = async () => {
     if (!user) return;
 
-    // Check if programs exist
+    // Load programs from DB
     const { data: existing } = await supabase
       .from('coaching_programs').select('*').eq('user_id', user.id);
 
@@ -44,7 +40,6 @@ export default function MyPrograms() {
       // Seed default programs
       const toInsert = DEFAULT_PROGRAMS.map(p => ({ ...p, user_id: user.id }));
       const { data: inserted } = await supabase.from('coaching_programs').insert(toInsert).select();
-      // Set Personal Mastery to active
       if (inserted) {
         const pm = inserted.find(p => p.slug === 'personal-mastery');
         if (pm) {
@@ -55,11 +50,37 @@ export default function MyPrograms() {
       }
       const { data: refreshed } = await supabase
         .from('coaching_programs').select('*').eq('user_id', user.id);
-      setPrograms((refreshed || []).sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));
+      await enrichWithDiscovery(refreshed || []);
     } else {
-      setPrograms(existing.sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));
+      await enrichWithDiscovery(existing);
     }
     setLoading(false);
+  };
+
+  const enrichWithDiscovery = async (dbPrograms) => {
+    // Load actual discovery progress from coaching_sessions
+    const { data: sessions } = await supabase
+      .from('coaching_sessions')
+      .select('coaching_context, session_status')
+      .neq('session_status', 'test');
+
+    // Count highest discovery session number per program
+    const discoveryByProgram = {};
+    (sessions || []).forEach(s => {
+      const ctx = s.coaching_context;
+      if (ctx?.discovery_num) {
+        const slug = ctx.program_slug || 'personal-mastery';
+        discoveryByProgram[slug] = Math.max(discoveryByProgram[slug] || 0, ctx.discovery_num);
+      }
+    });
+
+    // Merge actual discovery progress into programs
+    const enriched = dbPrograms.map(p => ({
+      ...p,
+      discovery_completed: discoveryByProgram[p.slug] || p.discovery_completed || 0,
+    }));
+
+    setPrograms(enriched.sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));
   };
 
   const activateProgram = async (id) => {
@@ -67,6 +88,15 @@ export default function MyPrograms() {
       status: 'active', started_at: new Date().toISOString(), updated_at: new Date().toISOString()
     }).eq('id', id);
     initPrograms();
+  };
+
+  // Map display status — draft programs show as "Available" to the user
+  const displayStatus = (status) => {
+    if (status === 'draft') return 'Available';
+    if (status === 'active') return 'Active';
+    if (status === 'paused') return 'Paused';
+    if (status === 'completed') return 'Completed';
+    return status;
   };
 
   if (loading) return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
@@ -86,18 +116,33 @@ export default function MyPrograms() {
           <div className="eyebrow" style={{ marginBottom: 12 }}>Active</div>
           {activePrograms.map(p => (
             <div key={p.id} className="card" style={{
-              marginBottom: 12, borderLeft: '3px solid var(--text)', cursor: 'pointer',
-            }} onClick={() => navigate(`/coaching?program=${p.slug}`)}>
+              marginBottom: 12, borderLeft: '3px solid var(--text)',
+            }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
+                <div style={{ flex: 1 }}>
                   <div style={{ fontSize: '1rem', fontWeight: 400, marginBottom: 4 }}>{p.name}</div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', lineHeight: 1.5 }}>{p.description}</div>
+                  {p.coach_name && (
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 6 }}>
+                      Coach: {p.coach_name}
+                    </div>
+                  )}
                 </div>
-                <span style={{
-                  fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase',
-                  padding: '4px 10px', borderRadius: 4, whiteSpace: 'nowrap',
-                  background: `${statusColors[p.status]}15`, color: statusColors[p.status],
-                }}>{statusLabels[p.status]}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                  <span style={{
+                    fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase',
+                    padding: '4px 10px', borderRadius: 4, whiteSpace: 'nowrap',
+                    background: `${statusColors[p.status]}15`, color: statusColors[p.status],
+                  }}>{displayStatus(p.status)}</span>
+                  <button className="btn-secondary" style={{ fontSize: '0.6rem', padding: '4px 10px' }}
+                    onClick={(e) => { e.stopPropagation(); navigate(`/coaching/program/${p.slug}`); }}>
+                    View Program
+                  </button>
+                  <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '4px 10px' }}
+                    onClick={(e) => { e.stopPropagation(); navigate(`/coaching?program=${p.slug}`); }}>
+                    Continue
+                  </button>
+                </div>
               </div>
               <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: '0.72rem', color: 'var(--text-mid)' }}>
                 {p.structure === 'program' && p.duration_weeks && <span>{p.duration_weeks} weeks</span>}
@@ -114,28 +159,31 @@ export default function MyPrograms() {
         <>
           <div className="eyebrow" style={{ marginBottom: 12, marginTop: 24 }}>Available Programs</div>
           {otherPrograms.map(p => (
-            <div key={p.id} className="card" style={{ marginBottom: 12, opacity: p.status === 'draft' ? 0.7 : 1 }}>
+            <div key={p.id} className="card" style={{ marginBottom: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 4 }}>{p.name}</div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', lineHeight: 1.5 }}>{p.description}</div>
+                  {p.coach_name && (
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 6 }}>
+                      Coach: {p.coach_name}
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                   <span style={{
                     fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase',
                     padding: '4px 10px', borderRadius: 4,
                     background: `${statusColors[p.status]}15`, color: statusColors[p.status],
-                  }}>{statusLabels[p.status]}</span>
-                  {(p.status === 'draft' || p.status === 'available') && (<>
-                    <button className="btn-secondary" style={{ fontSize: '0.6rem', padding: '4px 10px' }}
-                      onClick={(e) => { e.stopPropagation(); navigate(`/coaching/program/${p.slug}`); }}>
-                      View Program
-                    </button>
-                    <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '4px 10px' }}
-                      onClick={(e) => { e.stopPropagation(); activateProgram(p.id); }}>
-                      Activate
-                    </button>
-                  </>)}
+                  }}>{displayStatus(p.status)}</span>
+                  <button className="btn-secondary" style={{ fontSize: '0.6rem', padding: '4px 10px' }}
+                    onClick={(e) => { e.stopPropagation(); navigate(`/coaching/program/${p.slug}`); }}>
+                    View Program
+                  </button>
+                  <button className="btn-secondary" style={{ fontSize: '0.65rem', padding: '4px 10px' }}
+                    onClick={(e) => { e.stopPropagation(); activateProgram(p.id); }}>
+                    Activate
+                  </button>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 16, marginTop: 8, fontSize: '0.72rem', color: 'var(--text-mid)' }}>

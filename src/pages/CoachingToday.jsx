@@ -199,6 +199,20 @@ async function getRecommendation(userId) {
   };
 }
 
+// Strip raw markdown artifacts from AI-generated summaries
+const cleanSummary = (text) => {
+  if (!text) return '';
+  return text
+    .replace(/\*\*/g, '')
+    .replace(/^---$/gm, '')
+    .replace(/^#+\s/gm, '')
+    .replace(/^- /gm, '• ')
+    .replace(/"Here are the records[^"]*"/gi, '')
+    .replace(/\*\*This session\*\*/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
 export default function CoachingToday() {
   const navigate = useNavigate();
   const { profile } = useUser();
@@ -209,6 +223,7 @@ export default function CoachingToday() {
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [pendingDuration, setPendingDuration] = useState(null);
   const [lastSession, setLastSession] = useState(null);
+  const [activeCoach, setActiveCoach] = useState(null);
 
   useEffect(() => {
     const load = async () => {
@@ -216,6 +231,16 @@ export default function CoachingToday() {
       if (!user) return;
       const recommendation = await getRecommendation(user.id);
       setRec(recommendation);
+
+      // Load active coach from DB
+      const { data: activeProgram } = await supabase
+        .from('coaching_programs')
+        .select('coach_name, coach_personality, coach_style, coach_intensity, name')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle();
+      if (activeProgram) setActiveCoach(activeProgram);
 
       const { data: commits } = await supabase
         .from('commitments')
@@ -382,7 +407,7 @@ export default function CoachingToday() {
               Where we left off
             </div>
             <p style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6, opacity: 0.7, margin: 0 }}>
-              {rec.continuityContext}
+              {cleanSummary(rec.continuityContext)}
             </p>
           </div>
         ) : rec.context ? (
@@ -421,7 +446,9 @@ export default function CoachingToday() {
             </button>
           </div>
           <div style={{ fontSize: '0.65rem', opacity: 0.4, marginTop: 12 }}>
-            ElevenLabs · Rachel · Challenging
+            {activeCoach
+              ? `${activeCoach.coach_name} · ${activeCoach.coach_style || 'Adaptive'} · ${activeCoach.coach_intensity || 'Challenging'}`
+              : 'Voice coaching'}
           </div>
         </>) : (
           <div>
@@ -432,15 +459,6 @@ export default function CoachingToday() {
               How would you like to coach?
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => startSession(pendingDuration, 'openai')} style={{
-                padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
-                letterSpacing: '1.5px', textTransform: 'uppercase',
-                background: 'var(--bg)', color: 'var(--text)',
-                border: 'none', cursor: 'pointer', borderRadius: 4,
-                display: 'flex', alignItems: 'center', gap: 8,
-              }}>
-                <span style={{ fontSize: '1.1rem' }}>🎙</span> Voice · OpenAI
-              </button>
               <button onClick={() => startSession(pendingDuration, 'elevenlabs')} style={{
                 padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
                 letterSpacing: '1.5px', textTransform: 'uppercase',
@@ -448,17 +466,7 @@ export default function CoachingToday() {
                 border: 'none', cursor: 'pointer', borderRadius: 4,
                 display: 'flex', alignItems: 'center', gap: 8,
               }}>
-                <span style={{ fontSize: '1.1rem' }}>🎙</span> Voice · ElevenLabs
-              </button>
-              <button onClick={() => startSession(pendingDuration, 'hybrid')} style={{
-                padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
-                letterSpacing: '1.5px', textTransform: 'uppercase',
-                background: 'var(--bg)', color: 'var(--text)',
-                border: 'none', cursor: 'pointer', borderRadius: 4,
-                display: 'flex', alignItems: 'center', gap: 8,
-                boxShadow: '0 0 0 1px rgba(74,124,89,0.3)',
-              }}>
-                <span style={{ fontSize: '1.1rem' }}>🧠</span> Voice · Hybrid
+                Voice
               </button>
               <button onClick={() => startSession(pendingDuration, 'text')} style={{
                 padding: '14px 24px', fontSize: '0.72rem', fontWeight: 500,
@@ -467,7 +475,7 @@ export default function CoachingToday() {
                 border: '1px solid rgba(252,250,247,0.3)', cursor: 'pointer', borderRadius: 4,
                 display: 'flex', alignItems: 'center', gap: 8,
               }}>
-                <span style={{ fontSize: '1.1rem' }}>💬</span> Text
+                Text
               </button>
             </div>
             <button onClick={() => setShowModeSelect(false)} style={{

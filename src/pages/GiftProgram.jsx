@@ -1,20 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { useUser } from '../hooks/useUser';
 import { supabase } from '../services/supabase';
-
-const COACHING_PROGRAMS = [
-  { slug: 'personal-mastery', name: 'Personal Mastery' },
-  { slug: 'executive-business', name: 'Executive & Business Mastery' },
-  { slug: 'dating-relationships', name: 'Dating & Relationship Mastery' },
-  { slug: 'spiritual-mastery', name: 'Spiritual Mastery' },
-  { slug: 'mental-performance', name: 'Mental Performance' },
-  { slug: 'physical-mastery', name: 'Physical Mastery' },
-  { slug: 'health-longevity', name: 'Health & Longevity' },
-  { slug: 'financial-mastery', name: 'Financial Mastery' },
-  { slug: 'social-mastery', name: 'Social Mastery' },
-];
 
 const DURATION_OPTIONS = [
   { value: '4_weeks', label: '4 weeks' },
@@ -50,9 +38,19 @@ export default function GiftProgram() {
   const navigate = useNavigate();
   const { profile } = useUser();
 
+  const [availablePrograms, setAvailablePrograms] = useState([]);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [personalMessage, setPersonalMessage] = useState('');
   const [selectedPrograms, setSelectedPrograms] = useState([]);
+
+  // Load programs from DB — single source of truth
+  useEffect(() => {
+    supabase.from('coaching_programs')
+      .select('slug, name')
+      .order('name')
+      .then(({ data }) => setAvailablePrograms(data || []))
+      .catch(() => {});
+  }, []);
   const [duration, setDuration] = useState('12_weeks');
   const [monthlyLimit, setMonthlyLimit] = useState('25.00');
   const [sessionsPerMonth, setSessionsPerMonth] = useState('12');
@@ -193,7 +191,7 @@ export default function GiftProgram() {
         {/* Program Access */}
         <div className="eyebrow" style={{ marginBottom: 16 }}>Program Access</div>
         <div className="card" style={{ padding: 0, marginBottom: 24 }}>
-          {COACHING_PROGRAMS.map((prog, idx) => (
+          {availablePrograms.map((prog, idx) => (
             <label
               key={prog.slug}
               style={{
@@ -202,7 +200,7 @@ export default function GiftProgram() {
                 gap: 14,
                 padding: '14px 32px',
                 cursor: 'pointer',
-                borderBottom: idx < COACHING_PROGRAMS.length - 1
+                borderBottom: idx < availablePrograms.length - 1
                   ? '1px solid rgba(26, 28, 30, 0.06)'
                   : 'none',
                 transition: 'background 0.15s',

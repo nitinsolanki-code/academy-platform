@@ -7,7 +7,7 @@ import { supabase } from '../services/supabase';
 const ROLE_LABELS = {
   platform_owner: 'Platform Owner',
   administrator: 'Administrator',
-  parent: 'Parent',
+  parent_guardian: 'Parent',
   evaluator: 'Evaluator',
   learner: 'Learner',
   coaching_participant: 'Coaching Participant',
@@ -17,7 +17,7 @@ const ROLE_LABELS = {
 const ROLE_ORDER = [
   'platform_owner',
   'administrator',
-  'parent',
+  'parent_guardian',
   'evaluator',
   'coaching_participant',
   'learner',
@@ -69,6 +69,21 @@ export default function PeopleAccess() {
           (a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b)
         ),
       }));
+
+      // Mark duplicate display_name accounts (e.g. two Nitin logins)
+      const nameCounts = {};
+      merged.forEach(m => {
+        const n = m.display_name || '';
+        nameCounts[n] = (nameCounts[n] || 0) + 1;
+      });
+      const nameIdx = {};
+      merged.forEach(m => {
+        const n = m.display_name || '';
+        if (nameCounts[n] > 1) {
+          nameIdx[n] = (nameIdx[n] || 0) + 1;
+          m._altAccount = nameIdx[n] > 1;
+        }
+      });
 
       setMembers(merged);
 
@@ -150,7 +165,10 @@ export default function PeopleAccess() {
       <div className="card" style={{ padding: 0 }}>
         {members.length === 0 ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-mid)' }}>
-            No members found.
+            <p style={{ margin: '0 0 8px' }}>No members found.</p>
+            <p style={{ fontSize: '0.72rem', margin: 0 }}>
+              Run the database migration to configure user roles.
+            </p>
           </div>
         ) : (
           members.map((member, idx) => (
@@ -168,6 +186,11 @@ export default function PeopleAccess() {
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 2 }}>
                     {member.email}
+                    {member._altAccount && (
+                      <span style={{ marginLeft: 8, fontSize: '0.6rem', fontStyle: 'italic', color: 'var(--text-light)' }}>
+                        (alternate account)
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div style={{ fontSize: '0.65rem', color: 'var(--text-mid)' }}>
