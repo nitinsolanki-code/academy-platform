@@ -66,18 +66,23 @@ export default function MethodologyMap() {
   };
 
   // Group principles, interventions, frameworks per program
+  // Principles use 'programs' array field, not 'program_slug'
   const principlesByProgram = {};
   principles.forEach(p => {
-    const slug = p.program_slug || 'general';
-    if (!principlesByProgram[slug]) principlesByProgram[slug] = [];
-    principlesByProgram[slug].push(p);
+    const progs = p.programs || (p.program_slug ? [p.program_slug] : ['general']);
+    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+      if (!principlesByProgram[slug]) principlesByProgram[slug] = [];
+      principlesByProgram[slug].push(p);
+    });
   });
 
   const interventionsByProgram = {};
   interventions.forEach(i => {
-    const slug = i.program_slug || 'general';
-    if (!interventionsByProgram[slug]) interventionsByProgram[slug] = [];
-    interventionsByProgram[slug].push(i);
+    const progs = i.programs || (i.program_slug ? [i.program_slug] : ['general']);
+    (Array.isArray(progs) ? progs : [progs]).forEach(slug => {
+      if (!interventionsByProgram[slug]) interventionsByProgram[slug] = [];
+      interventionsByProgram[slug].push(i);
+    });
   });
 
   const frameworksByProgram = {};

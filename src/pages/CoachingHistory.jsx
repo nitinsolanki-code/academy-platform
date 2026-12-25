@@ -187,20 +187,33 @@ export default function CoachingHistory() {
                           Test
                         </span>
                       )}
-                      {grades && (grades.gpt?.overall || grades.claude?.overall || grades.gemini?.overall) && (
-                        <span style={{
-                          padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', fontWeight: 500,
-                          background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
-                          color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
-                        }}>
-                          {grades.gpt?.overall != null && `${grades.gpt.requested_model || 'GPT'}: ${grades.gpt.overall}`}
-                          {grades.gpt?.overall != null && grades.claude?.overall != null && ' · '}
-                          {grades.claude?.overall != null && `${grades.claude.requested_model || 'Claude'}: ${grades.claude.overall}`}
-                          {(grades.gpt?.overall != null || grades.claude?.overall != null) && grades.gemini?.overall != null && ' · '}
-                          {grades.gemini?.overall != null && `${grades.gemini.requested_model || 'Gemini'}: ${grades.gemini.overall}`}
-                          {grades.average != null && ` · Avg: ${grades.average}`}
-                        </span>
-                      )}
+                      {grades && (grades.gpt?.overall || grades.claude?.overall || grades.gemini?.overall) && (() => {
+                        const graders = [
+                          { key: 'gpt', label: 'GPT', data: grades.gpt },
+                          { key: 'claude', label: 'Claude', data: grades.claude },
+                          { key: 'gemini', label: 'Gemini', data: grades.gemini },
+                        ];
+                        const completed = graders.filter(g => g.data?.overall != null);
+                        const missing = graders.filter(g => !g.data?.overall);
+                        return (
+                          <>
+                            <span style={{
+                              padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', fontWeight: 500,
+                              background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
+                              color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
+                            }}>
+                              {completed.map((g, i) => `${g.data.requested_model || g.label}: ${g.data.overall}`).join(' · ')}
+                              {grades.average != null && ` · Avg: ${grades.average}`}
+                              {completed.length < 3 && ` (${completed.length}/3 graders)`}
+                            </span>
+                            {missing.length > 0 && (
+                              <span style={{ fontSize: '0.6rem', color: '#b45309' }}>
+                                {missing.map(g => g.label).join(', ')}: not recorded
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                       {/* PE/SE badges */}
                       {grades && (() => {
                         const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;

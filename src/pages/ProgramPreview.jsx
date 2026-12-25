@@ -284,23 +284,20 @@ export default function ProgramPreview() {
         .contains('programs', [knowledgeSlug]);
       setExperts(exps || []);
 
-      // Load curriculum from coaching_curricula (primary) or coaching_modules (fallback)
+      // Load curriculum from coaching_curricula table
+      // Table has: curriculum_weeks (array of {week, theme, focus}), objectives, exercises, expert_names
       const { data: curricula } = await supabase
         .from('coaching_curricula')
-        .select('curriculum')
+        .select('curriculum_weeks, objectives, exercises, expert_names, outcomes')
         .eq('user_id', user.id)
         .eq('program_slug', slug)
         .maybeSingle();
 
-      if (curricula?.curriculum?.weeks) {
-        // coaching_curricula stores full curriculum JSON with weeks array
-        const weeks = curricula.curriculum.weeks.map((w, i) => ({
+      if (curricula?.curriculum_weeks?.length) {
+        const weeks = curricula.curriculum_weeks.map((w, i) => ({
           week_number: w.week || i + 1,
-          title: w.title || w.theme || `Week ${i + 1}`,
-          description: w.objective || w.description || '',
-          exercises: w.exercises || [],
-          expert_references: w.expert_references || w.experts || [],
-          framework: w.framework || '',
+          title: w.theme || `Week ${i + 1}`,
+          description: w.focus || '',
         }));
         setModules(weeks);
       } else {
