@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
-import CoachConfig from '../components/CoachConfig';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -15,10 +14,36 @@ export default function Settings() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [sessionCount, setSessionCount] = useState(null);
+  const [estimatedCost, setEstimatedCost] = useState(null);
 
   useEffect(() => {
     if (profile) setDisplayName(profile.display_name || '');
   }, [profile]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    loadUsageStats();
+  }, [user?.id]);
+
+  const loadUsageStats = async () => {
+    const results = await Promise.allSettled([
+      supabase
+        .from('coaching_sessions')
+        .select('id, estimated_cost_usd', { count: 'exact' })
+        .eq('user_id', user.id),
+    ]);
+    if (results[0].status === 'fulfilled') {
+      const { data, count } = results[0].value;
+      setSessionCount(count || 0);
+      if (data && data.length > 0) {
+        const totalCost = data.reduce((sum, s) => sum + (s.estimated_cost_usd || 0.15), 0);
+        setEstimatedCost(totalCost.toFixed(2));
+      } else {
+        setEstimatedCost('0.00');
+      }
+    }
+  };
 
   const handleSaveName = async () => {
     if (!displayName.trim()) return;
@@ -52,12 +77,119 @@ export default function Settings() {
     setChangingPassword(false);
   };
 
+  const providers = [
+    { name: 'OpenAI', status: 'Active', model: 'GPT-6.2 Sol' },
+    { name: 'Anthropic', status: 'Active', model: 'Claude Sonnet 5.6' },
+    { name: 'Google', status: 'Active', model: 'Gemini 4 Carbon' },
+    { name: 'ElevenLabs', status: 'Active', model: 'Voice synthesis' },
+    { name: 'Anam', status: 'Testing', model: 'Avatar' },
+  ];
+
   return (
     <Layout userName={profile?.display_name} backTo="/" backLabel="Home">
-      <h1 className="page-title" style={{ fontSize: '1.6rem' }}>Settings</h1>
-      <p className="page-subtitle" style={{ marginBottom: 24 }}>
-        Manage your account and preferences.
+      <h1 className="page-title" style={{ fontSize: '1.6rem', fontWeight: 300 }}>Academy Settings</h1>
+      <p className="page-subtitle" style={{ marginBottom: 32, fontWeight: 300 }}>
+        Manage your personal coaching platform
       </p>
+
+      {/* AI Providers */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 16 }}>AI Providers</div>
+        {providers.map((p, i) => (
+          <div key={p.name} style={{
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            padding: '10px 0',
+            borderBottom: i < providers.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+          }}>
+            <div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 400 }}>{p.name}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontWeight: 300 }}>{p.model}</div>
+            </div>
+            <span className="badge badge-active" style={{
+              fontSize: '0.65rem',
+              background: p.status === 'Active' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(255, 193, 7, 0.1)',
+              color: p.status === 'Active' ? '#4caf50' : '#f9a825',
+            }}>
+              {p.status}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Coaching Evaluation */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 16 }}>Coaching Evaluation</div>
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
+            Assessment Rubric
+          </div>
+          <div style={{ fontSize: '0.88rem', fontWeight: 300 }}>v3.0 — Three-part assessment</div>
+        </div>
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
+            Grading Models
+          </div>
+          <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
+            GPT-6.2 Sol &middot; Claude Sonnet 5.6 &middot; Gemini 4 Carbon
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
+            Dimensions
+          </div>
+          <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
+            10 coach excellence &middot; 8 participant engagement &middot; 4 session effectiveness
+          </div>
+        </div>
+      </div>
+
+      {/* Usage & Spending */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 16 }}>Usage &amp; Spending</div>
+        <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
+              Total Sessions
+            </div>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 300 }}>
+              {sessionCount !== null ? sessionCount : '—'}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
+              Estimated Cost
+            </div>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 300 }}>
+              ${estimatedCost || '—'}
+            </div>
+          </div>
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <button className="btn-secondary" onClick={() => navigate('/coaching/costs')}
+            style={{ padding: '8px 16px', fontSize: '0.65rem' }}>
+            View detailed costs
+          </button>
+        </div>
+      </div>
+
+      {/* Privacy & Data */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 16 }}>Privacy &amp; Data</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}>
+          <div>
+            <div style={{ fontSize: '0.88rem', fontWeight: 400 }}>Transcript retention</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>All coaching transcripts are stored indefinitely</div>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Indefinite</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
+          <div>
+            <div style={{ fontSize: '0.88rem', fontWeight: 400 }}>Data export</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Download your coaching data</div>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300 }}>Available</span>
+        </div>
+      </div>
 
       {/* Profile */}
       <div className="card" style={{ marginBottom: 16 }}>
@@ -135,17 +267,9 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Danger zone */}
+      {/* Account */}
       <div className="card" style={{ borderColor: 'var(--error)' }}>
         <div className="eyebrow" style={{ marginBottom: 16, color: 'var(--error)' }}>Account</div>
-        {/* Coach Configuration — only for Nitin */}
-        {(user?.email === 'nitin@solanki.co' || user?.email === 'nitin.k.solanki@gmail.com') && (
-          <div style={{ marginBottom: 40 }}>
-            <div style={{ height: 1, background: 'var(--border)', margin: '32px 0' }} />
-            <CoachConfig />
-          </div>
-        )}
-
         <button onClick={async () => { await supabase.auth.signOut(); navigate('/'); }}
           style={{
             padding: '10px 24px', fontSize: '0.7rem', fontWeight: 500,

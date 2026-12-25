@@ -48,6 +48,9 @@ import KnowledgeLibrary from './pages/KnowledgeLibrary';
 import CoachingLab from './pages/CoachingLab';
 import CoachingCosts from './pages/CoachingCosts';
 import MyPrograms from './pages/MyPrograms';
+import MyLife from './pages/MyLife';
+import PeopleAccess from './pages/PeopleAccess';
+import GiftProgram from './pages/GiftProgram';
 import CoachingGuard from './components/CoachingGuard';
 
 function Unauthorized() {
@@ -196,6 +199,9 @@ function AuthenticatedApp() {
       <Route path="/coaching/program/:slug" element={<CoachingGuard><ProgramPreview /></CoachingGuard>} />
       <Route path="/coaching/understanding" element={<CoachingGuard><CoachUnderstanding /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
+      <Route path="/coaching/my-life" element={<CoachingGuard><MyLife /></CoachingGuard>} />
+      <Route path="/academy/people" element={<PeopleAccess />} />
+      <Route path="/academy/gift" element={<GiftProgram />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

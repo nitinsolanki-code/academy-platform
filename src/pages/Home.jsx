@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import WelcomeTour from '../components/WelcomeTour';
 import { useUser } from '../hooks/useUser';
 import { usePrograms } from '../hooks/usePrograms';
+import { supabase } from '../services/supabase';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -13,11 +14,41 @@ export default function Home() {
   const [showTour, setShowTour] = useState(() => {
     try { return !localStorage.getItem('academy-tour-done'); } catch { return false; }
   });
+  const [userRoles, setUserRoles] = useState([]);
+  const [coachingCount, setCoachingCount] = useState(0);
+  const [learnerNames, setLearnerNames] = useState('');
 
   const dismissTour = () => {
     setShowTour(false);
     try { localStorage.setItem('academy-tour-done', '1'); } catch {}
   };
+
+  // Load user roles (graceful fallback if table doesn't exist yet)
+  useEffect(() => {
+    supabase.from('academy_user_roles').select('role')
+      .then(({ data }) => {
+        if (data) setUserRoles(data.map(r => r.role));
+      })
+      .catch(() => {});
+  }, []);
+
+  // Load coaching program count
+  useEffect(() => {
+    supabase.from('coaching_programs').select('id', { count: 'exact', head: true })
+      .then(({ count }) => setCoachingCount(count || 0))
+      .catch(() => {});
+  }, []);
+
+  // Derive learner names from programs
+  useEffect(() => {
+    if (!programs.length) return;
+    const names = [...new Set(
+      programs
+        .filter(p => p.student_name || p.learner_name)
+        .map(p => p.student_name || p.learner_name)
+    )];
+    setLearnerNames(names.join(' \u00b7 '));
+  }, [programs]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -27,171 +58,275 @@ export default function Home() {
   };
 
   if (loading) {
-    return <Layout userName={profile?.display_name}><div className="loading"><div className="loading-spinner" /></div></Layout>;
+    return (
+      <Layout userName={profile?.display_name}>
+        <div className="loading"><div className="loading-spinner" /></div>
+      </Layout>
+    );
   }
 
+  // Role detection with fallback
   const isParent = programs.some(p => p.roles?.includes('admin') || p.roles?.includes('evaluator'));
   const isLearner = programs.some(p => p.roles?.includes('learner'));
 
-  const activePrograms = programs.filter(p => p.status === 'active');
-  const completedPrograms = programs.filter(p => p.status === 'completed');
+  const hasCoaching = userRoles.includes('coaching_participant') || coachingCount > 0 || isParent;
+  const hasLearning = userRoles.includes('learner') || userRoles.includes('parent_guardian') || userRoles.includes('evaluator') || programs.length > 0;
+  const isAdmin = userRoles.includes('platform_owner') || userRoles.includes('administrator') || isParent;
 
-return (
+  const activePrograms = programs.filter(p => p.status === 'active');
+  const activeProgramTitle = activePrograms.length === 1 ? activePrograms[0].title : `${activePrograms.length} active programs`;
+
+  const firstName = profile?.display_name?.split(' ')[0] || '';
+
+  return (
     <Layout userName={profile?.display_name}>
-      <h1 className="page-title" style={{ fontWeight: 300 }}>
-        Welcome, <em>{profile?.display_name?.split(' ')[0]}</em>.
+      {showTour && <WelcomeTour onDismiss={dismissTour} />}
+
+      <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>
+        {getGreeting()}, <em>{firstName}</em>.
       </h1>
-      <p className="page-subtitle" style={{ marginBottom: 32 }}>
-        {isParent
-          ? 'Monitor progress, review work and evaluate presentations.'
-          : 'Your learning journey. Your achievements. Your growth.'}
+      <p className="page-subtitle" style={{ marginBottom: 48, color: 'var(--text-mid)' }}>
+        Personal development, education and lifelong learning.
       </p>
 
-      {activePrograms.length > 0 && (
-        <>
-          <div className="eyebrow" style={{ marginBottom: 16 }}>Active Challenges</div>
-          {activePrograms.map(prog => (
-            <div key={prog.id} className="card" style={{ borderLeft: '3px solid var(--text)' }}>
-              <div
-                style={{ cursor: 'pointer' }}
-                onClick={() => navigate(
-                  isParent && !prog.roles?.includes('learner')
-                    ? `/parent/program/${prog.id}`
-                    : `/program/${prog.id}`
-                )}
-              >
-                <div className="eyebrow" style={{ marginBottom: 8 }}>
-                  {prog.program_name || 'Program'}
-                </div>
-                <h2 className="card-title" style={{ fontSize: '1.4rem' }}>{prog.title}</h2>
-                <p className="card-meta">{prog.description}</p>
-                <div style={{ display: 'flex', gap: 32, marginTop: 20, flexWrap: 'wrap' }}>
-                  {prog.rewards?.enabled && (
-                    <div>
-                      <div className="stat-label">Maximum reward</div>
-                      <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', fontWeight: 300 }}>
-                        {(() => {
-                          const tiers = prog.rewards.tiers || [];
-                          const maxVal = tiers.reduce((max, t) => {
-                            const val = t.amount || parseInt(String(t.reward || '').replace(/[^0-9]/g, '')) || t.value || 0;
-                            return Math.max(max, val);
-                          }, 0);
-                          return maxVal > 0 ? `$${maxVal}` : (prog.rewards.maxReward || '—');
-                        })()}
-                      </div>
-                    </div>
+      {/* ── YOUR ACADEMY ── */}
+      <div className="eyebrow" style={{ marginBottom: 20, letterSpacing: '2px' }}>Your Academy</div>
+
+      {/* Personal Mastery card */}
+      {hasCoaching && (
+        <div
+          className="card"
+          onClick={() => navigate('/coaching')}
+          style={{
+            cursor: 'pointer',
+            borderLeft: '3px solid var(--accent)',
+            marginBottom: 16,
+            padding: '28px 32px',
+            transition: 'background 0.15s ease',
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = 'rgba(201, 169, 110, 0.04)'}
+          onMouseLeave={e => e.currentTarget.style.background = ''}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <h2 style={{
+                fontFamily: 'var(--font-serif)',
+                fontSize: '1.35rem',
+                fontWeight: 400,
+                margin: '0 0 6px 0',
+                color: 'var(--text)',
+              }}>
+                Personal Mastery
+              </h2>
+              <p style={{
+                fontSize: '0.78rem',
+                color: 'var(--text-mid)',
+                margin: '0 0 14px 0',
+                lineHeight: 1.5,
+              }}>
+                Your personal team of specialist AI coaches
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <span style={{
+                  fontSize: '0.72rem',
+                  color: 'var(--text-light)',
+                }}>
+                  {coachingCount} {coachingCount === 1 ? 'coaching program' : 'coaching programs'}
+                </span>
+                <span className="badge badge-active" style={{ fontSize: '0.6rem' }}>Active</span>
+              </div>
+            </div>
+            <span style={{
+              fontSize: '1.2rem',
+              color: 'var(--text-light)',
+              marginTop: 4,
+            }}>&rsaquo;</span>
+          </div>
+        </div>
+      )}
+
+      {/* Learning Academy card */}
+      {hasLearning && (
+        <div
+          className="card"
+          style={{
+            borderLeft: '3px solid var(--text)',
+            marginBottom: 16,
+            padding: 0,
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            onClick={() => {
+              if (activePrograms.length === 1) {
+                navigate(isParent && !activePrograms[0].roles?.includes('learner')
+                  ? `/parent/program/${activePrograms[0].id}`
+                  : `/program/${activePrograms[0].id}`);
+              } else if (isParent) {
+                navigate('/parent');
+              }
+            }}
+            style={{
+              cursor: 'pointer',
+              padding: '28px 32px',
+              transition: 'background 0.15s ease',
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(26, 28, 30, 0.015)'}
+            onMouseLeave={e => e.currentTarget.style.background = ''}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <h2 style={{
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: '1.35rem',
+                  fontWeight: 400,
+                  margin: '0 0 6px 0',
+                  color: 'var(--text)',
+                }}>
+                  Learning Academy
+                </h2>
+                <p style={{
+                  fontSize: '0.78rem',
+                  color: 'var(--text-mid)',
+                  margin: '0 0 14px 0',
+                  lineHeight: 1.5,
+                }}>
+                  Family education, assignments and development
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  {learnerNames && (
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>
+                      {learnerNames}
+                    </span>
                   )}
-                  {prog.schedule?.v1Deadline && (
-                    <div>
-                      <div className="stat-label">Version 1 due</div>
-                      <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', fontWeight: 300 }}>
-                        {new Date(prog.schedule.v1Deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </div>
-                    </div>
+                  {activePrograms.length > 0 && (
+                    <>
+                      {learnerNames && <span style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>&middot;</span>}
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>
+                        {activeProgramTitle}
+                      </span>
+                    </>
                   )}
-                </div>
-                <div style={{ marginTop: 16 }}>
-                  <span className="badge badge-active">In Progress</span>
+                  {activePrograms.length > 0 && (
+                    <span className="badge badge-active" style={{ fontSize: '0.6rem' }}>Active</span>
+                  )}
                 </div>
               </div>
+              <span style={{
+                fontSize: '1.2rem',
+                color: 'var(--text-light)',
+                marginTop: 4,
+              }}>&rsaquo;</span>
+            </div>
+          </div>
 
-              {/* Start Here button for learners */}
-              {prog.roles?.includes('learner') && (
-                <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-                  <button
-                    className="btn-secondary"
-                    onClick={(e) => { e.stopPropagation(); navigate(`/program/${prog.id}/start`); }}
-                    style={{ padding: '10px 20px', fontSize: '0.7rem' }}
-                  >
-                    📋 Read instructions from Dad
-                  </button>
+          {/* Inline active programs for quick access */}
+          {activePrograms.length > 1 && (
+            <div style={{ borderTop: '1px solid rgba(26, 28, 30, 0.06)' }}>
+              {activePrograms.map((prog, i) => (
+                <div
+                  key={prog.id}
+                  className="doc-item"
+                  style={{
+                    padding: '14px 32px',
+                    cursor: 'pointer',
+                    borderBottom: i < activePrograms.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+                    transition: 'background 0.15s ease',
+                  }}
+                  onClick={() => navigate(
+                    isParent && !prog.roles?.includes('learner')
+                      ? `/parent/program/${prog.id}`
+                      : `/program/${prog.id}`
+                  )}
+                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(26, 28, 30, 0.015)'}
+                  onMouseLeave={e => e.currentTarget.style.background = ''}
+                >
+                  <span className="doc-name" style={{ fontSize: '0.78rem' }}>{prog.title}</span>
+                  <span className="doc-action" style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>&rsaquo;</span>
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </>
-      )}
-
-      {completedPrograms.length > 0 && (
-        <>
-          <div className="eyebrow" style={{ marginTop: 40, marginBottom: 16 }}>Completed</div>
-          {completedPrograms.map(prog => (
-            <div
-              key={prog.id}
-              className="card"
-              style={{ cursor: 'pointer', opacity: 0.8 }}
-              onClick={() => navigate(`/program/${prog.id}`)}
-            >
-              <h2 className="card-title">{prog.title}</h2>
-              <p className="card-meta">{prog.description}</p>
-              <span className="badge badge-active" style={{ marginTop: 12 }}>Completed</span>
-            </div>
-          ))}
-        </>
-      )}
-
-      {programs.length === 0 && (
-        <div className="empty-state">
-          <h3>No active programs</h3>
-          <p>Your next learning challenge will appear here.</p>
+          )}
         </div>
       )}
 
-      {/* Personal Mastery — admin only */}
-      {isParent && (
-        <div style={{ marginTop: 40 }}>
-          <div className="eyebrow" style={{ marginBottom: 16 }}>Personal Mastery</div>
-          <div className="card" style={{ cursor: 'pointer', borderLeft: '3px solid var(--accent)', background: 'rgba(201, 169, 110, 0.04)' }}
-            onClick={() => navigate('/coaching')}>
-            <h2 className="card-title" style={{ fontSize: '1.3rem' }}>My Coaching Dashboard</h2>
-            <p className="card-meta">Daily practice, AI coach, belief register, and personal growth tracking.</p>
-            <span className="badge badge-active" style={{ marginTop: 12 }}>Active</span>
-          </div>
+      {/* Empty state when no applications visible */}
+      {!hasCoaching && !hasLearning && (
+        <div className="empty-state" style={{ marginBottom: 32 }}>
+          <h3>Welcome to Solanki Academy</h3>
+          <p>Your programs will appear here once you are enrolled.</p>
         </div>
       )}
 
-      {isParent && (
-        <div style={{ marginTop: 40 }}>
-          <div className="eyebrow" style={{ marginBottom: 16 }}>Administration</div>
+      {/* ── ADMINISTRATION ── */}
+      {isAdmin && (
+        <div style={{ marginTop: 48 }}>
+          <div className="eyebrow" style={{ marginBottom: 16, letterSpacing: '2px' }}>Administration</div>
           <div className="card" style={{ padding: 0 }}>
-            <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}
-              onClick={() => navigate('/parent/digest')}>
-              <span className="doc-name">📋 Daily briefing</span>
-              <span className="doc-action">→</span>
-            </div>
-            <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}
-              onClick={() => navigate('/parent')}>
-              <span className="doc-name">View all programs</span>
-              <span className="doc-action">→</span>
-            </div>
-            <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer', borderBottom: '1px solid rgba(26, 28, 30, 0.06)' }}
-              onClick={() => navigate('/admin/programs')}>
-              <span className="doc-name">Create & manage assignments</span>
-              <span className="doc-action">→</span>
-            </div>
-            <div className="doc-item" style={{ padding: '16px 32px', cursor: 'pointer' }}
-              onClick={() => navigate('/admin/users')}>
-              <span className="doc-name">Manage users</span>
-              <span className="doc-action">→</span>
-            </div>
+            {[
+              { label: 'People & Access', route: '/academy/people', desc: 'Manage users, roles and permissions' },
+              { label: 'Gift a Program', route: '/academy/gift', desc: 'Invite someone to a coaching program' },
+              { label: 'Program Catalog', route: '/academy/catalog', desc: 'Browse available programs' },
+              { label: 'Usage & Spending', route: '/coaching/costs', desc: 'API costs and session analytics' },
+              { label: 'Academy Settings', route: '/settings', desc: 'Platform configuration' },
+            ].map((item, i, arr) => (
+              <div
+                key={item.route}
+                className="doc-item"
+                style={{
+                  padding: '16px 32px',
+                  cursor: 'pointer',
+                  borderBottom: i < arr.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  transition: 'background 0.15s ease',
+                }}
+                onClick={() => navigate(item.route)}
+                onMouseEnter={e => e.currentTarget.style.background = 'rgba(26, 28, 30, 0.015)'}
+                onMouseLeave={e => e.currentTarget.style.background = ''}
+              >
+                <div>
+                  <span className="doc-name" style={{ fontSize: '0.82rem', display: 'block' }}>{item.label}</span>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-light)', marginTop: 2, display: 'block' }}>{item.desc}</span>
+                </div>
+                <span className="doc-action" style={{ fontSize: '0.9rem', color: 'var(--text-light)' }}>&rsaquo;</span>
+              </div>
+            ))}
           </div>
         </div>
       )}
-      {/* Quick links */}
-      <div style={{ marginTop: 40, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
-          onClick={() => navigate('/settings')}>
-          ⚙️ Settings
-        </button>
-        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
-          onClick={() => navigate('/help')}>
-          ❓ Help
-        </button>
-        <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.65rem' }}
-          onClick={() => navigate('/glossary')}>
-          Glossary
-        </button>
-      </div>
+
+      {/* ── QUICK ACCESS ── */}
+      {isParent && (
+        <div style={{ marginTop: 48 }}>
+          <div className="eyebrow" style={{ marginBottom: 16, letterSpacing: '2px' }}>Quick Access</div>
+          <div className="card" style={{ padding: 0 }}>
+            {[
+              { label: 'Daily Briefing', route: '/parent/digest' },
+              { label: 'View All Programs', route: '/parent' },
+              { label: 'Create & Manage Assignments', route: '/admin/programs' },
+            ].map((item, i, arr) => (
+              <div
+                key={item.route}
+                className="doc-item"
+                style={{
+                  padding: '14px 32px',
+                  cursor: 'pointer',
+                  borderBottom: i < arr.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+                  transition: 'background 0.15s ease',
+                }}
+                onClick={() => navigate(item.route)}
+                onMouseEnter={e => e.currentTarget.style.background = 'rgba(26, 28, 30, 0.015)'}
+                onMouseLeave={e => e.currentTarget.style.background = ''}
+              >
+                <span className="doc-name" style={{ fontSize: '0.78rem' }}>{item.label}</span>
+                <span className="doc-action" style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>&rsaquo;</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
