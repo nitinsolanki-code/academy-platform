@@ -12,12 +12,16 @@ export default function CoachInspector() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.allSettled([
-      supabase.from('coaching_programs').select('*').eq('status', 'active').limit(1).maybeSingle(),
-      supabase.from('knowledge_principles').select('program_slug', { count: 'exact' }),
-      supabase.from('knowledge_interventions').select('program_slug', { count: 'exact' }),
-      supabase.from('knowledge_experts').select('id', { count: 'exact', head: true }),
-      supabase.from('knowledge_frameworks').select('id', { count: 'exact', head: true }),
+    const load = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setLoading(false); return; }
+    const uid = user.id;
+    await Promise.allSettled([
+      supabase.from('coaching_programs').select('*').eq('user_id', uid).eq('status', 'active').limit(1).maybeSingle(),
+      supabase.from('knowledge_principles').select('program_slug').eq('user_id', uid),
+      supabase.from('knowledge_interventions').select('program_slug').eq('user_id', uid),
+      supabase.from('knowledge_experts').select('id', { count: 'exact', head: true }).eq('user_id', uid),
+      supabase.from('knowledge_frameworks').select('id', { count: 'exact', head: true }).eq('user_id', uid),
     ]).then(([progRes, prinRes, intRes, expRes, fwRes]) => {
       setActiveProgram(progRes.status === 'fulfilled' ? progRes.value.data : null);
 
@@ -43,6 +47,8 @@ export default function CoachInspector() {
       setKnowledgeCounts(counts);
       setLoading(false);
     });
+    };
+    load();
   }, []);
 
   if (loading) {

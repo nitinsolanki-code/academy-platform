@@ -12,14 +12,18 @@ export default function MethodologyMap() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.allSettled([
-      supabase.from('knowledge_experts').select('*').order('name'),
-      supabase.from('knowledge_principles').select('*').order('program_slug, title'),
-    ]).then(([expRes, prinRes]) => {
+    const load = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setLoading(false); return; }
+      const [expRes, prinRes] = await Promise.allSettled([
+        supabase.from('knowledge_experts').select('*').eq('user_id', user.id).order('name'),
+        supabase.from('knowledge_principles').select('*').eq('user_id', user.id).order('program_slug, title'),
+      ]);
       setExperts(expRes.status === 'fulfilled' ? (expRes.value.data || []) : []);
       setPrinciples(prinRes.status === 'fulfilled' ? (prinRes.value.data || []) : []);
       setLoading(false);
-    });
+    };
+    load();
   }, []);
 
   if (loading) {

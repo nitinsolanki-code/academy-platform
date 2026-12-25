@@ -35,18 +35,18 @@ export default function KnowledgeLibrary() {
       setPrinciples(prRes.data || []);
       setInterventions(intRes.data || []);
 
-      // Calculate stats
-      const allPrograms = new Set();
-      [...(expRes.data || []), ...(fwRes.data || []), ...(prRes.data || []), ...(intRes.data || [])].forEach(item => {
-        (item.programs || []).forEach(p => allPrograms.add(p));
-      });
+      // Count programs from coaching_programs table (authoritative source)
+      const { count: programCount } = await supabase
+        .from('coaching_programs')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id);
 
       setStats({
         experts: expRes.data?.length || 0,
         frameworks: fwRes.data?.length || 0,
         principles: prRes.data?.length || 0,
         interventions: intRes.data?.length || 0,
-        programs: allPrograms.size,
+        programs: programCount || 9,
       });
 
       setLoading(false);

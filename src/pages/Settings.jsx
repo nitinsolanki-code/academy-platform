@@ -29,28 +29,24 @@ export default function Settings() {
   }, [user?.id]);
 
   const loadUsageStats = async () => {
-    // Try coaching_usage first (actual cost tracking), fall back to coaching_sessions
-    // Try coaching_usage — column is estimated_cost_usd, session_id may or may not exist
-    const { data: usage, error: usageErr } = await supabase
+    // Always count from coaching_sessions (same source as History page)
+    const { count } = await supabase
+      .from('coaching_sessions')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id);
+    setSessionCount(count || 0);
+
+    // Load actual costs from coaching_usage
+    const { data: usage } = await supabase
       .from('coaching_usage')
-      .select('estimated_cost_usd, session_id, created_at')
+      .select('estimated_cost_usd')
       .eq('user_id', user.id);
 
-    if (!usageErr && usage && usage.length > 0) {
-      // Count sessions by session_id if available, else by time proximity
-      const sessionIds = usage.map(u => u.session_id).filter(Boolean);
-      const uniqueSessions = new Set(sessionIds);
-      setSessionCount(uniqueSessions.size > 0 ? uniqueSessions.size : null);
+    if (usage && usage.length > 0) {
       const totalCost = usage.reduce((sum, u) => sum + (parseFloat(u.estimated_cost_usd) || 0), 0);
       setEstimatedCost(totalCost > 0 ? totalCost.toFixed(2) : null);
     } else {
-      // Fallback to coaching_sessions
-      const { count } = await supabase
-        .from('coaching_sessions')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id);
-      setSessionCount(count || 0);
-      setEstimatedCost(null); // Don't fake a cost
+      setEstimatedCost(null);
     }
   };
 
