@@ -64,18 +64,40 @@ export default function CoachingCosts() {
 
   // Group by session — use session_id if available, else group by 5-minute time windows
   const bySession = {};
+  // Build a time-index for session_id lookups: map session_id → earliest timestamp
+  const sessionTimestamps = {};
   const sortedFiltered = [...filtered].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  // First pass: collect all known session_ids and their time ranges
+  sortedFiltered.forEach(u => {
+    if (u.session_id) {
+      const ts = new Date(u.created_at).getTime();
+      if (!sessionTimestamps[u.session_id]) sessionTimestamps[u.session_id] = { min: ts, max: ts };
+      sessionTimestamps[u.session_id].min = Math.min(sessionTimestamps[u.session_id].min, ts);
+      sessionTimestamps[u.session_id].max = Math.max(sessionTimestamps[u.session_id].max, ts);
+    }
+  });
+
   sortedFiltered.forEach(u => {
     let sid = u.session_id;
     if (!sid) {
-      // Group by 5-minute time proximity
+      // Try to match to an existing session by time proximity (5 minutes)
       const ts = new Date(u.created_at).getTime();
-      const existingKey = Object.keys(bySession).find(k => {
-        if (k.startsWith('session_')) return false;
-        const keyTs = parseInt(k);
-        return !isNaN(keyTs) && Math.abs(ts - keyTs) < 300000;
-      });
-      sid = existingKey || String(ts);
+      // Check if any known session_id is within 5 minutes
+      const matchedSession = Object.entries(sessionTimestamps).find(([, range]) =>
+        ts >= range.min - 300000 && ts <= range.max + 300000
+      );
+      if (matchedSession) {
+        sid = matchedSession[0];
+      } else {
+        // Group orphan records by 5-minute proximity to each other
+        const existingKey = Object.keys(bySession).find(k => {
+          const group = bySession[k];
+          const groupTs = new Date(group.date).getTime();
+          return Math.abs(ts - groupTs) < 300000;
+        });
+        sid = existingKey || `orphan_${ts}`;
+      }
     }
     if (!bySession[sid]) bySession[sid] = { cost: 0, calls: 0, date: u.created_at, providers: new Set(), models: new Set(), purpose: u.purpose || '', breakdown: [] };
     bySession[sid].cost += parseFloat(u.estimated_cost_usd) || 0;
@@ -84,7 +106,6 @@ export default function CoachingCosts() {
     if (u.model) bySession[sid].models.add(u.model);
     if (u.purpose) bySession[sid].purpose = u.purpose;
     if (new Date(u.created_at) < new Date(bySession[sid].date)) bySession[sid].date = u.created_at;
-    // Track per-provider costs for breakdown
     bySession[sid].breakdown.push({ provider: u.provider || 'unknown', model: u.model || '', cost: parseFloat(u.estimated_cost_usd) || 0, purpose: u.purpose || '' });
   });
 

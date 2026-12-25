@@ -21,8 +21,8 @@ export default function MethodologyMap() {
       if (!user) { setLoading(false); return; }
       const [expRes, prinRes, intRes, fwRes] = await Promise.allSettled([
         supabase.from('knowledge_experts').select('*').eq('user_id', user.id).order('name'),
-        supabase.from('knowledge_principles').select('*').eq('user_id', user.id).order('program_slug, title'),
-        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id).order('program_slug, title'),
+        supabase.from('knowledge_principles').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id),
         supabase.from('knowledge_frameworks').select('*').eq('user_id', user.id).order('name'),
       ]);
       setExperts(expRes.status === 'fulfilled' ? (expRes.value.data || []) : []);

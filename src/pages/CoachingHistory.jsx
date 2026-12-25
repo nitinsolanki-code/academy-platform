@@ -193,11 +193,11 @@ export default function CoachingHistory() {
                           background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
                           color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
                         }}>
-                          {grades.gpt?.overall != null && `${grades.gpt.requested_model || (grades.rubric_version === '3.0.0' ? 'gpt-6.2-sol' : 'GPT')}: ${grades.gpt.overall}`}
+                          {grades.gpt?.overall != null && `${grades.gpt.requested_model || 'GPT'}: ${grades.gpt.overall}`}
                           {grades.gpt?.overall != null && grades.claude?.overall != null && ' · '}
-                          {grades.claude?.overall != null && `${grades.claude.requested_model || (grades.rubric_version === '3.0.0' ? 'claude-sonnet-5-6' : 'Claude')}: ${grades.claude.overall}`}
+                          {grades.claude?.overall != null && `${grades.claude.requested_model || 'Claude'}: ${grades.claude.overall}`}
                           {(grades.gpt?.overall != null || grades.claude?.overall != null) && grades.gemini?.overall != null && ' · '}
-                          {grades.gemini?.overall != null && `${grades.gemini.requested_model || (grades.rubric_version === '3.0.0' ? 'gemini-4-carbon' : 'Gemini')}: ${grades.gemini.overall}`}
+                          {grades.gemini?.overall != null && `${grades.gemini.requested_model || 'Gemini'}: ${grades.gemini.overall}`}
                           {grades.average != null && ` · Avg: ${grades.average}`}
                         </span>
                       )}
@@ -286,19 +286,19 @@ export default function CoachingHistory() {
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                             {grades.gpt?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gpt?.requested_model || (grades.rubric_version === '3.0.0' ? 'gpt-6.2-sol' : 'GPT')}</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gpt?.requested_model || 'GPT'}</div>
                                 {renderGradeBar(grades.gpt.overall, 100)}
                               </div>
                             )}
                             {grades.claude?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.claude?.requested_model || (grades.rubric_version === '3.0.0' ? 'claude-sonnet-5-6' : 'Claude')}</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.claude?.requested_model || 'Claude'}</div>
                                 {renderGradeBar(grades.claude.overall, 100)}
                               </div>
                             )}
                             {grades.gemini?.overall != null && (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gemini?.requested_model || (grades.rubric_version === '3.0.0' ? 'gemini-4-carbon' : 'Gemini')}</div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gemini?.requested_model || 'Gemini'}</div>
                                 {renderGradeBar(grades.gemini.overall, 100)}
                               </div>
                             )}

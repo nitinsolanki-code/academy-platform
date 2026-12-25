@@ -284,14 +284,35 @@ export default function ProgramPreview() {
         .contains('programs', [knowledgeSlug]);
       setExperts(exps || []);
 
-      // Load coaching modules (curriculum) for this program
-      const { data: mods } = await supabase
-        .from('coaching_modules')
-        .select('week_number, title, description, coaching_playbook')
+      // Load curriculum from coaching_curricula (primary) or coaching_modules (fallback)
+      const { data: curricula } = await supabase
+        .from('coaching_curricula')
+        .select('curriculum')
         .eq('user_id', user.id)
         .eq('program_slug', slug)
-        .order('week_number');
-      setModules(mods || []);
+        .maybeSingle();
+
+      if (curricula?.curriculum?.weeks) {
+        // coaching_curricula stores full curriculum JSON with weeks array
+        const weeks = curricula.curriculum.weeks.map((w, i) => ({
+          week_number: w.week || i + 1,
+          title: w.title || w.theme || `Week ${i + 1}`,
+          description: w.objective || w.description || '',
+          exercises: w.exercises || [],
+          expert_references: w.expert_references || w.experts || [],
+          framework: w.framework || '',
+        }));
+        setModules(weeks);
+      } else {
+        // Fallback to coaching_modules table
+        const { data: mods } = await supabase
+          .from('coaching_modules')
+          .select('week_number, title, description, coaching_playbook')
+          .eq('user_id', user.id)
+          .eq('program_slug', slug)
+          .order('week_number');
+        setModules(mods || []);
+      }
 
       // Load discovery progress for this program
       const { data: progress } = await supabase
@@ -374,11 +395,18 @@ export default function ProgramPreview() {
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="eyebrow" style={{ marginBottom: 12 }}>Curriculum ({modules.length} weeks)</div>
             {modules.map((mod, i) => (
-              <div key={mod.week_number} style={{ padding: '10px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>Week {mod.week_number}: {mod.title}</span>
-                </div>
-                {mod.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 2, lineHeight: 1.4 }}>{mod.description}</div>}
+              <div key={mod.week_number} style={{ padding: '12px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>Week {mod.week_number}: {mod.title}</div>
+                {mod.description && <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginTop: 3, lineHeight: 1.5 }}>{mod.description}</div>}
+                {mod.framework && <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 3 }}>Framework: {mod.framework}</div>}
+                {mod.expert_references?.length > 0 && (
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>Experts: {mod.expert_references.join(', ')}</div>
+                )}
+                {mod.exercises?.length > 0 && (
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>
+                    {mod.exercises.length} exercise{mod.exercises.length > 1 ? 's' : ''}: {mod.exercises.slice(0, 2).join(', ')}{mod.exercises.length > 2 ? '...' : ''}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -505,22 +533,20 @@ export default function ProgramPreview() {
             Curriculum ({modules.length} weeks)
           </div>
           {modules.map((mod, i) => (
-            <div key={mod.week_number} style={{ padding: '10px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
+            <div key={mod.week_number} style={{ padding: '12px 0', borderBottom: i < modules.length - 1 ? '1px solid var(--border)' : 'none' }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>Week {mod.week_number}: {mod.title}</div>
-              {mod.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 2, lineHeight: 1.4 }}>{mod.description}</div>}
+              {mod.description && <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginTop: 3, lineHeight: 1.5 }}>{mod.description}</div>}
+              {mod.framework && <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 3 }}>Framework: {mod.framework}</div>}
+              {mod.expert_references?.length > 0 && (
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>Experts: {mod.expert_references.join(', ')}</div>
+              )}
+              {mod.exercises?.length > 0 && (
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>
+                  {mod.exercises.length} exercise{mod.exercises.length > 1 ? 's' : ''}: {mod.exercises.slice(0, 2).join(', ')}{mod.exercises.length > 2 ? '...' : ''}
+                </div>
+              )}
             </div>
           ))}
-        </div>
-      ) : content?.weeklyStructure ? (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
-            Weekly Structure
-          </div>
-          <p style={{ fontSize: '0.85rem', lineHeight: 1.6, margin: 0 }}>{content.weeklyStructure}</p>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', margin: '8px 0 0', fontStyle: 'italic' }}>
-            Curriculum is delivered through coaching sessions — your coach adapts to your progress.
-          </p>
         </div>
       ) : null}
 
