@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
-import WelcomeTour from '../components/WelcomeTour';
 import { useUser } from '../hooks/useUser';
 import { usePrograms } from '../hooks/usePrograms';
 import { supabase } from '../services/supabase';
@@ -11,17 +10,9 @@ export default function Home() {
   const { profile } = useUser();
   const { programs, loading } = usePrograms();
 
-  const [showTour, setShowTour] = useState(() => {
-    try { return !localStorage.getItem('academy-tour-done'); } catch { return false; }
-  });
   const [userRoles, setUserRoles] = useState([]);
   const [coachingCount, setCoachingCount] = useState(0);
   const [learnerNames, setLearnerNames] = useState('');
-
-  const dismissTour = () => {
-    setShowTour(false);
-    try { localStorage.setItem('academy-tour-done', '1'); } catch {}
-  };
 
   // Load user roles (graceful fallback if table doesn't exist yet)
   useEffect(() => {
@@ -80,8 +71,6 @@ export default function Home() {
 
   return (
     <Layout userName={profile?.display_name}>
-      {showTour && <WelcomeTour name={firstName} isParent={isParent} onComplete={dismissTour} />}
-
       <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>
         {getGreeting()}, <em>{firstName}</em>.
       </h1>
