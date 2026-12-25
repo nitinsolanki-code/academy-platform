@@ -97,8 +97,19 @@ export default function CoachingHistory() {
     k: 'Knowledge', l: 'Listening', a: 'Adaptability', act: 'Action', con: 'Continuity', e: 'Empowerment',
     personalization: 'Personalization', depth: 'Depth', challenge: 'Challenge', methodology: 'Methodology',
     knowledge: 'Knowledge', listening: 'Listening', adaptability: 'Adaptability',
-    action_orientation: 'Action', continuity: 'Continuity', empowerment: 'Empowerment'
+    action_orientation: 'Action Orientation', continuity: 'Continuity', empowerment: 'Empowerment',
+    expert_methodology: 'Expert Methodology', barrier_matching: 'Barrier Matching',
+    behavioral_experiments: 'Behavioral Experiments', mode_compliance: 'Mode Compliance',
+    independence: 'Independence', depth_of_reflection: 'Depth of Reflection',
+    emotional_presence: 'Emotional Presence', initiative: 'Initiative',
+    commitment_quality: 'Commitment Quality', resistance_awareness: 'Resistance Awareness',
+    application_intent: 'Application Intent', session_investment: 'Session Investment',
+    openness: 'Openness', insight_generation: 'Insight Generation',
+    behavioral_impact: 'Behavioral Impact', therapeutic_alliance: 'Coach-Participant Alliance',
+    progress_momentum: 'Progress Momentum',
   };
+
+  const dimLabel = (key) => dimensionLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
   const renderGradeBar = (score, max = 10) => {
     if (score == null) return null;
@@ -293,19 +304,35 @@ export default function CoachingHistory() {
                             )}
                           </div>
 
-                          {/* Dimension breakdown if available */}
-                          {(grades.gpt?.dimensions || grades.claude?.dimensions) && (() => {
-                            const dims = grades.gpt?.dimensions || grades.claude?.dimensions || {};
+                          {/* Dimension breakdown — Coach Excellence */}
+                          {(() => {
+                            // Try v3 structure first, then legacy
+                            const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                            const dims = ce?.dimensions || grades.gpt?.dimensions || grades.claude?.dimensions || {};
+                            const max = ce ? 100 : 10;
                             return Object.keys(dims).length > 0 ? (
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Dimension Breakdown</div>
-                                <div style={{ display: 'grid', gap: 6 }}>
-                                  {Object.entries(dims).map(([key, val]) => (
-                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '100px 1fr', alignItems: 'center', gap: 8 }}>
-                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)' }}>{dimensionLabels[key] || key}</span>
-                                      {renderGradeBar(typeof val === "object" && val !== null ? val.score : val, 10)}
-                                    </div>
-                                  ))}
+                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 10 }}>
+                                  {ce ? 'Coach Excellence Dimensions' : 'Dimension Breakdown'}
+                                </div>
+                                <div style={{ display: 'grid', gap: 10 }}>
+                                  {Object.entries(dims).map(([key, val]) => {
+                                    const score = typeof val === "object" && val !== null ? val.score : val;
+                                    if (score == null) return null;
+                                    const pct = (score / max) * 100;
+                                    const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+                                    return (
+                                      <div key={key} style={{ marginBottom: 8 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '0.72rem', marginBottom: 6, gap: 8 }}>
+                                          <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
+                                          <span style={{ color, fontWeight: 500, minWidth: 44, textAlign: 'right', flexShrink: 0 }}>{score}/{max}</span>
+                                        </div>
+                                        <div style={{ height: 5, background: 'var(--border)', borderRadius: 3 }}>
+                                          <div style={{ height: '100%', width: `${Math.min(pct, 100)}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               </div>
                             ) : null;
@@ -341,15 +368,23 @@ export default function CoachingHistory() {
                               </div>
                             )}
                             {pe.dimensions && (
-                              <div style={{ display: 'grid', gap: 6 }}>
-                                {Object.entries(pe.dimensions).map(([key, dim]) => (
-                                  dim?.score != null && (
-                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 8 }}>
-                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
-                                      {renderGradeBar(dim.score, 10)}
+                              <div style={{ display: 'grid', gap: 10 }}>
+                                {Object.entries(pe.dimensions).map(([key, dim]) => {
+                                  if (dim?.score == null) return null;
+                                  const pct = (dim.score / 10) * 100;
+                                  const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+                                  return (
+                                    <div key={key}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 4 }}>
+                                        <span style={{ color: 'var(--text)' }}>{dimLabel(key)}</span>
+                                        <span style={{ color, fontWeight: 500, minWidth: 40, textAlign: 'right' }}>{dim.score}/10</span>
+                                      </div>
+                                      <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
+                                        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
+                                      </div>
                                     </div>
-                                  )
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
                             {pe.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{pe.observations}</p>}
@@ -371,18 +406,64 @@ export default function CoachingHistory() {
                               <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{se.overall}/10</span>
                             </div>
                             {se.dimensions && (
-                              <div style={{ display: 'grid', gap: 6 }}>
-                                {Object.entries(se.dimensions).map(([key, dim]) => (
-                                  dim?.score != null && (
-                                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 8 }}>
-                                      <span style={{ fontSize: '0.75rem', color: 'var(--text)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
-                                      {renderGradeBar(dim.score, 10)}
+                              <div style={{ display: 'grid', gap: 10 }}>
+                                {Object.entries(se.dimensions).map(([key, dim]) => {
+                                  if (dim?.score == null) return null;
+                                  const pct = (dim.score / 10) * 100;
+                                  const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+                                  return (
+                                    <div key={key}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 4 }}>
+                                        <span style={{ color: 'var(--text)' }}>{dimLabel(key)}</span>
+                                        <span style={{ color, fontWeight: 500, minWidth: 40, textAlign: 'right' }}>{dim.score}/10</span>
+                                      </div>
+                                      <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
+                                        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
+                                      </div>
                                     </div>
-                                  )
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
                             {se.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{se.observations}</p>}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Expert Methodologies Applied */}
+                    {grades && (() => {
+                      const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                      const methodologies = ce?.expert_methodologies_applied;
+                      if (!methodologies?.length) return null;
+                      return (
+                        <div>
+                          {sectionHeader('Expert Methodologies Applied')}
+                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                            {methodologies.map((m, i) => (
+                              <div key={i} style={{ fontSize: '0.78rem', marginBottom: i < methodologies.length - 1 ? 8 : 0, padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                                {typeof m === 'string' ? m : m.name || m.methodology || m.expert || JSON.stringify(m)}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Alternative coaching responses */}
+                    {grades && (() => {
+                      const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                      const alternatives = ce?.alternative_coaching_responses;
+                      if (!alternatives?.length) return null;
+                      return (
+                        <div>
+                          {sectionHeader('Alternative Coaching Responses')}
+                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
+                            {alternatives.map((a, i) => (
+                              <div key={i} style={{ fontSize: '0.78rem', marginBottom: i < alternatives.length - 1 ? 8 : 0, padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)', lineHeight: 1.5 }}>
+                                {typeof a === 'string' ? a : a.suggestion || a.response || JSON.stringify(a)}
+                              </div>
+                            ))}
                           </div>
                         </div>
                       );

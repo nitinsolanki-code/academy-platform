@@ -180,6 +180,7 @@ export default function ProgramPreview() {
     'mental-performance': 'mental-performance',
     'communication-influence': 'communication-influence',
     'financial-entrepreneurship': 'financial-entrepreneurship',
+    'sales-deals': 'sales-deals',
     'health-vitality': 'health-vitality',
   };
   // Map to knowledge library program tags
@@ -192,6 +193,7 @@ export default function ProgramPreview() {
     'communication-influence': 'communication',
     'financial-entrepreneurship': 'financial-mindset',
     'health-vitality': 'health-vitality',
+    'sales-deals': 'sales-mastery',
   };
   const content = PROGRAM_CONTENT[slug];
   const knowledgeSlug = KNOWLEDGE_SLUG_MAP[slug] || slug;
@@ -221,9 +223,45 @@ export default function ProgramPreview() {
   }, [slug]);
 
   if (!content) {
+    // No hardcoded content — render from DB data
+    if (!program) {
+      return (
+        <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
+          <div className="loading"><div className="loading-spinner" /></div>
+        </Layout>
+      );
+    }
     return (
       <Layout userName={profile?.display_name} backTo="/coaching/programs" backLabel="Programs">
-        <h1 className="page-title" style={{ fontWeight: 300 }}>Program not found</h1>
+        <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>{program.name}</h1>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', marginBottom: 32 }}>{program.description}</p>
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>Program Details</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: '0.82rem' }}>
+            <div><span style={{ color: 'var(--text-mid)' }}>Focus:</span> {program.focus}</div>
+            <div><span style={{ color: 'var(--text-mid)' }}>Duration:</span> {program.duration_weeks ? `${program.duration_weeks} weeks` : 'Ongoing'}</div>
+            <div><span style={{ color: 'var(--text-mid)' }}>Coach:</span> {program.coach_name || '—'}</div>
+            <div><span style={{ color: 'var(--text-mid)' }}>Style:</span> {program.coach_style || '—'}</div>
+            <div><span style={{ color: 'var(--text-mid)' }}>Discovery:</span> {program.discovery_sessions || 0} sessions</div>
+            <div><span style={{ color: 'var(--text-mid)' }}>Status:</span> {program.status}</div>
+          </div>
+        </div>
+        {experts.length > 0 && (
+          <div className="card">
+            <div className="eyebrow" style={{ marginBottom: 12 }}>Expert Faculty ({experts.length})</div>
+            {experts.map((exp, i) => (
+              <div key={i} style={{ padding: '8px 0', borderBottom: i < experts.length - 1 ? '1px solid var(--border)' : 'none', fontSize: '0.82rem' }}>
+                <span style={{ fontWeight: 500 }}>{exp.name}</span>
+                {exp.specialty && <span style={{ color: 'var(--text-mid)' }}> — {exp.specialty}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ marginTop: 24, textAlign: 'center' }}>
+          <button className="btn-secondary" onClick={() => navigate('/coaching/programs')} style={{ fontSize: '0.75rem' }}>
+            Back to Programs
+          </button>
+        </div>
       </Layout>
     );
   }

@@ -64,8 +64,17 @@ async function getRecommendation(userId) {
     .order('session_date', { ascending: false })
     .limit(5);
 
-  // Get last session with a summary for continuity (any status — test sessions still have real content)
-  const lastRealSession = recentSessions?.find(s => s.summary);
+  // Get last session with a usable summary (skip system artifacts and very short summaries)
+  const isUsableSummary = (s) => {
+    if (!s) return false;
+    const lower = s.toLowerCase();
+    // Skip summaries that are system artifacts or coach meta-commentary
+    if (lower.includes('system artifact') || lower.includes('session template') || lower.includes('opening message appears')) return false;
+    if (lower.includes('let me stop there') || lower.includes('i notice the opening')) return false;
+    if (s.length < 30) return false;
+    return true;
+  };
+  const lastRealSession = recentSessions?.find(s => isUsableSummary(s.summary));
   const lastSummary = lastRealSession?.summary;
   const lastInsight = lastRealSession?.discovery_insight;
   const lastCommitment = lastRealSession?.commitment_made;
