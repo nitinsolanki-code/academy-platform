@@ -267,10 +267,48 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Start session — route by provider
   const startSession = async () => {
-    // Face-to-face mode: always start ElevenLabs voice first (reliable),
-    // then AvatarRenderer connects Anam on top. If Anam gets "integrated" mode,
-    // it manages ElevenLabs server-side with lip sync. If Anam fails or gets
-    // "passthrough" mode, ElevenLabs voice still works independently.
+    // Face-to-face mode with avatar: Anam manages ElevenLabs server-side
+    // Don't start the separate ElevenLabs widget — Anam handles everything
+    if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
+      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+
+      try {
+        await supabase.functions.invoke('elevenlabs-agent', {
+          body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
+        });
+        console.log('Agent prompt updated for face-to-face');
+      } catch (err) {
+        console.warn('Failed to update agent prompt for face-to-face:', err);
+      }
+
+      try {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        console.error('Microphone access denied:', err);
+        return;
+      }
+
+      // AvatarRenderer handles the full Anam+ElevenLabs connection
+      setIsSessionActive(true);
+      setElapsedTime(0);
+      timerRef.current = setInterval(() => setElapsedTime(t => t + 1), 1000);
+
+      const sessionId = crypto.randomUUID();
+      sessionIdRef.current = sessionId;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('coaching_sessions').insert({
+          id: sessionId,
+          user_id: user.id,
+          session_type: sessionType,
+          coaching_program: activeCoach?.name || 'Personal Mastery',
+          started_at: new Date().toISOString(),
+        });
+      }
+      return;
+    }
+
     if (provider === 'openai') {
       await startOpenAI();
     } else if (provider === 'hybrid') {
@@ -1977,13 +2015,6 @@ Rules:
             onModeResolved={(mode) => {
               setAvatarIntegrated(mode === 'integrated');
               console.log('Avatar mode:', mode);
-              // If Anam is managing ElevenLabs server-side, stop the separate ElevenLabs widget
-              // to prevent double audio
-              if (mode === 'integrated' && elConvRef.current) {
-                console.log('Integrated mode — stopping separate ElevenLabs to prevent double audio');
-                try { elConvRef.current.endSession(); } catch (e) {}
-                elConvRef.current = null;
-              }
             }}
             onTranscriptMessage={(msg) => {
               // Collect transcript from integrated mode for coaching history
