@@ -64,28 +64,23 @@ async function getRecommendation(userId) {
     .order('session_date', { ascending: false })
     .limit(5);
 
-  // Count real (non-test) discovery sessions completed
-  const realDiscoverySessions = recentSessions?.filter(s =>
-    s.session_status !== 'test' && s.coaching_context?.discovery_num
-  ) || [];
-  const discoveryCount = realDiscoverySessions.length;
-
   // Get last session with a summary for continuity (any status — test sessions still have real content)
   const lastRealSession = recentSessions?.find(s => s.summary);
   const lastSummary = lastRealSession?.summary;
   const lastInsight = lastRealSession?.discovery_insight;
   const lastCommitment = lastRealSession?.commitment_made;
 
-  // Build continuity context
+  // Build continuity context (clean markdown before using)
+  const cleanedSummary = lastSummary ? cleanSummary(lastSummary) : '';
   let continuityContext = '';
-  if (lastSummary) {
-    continuityContext = lastSummary;
+  if (cleanedSummary) {
+    continuityContext = cleanedSummary;
     if (lastCommitment) continuityContext += `\n\nYou committed to: ${lastCommitment}`;
   }
 
   // Build a continuation opening that references what was discussed
-  const continuationOpening = lastSummary
-    ? `Last time, we explored some important themes. ${lastSummary.split('.').slice(0, 2).join('.')}. I'd like to continue from there — what has come up for you since our last conversation?`
+  const continuationOpening = cleanedSummary
+    ? `Last time, we explored some important themes. ${cleanedSummary.split('.').slice(0, 2).join('.')}. I'd like to continue from there — what has come up for you since our last conversation?`
     : 'If 2027 was genuinely different, what would you be doing or experiencing differently — not just what would you own or earn?';
 
   // Priority 1: First-time user with NO sessions at all → Discovery Session 1
@@ -104,11 +99,10 @@ async function getRecommendation(userId) {
   }
 
   // Priority 1b: Has sessions but discovery not complete → Continue discovery
-  if (discoveryCount < 6 && (!discoveryComplete || discoverySession < 6)) {
-    const effectiveSession = Math.max(discoverySession, discoveryCount);
-    const nextSession = Math.min(6, effectiveSession + 1);
-    // If we have sessions but haven't formally completed Discovery 1, stay on 1
-    const currentDiscovery = effectiveSession === 0 ? 1 : nextSession;
+  // Use ONLY discoverySession from coaching_profiles as the authoritative counter
+  if (discoverySession < 6) {
+    const nextSession = Math.min(6, discoverySession + 1);
+    const currentDiscovery = discoverySession === 0 ? 1 : nextSession;
 
     const discoveryTitles = {
       1: 'Understanding you',
@@ -203,13 +197,18 @@ async function getRecommendation(userId) {
 const cleanSummary = (text) => {
   if (!text) return '';
   return text
-    .replace(/\*\*/g, '')
-    .replace(/^---$/gm, '')
-    .replace(/^#+\s/gm, '')
-    .replace(/^- /gm, '• ')
-    .replace(/"Here are the records[^"]*"/gi, '')
-    .replace(/\*\*This session\*\*/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\*\*/g, '')                    // bold markers
+    .replace(/^---+$/gm, '')                 // horizontal rules
+    .replace(/^#+\s/gm, '')                  // heading markers
+    .replace(/^- /gm, '• ')                  // list markers
+    .replace(/^>\s?/gm, '')                  // blockquotes
+    .replace(/`([^`]+)`/g, '$1')             // inline code
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // markdown links
+    .replace(/^(Here'?s?\s+(?:the\s+|a\s+|your\s+)?(?:summary|records?|notes?|key\s+themes?).*?:?\s*)/gim, '') // "Here's the summary:" prefixes
+    .replace(/^(This session|In this session|During this session|During today'?s?\s+session).*?:\s*/gim, '') // "This session..." prefixes
+    .replace(/^(Here are|Here is).*?:\s*/gim, '') // "Here are the..." prefixes
+    .replace(/^(I'?d?\s+suggest|I would suggest|Records?\s+I'?d?\s+suggest).*?:\s*/gim, '') // "Records I'd suggest saving:" prefixes
+    .replace(/\n{3,}/g, '\n\n')              // excessive newlines
     .trim();
 };
 
@@ -222,7 +221,6 @@ export default function CoachingToday() {
   const [stats, setStats] = useState({ totalSessions: 0, thisWeek: 0, totalMinutes: 0, streak: 0 });
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [pendingDuration, setPendingDuration] = useState(null);
-  const [lastSession, setLastSession] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
 
   useEffect(() => {
@@ -267,16 +265,6 @@ export default function CoachingToday() {
         });
         setStats({ totalSessions: allSessions.length, thisWeek, totalMinutes: totalMins, streak: 0 });
       }
-
-      // Load last session for context
-      const { data: lastSess } = await supabase
-        .from('coaching_sessions')
-        .select('summary, session_date, coaching_context, focus')
-        .eq('user_id', user.id)
-        .order('session_date', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (lastSess) setLastSession(lastSess);
 
       setLoading(false);
     };

@@ -58,26 +58,20 @@ export default function MyPrograms() {
   };
 
   const enrichWithDiscovery = async (dbPrograms) => {
-    // Load actual discovery progress from coaching_sessions
-    const { data: sessions } = await supabase
-      .from('coaching_sessions')
-      .select('coaching_context, session_status')
-      .neq('session_status', 'test');
+    // Use coaching_profiles.life_ratings.discoverySession as the authoritative source
+    // This is the same field CoachingToday uses, ensuring consistency across pages
+    const { data: profiles } = await supabase
+      .from('coaching_profiles')
+      .select('life_ratings')
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-    // Count highest discovery session number per program
-    const discoveryByProgram = {};
-    (sessions || []).forEach(s => {
-      const ctx = s.coaching_context;
-      if (ctx?.discovery_num) {
-        const slug = ctx.program_slug || 'personal-mastery';
-        discoveryByProgram[slug] = Math.max(discoveryByProgram[slug] || 0, ctx.discovery_num);
-      }
-    });
+    const discoveryCount = profiles?.life_ratings?.discoverySession || 0;
 
-    // Merge actual discovery progress into programs
+    // Apply authoritative discovery count to personal-mastery; other programs use their DB value
     const enriched = dbPrograms.map(p => ({
       ...p,
-      discovery_completed: discoveryByProgram[p.slug] || p.discovery_completed || 0,
+      discovery_completed: p.slug === 'personal-mastery' ? discoveryCount : (p.discovery_completed || 0),
     }));
 
     setPrograms(enriched.sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));

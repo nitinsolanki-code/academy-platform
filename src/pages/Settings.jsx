@@ -30,16 +30,19 @@ export default function Settings() {
 
   const loadUsageStats = async () => {
     // Try coaching_usage first (actual cost tracking), fall back to coaching_sessions
+    // Try coaching_usage — column is estimated_cost_usd, session_id may or may not exist
     const { data: usage, error: usageErr } = await supabase
       .from('coaching_usage')
-      .select('estimated_cost, session_id')
+      .select('estimated_cost_usd, session_id, created_at')
       .eq('user_id', user.id);
 
     if (!usageErr && usage && usage.length > 0) {
-      const uniqueSessions = new Set(usage.map(u => u.session_id).filter(Boolean));
-      setSessionCount(uniqueSessions.size || usage.length);
-      const totalCost = usage.reduce((sum, u) => sum + (u.estimated_cost || 0), 0);
-      setEstimatedCost(totalCost.toFixed(2));
+      // Count sessions by session_id if available, else by time proximity
+      const sessionIds = usage.map(u => u.session_id).filter(Boolean);
+      const uniqueSessions = new Set(sessionIds);
+      setSessionCount(uniqueSessions.size > 0 ? uniqueSessions.size : null);
+      const totalCost = usage.reduce((sum, u) => sum + (parseFloat(u.estimated_cost_usd) || 0), 0);
+      setEstimatedCost(totalCost > 0 ? totalCost.toFixed(2) : null);
     } else {
       // Fallback to coaching_sessions
       const { count } = await supabase
@@ -52,22 +55,25 @@ export default function Settings() {
   };
 
   const loadGraderModels = async () => {
+    // quality_notes stores the grading JSON (not 'scores')
     const { data } = await supabase
       .from('coaching_sessions')
-      .select('scores')
-      .not('scores', 'is', null)
+      .select('quality_notes')
+      .not('quality_notes', 'is', null)
       .eq('user_id', user.id)
       .order('session_date', { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (data?.scores) {
-      const s = data.scores;
-      const models = [];
-      if (s.openai) models.push({ provider: 'OpenAI', model: s.openai.requested_model || s.openai.grader || 'GPT' });
-      if (s.anthropic) models.push({ provider: 'Anthropic', model: s.anthropic.requested_model || s.anthropic.grader || 'Claude' });
-      if (s.google) models.push({ provider: 'Google', model: s.google.requested_model || s.google.grader || 'Gemini' });
-      if (models.length > 0) setGraderModels(models);
+    if (data?.quality_notes) {
+      try {
+        const s = typeof data.quality_notes === 'string' ? JSON.parse(data.quality_notes) : data.quality_notes;
+        const models = [];
+        if (s.gpt) models.push({ provider: 'OpenAI', model: s.gpt.requested_model || s.gpt.grader || 'GPT', score: s.gpt.overall });
+        if (s.claude) models.push({ provider: 'Anthropic', model: s.claude.requested_model || s.claude.grader || 'Claude', score: s.claude.overall });
+        if (s.gemini) models.push({ provider: 'Google', model: s.gemini.requested_model || s.gemini.grader || 'Gemini', score: s.gemini.overall });
+        if (models.length > 0) setGraderModels(models);
+      } catch (e) { /* graceful fallback */ }
     }
   };
 
@@ -154,14 +160,23 @@ export default function Settings() {
           <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>
             Grading Models
           </div>
-          <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
-            {graderModels
-              ? graderModels.map(g => g.model).join(' \u00b7 ')
-              : 'Triple grader (OpenAI \u00b7 Anthropic \u00b7 Google)'}
-          </div>
-          {graderModels && (
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', marginTop: 4 }}>
-              Based on most recent graded session
+          {graderModels ? (
+            <div style={{ display: 'grid', gap: 6 }}>
+              {graderModels.map(g => (
+                <div key={g.provider} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', fontWeight: 300 }}>
+                  <span>{g.provider}: <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.78rem' }}>{g.model}</span></span>
+                  <span style={{ color: 'var(--text-light)', fontSize: '0.72rem' }}>
+                    {g.score ? `Last: ${g.score}/100` : 'No score'}
+                  </span>
+                </div>
+              ))}
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', marginTop: 2 }}>
+                From most recent graded session
+              </div>
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.85rem', fontWeight: 300, lineHeight: 1.8 }}>
+              Triple grader (OpenAI &middot; Anthropic &middot; Google)
             </div>
           )}
         </div>

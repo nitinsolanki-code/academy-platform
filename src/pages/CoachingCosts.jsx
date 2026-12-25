@@ -55,10 +55,36 @@ export default function CoachingCosts() {
   const byProvider = {};
   filtered.forEach(u => {
     const p = u.provider || 'unknown';
-    if (!byProvider[p]) byProvider[p] = { cost: 0, calls: 0, tokens: 0 };
+    if (!byProvider[p]) byProvider[p] = { cost: 0, calls: 0, tokens: 0, model: '' };
     byProvider[p].cost += parseFloat(u.estimated_cost_usd) || 0;
     byProvider[p].calls += 1;
     byProvider[p].tokens += (u.input_tokens || 0) + (u.output_tokens || 0);
+    if (u.model) byProvider[p].model = u.model; // keep latest model name
+  });
+
+  // Group by session — use session_id if available, else group by 5-minute time windows
+  const bySession = {};
+  const sortedFiltered = [...filtered].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  sortedFiltered.forEach(u => {
+    let sid = u.session_id;
+    if (!sid) {
+      // Group by 5-minute time proximity
+      const ts = new Date(u.created_at).getTime();
+      const existingKey = Object.keys(bySession).find(k => {
+        if (k.startsWith('session_')) return false; // only match time-based keys
+        const keyTs = parseInt(k);
+        return !isNaN(keyTs) && Math.abs(ts - keyTs) < 300000; // 5 minutes
+      });
+      sid = existingKey || String(ts);
+    }
+    if (!bySession[sid]) bySession[sid] = { cost: 0, calls: 0, date: u.created_at, providers: new Set(), models: new Set(), purpose: u.purpose || '' };
+    bySession[sid].cost += parseFloat(u.estimated_cost_usd) || 0;
+    bySession[sid].calls += 1;
+    bySession[sid].providers.add(u.provider || 'unknown');
+    if (u.model) bySession[sid].models.add(u.model);
+    if (u.purpose) bySession[sid].purpose = u.purpose;
+    // Keep earliest date for the session
+    if (new Date(u.created_at) < new Date(bySession[sid].date)) bySession[sid].date = u.created_at;
   });
 
   // Projection
@@ -142,10 +168,51 @@ export default function CoachingCosts() {
         </div>
       )}
 
+      {/* Per Session Breakdown */}
+      <div style={cardStyle}>
+        <div style={labelStyle}>Per Session</div>
+        {Object.keys(bySession).length === 0 ? (
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', padding: '8px 0' }}>
+            {totalCalls === 0
+              ? 'No usage recorded yet — costs are tracked from your next coaching session.'
+              : 'Usage records could not be grouped into sessions. Session attribution will improve as new sessions are recorded.'}
+          </div>
+        ) : (
+          <div style={{ maxHeight: 400, overflow: 'auto' }}>
+            {Object.entries(bySession)
+              .sort((a, b) => new Date(b[1].date) - new Date(a[1].date))
+              .map(([sid, data]) => (
+                <div key={sid} style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                  padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '0.82rem',
+                }}>
+                  <div>
+                    <div style={{ fontWeight: 400 }}>
+                      {new Date(data.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      {' '}
+                      <span style={{ color: 'var(--text-mid)', fontWeight: 300 }}>
+                        {new Date(data.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: 2 }}>
+                      {Array.from(data.providers).join(', ')}
+                      {data.models.size > 0 && ` · ${Array.from(data.models).join(', ')}`}
+                      {data.purpose && ` · ${data.purpose}`}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontWeight: 400 }}>${data.cost.toFixed(4)}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>{data.calls} calls</div>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+
       {/* Cost context */}
       <div style={{ textAlign: 'center', paddingTop: 16, fontSize: '0.75rem', color: 'var(--text-mid)' }}>
         Costs are estimated from token counts. Actual API billing may differ slightly.
-        {totalCalls === 0 && ' No usage recorded yet — costs are tracked from your next coaching session.'}
       </div>
     </Layout>
   );

@@ -1115,10 +1115,10 @@ Return ONLY valid JSON (no markdown, no backticks):
         { role: 'user', content: `Evaluate this coaching session transcript:\n\n${transcript}` },
       ],
       provider: prov,
-      model: prov === 'openai' ? 'gpt-5.5' : prov === 'google' ? 'gemini-3.8-flash' : 'claude-sonnet-4-6',
+      model: prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6',
     });
 
-    const parseEval = async (prov) => {
+    const parseEval = async (prov, attempt = 1) => {
       try {
         const response = await supabase.functions.invoke('ai-coach', { body: evalBody(prov) });
         const text = response.data?.response;
@@ -1137,13 +1137,23 @@ Return ONLY valid JSON (no markdown, no backticks):
             }
             // Backward compat: set overall from overall_raw
             parsed.overall = parsed.overall_raw || parsed.overall;
-            return { ...parsed, grader: prov };
+            const requestedModel = prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6';
+            return { ...parsed, grader: prov, requested_model: requestedModel };
           }
         }
+        // No valid JSON — retry once
+        if (attempt < 2) {
+          console.warn(`${prov} evaluation returned no valid JSON, retrying...`);
+          return parseEval(prov, attempt + 1);
+        }
       } catch (e) {
-        console.error(`${prov} evaluation failed:`, e.message || e);
+        console.error(`${prov} evaluation failed (attempt ${attempt}):`, e.message || e);
+        if (attempt < 2) {
+          console.warn(`Retrying ${prov} evaluation...`);
+          return parseEval(prov, attempt + 1);
+        }
       }
-      console.warn(`${prov} evaluation returned no result`);
+      console.warn(`${prov} evaluation failed after ${attempt} attempts`);
       return null;
     };
 
