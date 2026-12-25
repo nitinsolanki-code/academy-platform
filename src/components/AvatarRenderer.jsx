@@ -3,10 +3,12 @@ import { supabase } from '../services/supabase';
 
 export default function AvatarRenderer({ personaId, coachName, programName, onReady, onError, onSpeakingChange }) {
   const videoRef = useRef(null);
-  const audioRef = useRef(null);
   const clientRef = useRef(null);
   const [status, setStatus] = useState('initializing');
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Stable element ID based on component instance
+  const videoId = useRef('anam-video-' + Math.random().toString(36).substring(2, 10)).current;
 
   useEffect(() => {
     if (!personaId) return;
@@ -28,40 +30,32 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
         }
 
         const token = data.session_token || data.sessionToken;
+
+        // createClient(sessionToken, options) — persona config is in the token
         const client = createClient(token, {
-          personaId,
-          disableFillerPhrases: true,
-          disableIdleTimeout: true,
+          disableInputAudio: true, // ElevenLabs handles audio, not Anam
         });
 
         clientRef.current = client;
 
-        // Current SDK uses streamToVideoAndAudioElements
-        const videoId = 'anam-video-' + personaId.substring(0, 8);
-        const audioId = 'anam-audio-' + personaId.substring(0, 8);
-
+        // Set video element ID
         if (videoRef.current) videoRef.current.id = videoId;
-        if (audioRef.current) audioRef.current.id = audioId;
 
-        // Listen for connection events
-        client.on('connectionEstablished', () => {
+        // Current SDK uses addListener, not .on()
+        client.addListener('CONNECTION_ESTABLISHED', () => {
           if (mounted) { setStatus('ready'); onReady?.(); }
         });
 
-        client.on('messageSent', () => {
+        client.addListener('MESSAGE_STREAM_EVENT_RECEIVED', () => {
           if (mounted) { setStatus('speaking'); onSpeakingChange?.(true); }
         });
 
-        client.on('messageReceived', () => {
-          if (mounted) { setStatus('listening'); onSpeakingChange?.(false); }
-        });
-
-        client.on('connectionClosed', () => {
+        client.addListener('CONNECTION_CLOSED', () => {
           if (mounted) setStatus('disconnected');
         });
 
-        // Use the current SDK streaming method
-        await client.streamToVideoAndAudioElements(videoId, audioId);
+        // streamToVideoElement (not streamToVideoAndAudioElements which is deprecated)
+        await client.streamToVideoElement(videoId);
 
       } catch (err) {
         console.error('Avatar init error:', err);
@@ -78,8 +72,7 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
     return () => {
       mounted = false;
       if (clientRef.current) {
-        try { clientRef.current.stopStreaming?.(); } catch (e) {}
-        try { clientRef.current.disconnect?.(); } catch (e) {}
+        try { clientRef.current.stopStreaming(); } catch (e) {}
         clientRef.current = null;
       }
     };
@@ -95,10 +88,8 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
         ref={videoRef}
         autoPlay
         playsInline
-        muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
-      <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
 
       {status === 'initializing' && (
         <div style={{
@@ -127,7 +118,6 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
         </div>
       )}
 
-      {/* Coach identity overlay */}
       {(status === 'ready' || status === 'speaking' || status === 'listening') && (
         <div style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
@@ -140,13 +130,12 @@ export default function AvatarRenderer({ personaId, coachName, programName, onRe
               {coachName || 'Coach'}
             </div>
             <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.7rem' }}>
-              {programName || 'Face-to-face'} · {status === 'speaking' ? 'Speaking' : status === 'listening' ? 'Listening' : 'Connected'}
+              {programName || 'Face-to-face'} · {status === 'speaking' ? 'Speaking' : 'Connected'}
             </div>
           </div>
           <div style={{
             width: 10, height: 10, borderRadius: '50%',
             background: status === 'speaking' ? '#fff' : '#4ade80',
-            animation: status === 'speaking' ? 'pulse 1s ease-in-out infinite' : 'none',
           }} />
         </div>
       )}
