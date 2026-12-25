@@ -1901,7 +1901,7 @@ Rules:
           <AvatarRenderer
             personaId={activeCoach.avatar_id}
             onReady={() => console.log('Avatar connected')}
-            onError={(err) => { console.warn('Avatar failed, falling back to voice:', err); setSessionMode('voice'); }}
+            onError={(err) => { console.error('Avatar error:', err); }}
             onSpeakingChange={(speaking) => {}}
           />
         ) : (
