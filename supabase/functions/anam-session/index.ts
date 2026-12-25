@@ -27,7 +27,6 @@ serve(async (req) => {
     }
 
     // Create an ephemeral session token with personaConfig
-    // See: https://anam.ai/api-reference/sessions/create-session-token
     const response = await fetch("https://api.anam.ai/v1/auth/session-token", {
       method: "POST",
       headers: {
@@ -41,15 +40,27 @@ serve(async (req) => {
       }),
     });
 
+    const responseText = await response.text();
+
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Anam API ${response.status}: ${errorText}`);
+      throw new Error(`Anam API ${response.status}: ${responseText}`);
     }
 
-    const data = await response.json();
+    // Parse and return — pass through the full response so client can find the token
+    let data;
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      throw new Error(`Anam API returned non-JSON: ${responseText.substring(0, 200)}`);
+    }
+
+    // Try all possible token field names
+    const token = data.sessionToken || data.session_token || data.token || data.access_token;
 
     return new Response(JSON.stringify({
-      session_token: data.sessionToken || data.session_token,
+      session_token: token || null,
+      // Include full response for debugging if token not found
+      ...(token ? {} : { debug_response: data, debug_keys: Object.keys(data) }),
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
