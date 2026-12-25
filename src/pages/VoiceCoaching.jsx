@@ -126,7 +126,7 @@ export default function VoiceCoaching() {
       // Load active coach from coaching_programs
       const { data: coachData } = await supabase
         .from('coaching_programs')
-        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name')
+        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name, avatar_id')
         .eq('user_id', user.id).eq('status', 'active')
         .limit(1).maybeSingle();
       if (coachData) setActiveCoach(coachData);
