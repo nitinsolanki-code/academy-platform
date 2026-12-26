@@ -19,6 +19,7 @@ serve(async (req) => {
     const body = await req.json();
     const faceId = body.faceId || body.face_id;
     const maxSessionLength = body.maxSessionLength || 1800; // 30 min default
+    const handleSilence = body.handleSilence !== undefined ? body.handleSilence : true;
 
     if (!faceId) {
       return new Response(JSON.stringify({ error: "faceId is required" }), {
@@ -38,7 +39,7 @@ serve(async (req) => {
         faceId,
         maxSessionLength,
         maxIdleTime: 300,
-        handleSilence: false, // We pipe ElevenLabs audio continuously
+        handleSilence, // true = Simli handles idle animation during silence
       }),
     });
 
