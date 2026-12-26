@@ -290,22 +290,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       }
 
       // AvatarRenderer handles the full Anam+ElevenLabs connection
+      // Don't create a session record here — saveTranscript() creates it on end
       setIsSessionActive(true);
       setElapsedTime(0);
       timerRef.current = setInterval(() => setElapsedTime(t => t + 1), 1000);
-
-      const sessionId = crypto.randomUUID();
-      sessionIdRef.current = sessionId;
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from('coaching_sessions').insert({
-          id: sessionId,
-          user_id: user.id,
-          session_type: sessionType,
-          coaching_program: activeCoach?.name || 'Personal Mastery',
-          started_at: new Date().toISOString(),
-        });
-      }
       return;
     }
 
@@ -916,7 +904,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
       user_id: user.id,
       session_id: sessionId,
       role: t.role,
-      content: t.content,
+      content: t.content || t.text || '',
       session_mode: sessionType,
     }));
 
