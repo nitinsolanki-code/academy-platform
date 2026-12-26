@@ -90,47 +90,23 @@ export default function SimliRenderer({
           onConnect: (props) => {
             console.log('SimliRenderer: ElevenLabs connected', props?.conversationId || '');
             if (mounted) onSessionActive?.();
-
-            // Step 5: After ElevenLabs connects, find its audio element and pipe to Simli
-            // ElevenLabs SDK creates an <audio> element internally.
-            // We need to find it and pipe to Simli.
-            let attempts = 0;
-            pipeInterval = setInterval(() => {
-              const audios = document.querySelectorAll('audio');
-              for (const el of audios) {
-                // Skip our own audio element, find ElevenLabs'
-                if (el === audioEl) continue;
-                if (el.srcObject && !el._simliPiped) {
-                  el._simliPiped = true;
-                  console.log('SimliRenderer: found ElevenLabs audio, piping to Simli');
-                  try {
-                    client.listenToAudioElement(el);
-                    console.log('SimliRenderer: lip sync active');
-                  } catch (e) {
-                    console.error('SimliRenderer: listenToAudioElement failed:', e);
-                    // Try track-based approach
-                    try {
-                      const track = el.srcObject.getAudioTracks()[0];
-                      if (track) {
-                        client.listenToMediastreamTrack(track);
-                        console.log('SimliRenderer: lip sync via track');
-                      }
-                    } catch (e2) {
-                      console.error('SimliRenderer: track approach also failed:', e2);
-                    }
-                  }
-                  clearInterval(pipeInterval);
-                  return;
-                }
-              }
-              if (++attempts > 20) {
-                clearInterval(pipeInterval);
-                console.warn('SimliRenderer: could not find ElevenLabs audio element');
-              }
-            }, 500);
           },
           onDisconnect: () => {
             console.log('SimliRenderer: ElevenLabs disconnected');
+          },
+          // Capture raw audio from ElevenLabs and send to Simli for lip sync
+          // ElevenLabs uses WebRTC (LiveKit) for audio, not <audio> elements,
+          // so we capture via the onAudio callback
+          onAudio: (audio) => {
+            // audio is PCM data from ElevenLabs TTS
+            if (client?.connection?.signalingConnection?.sendAudioData && audio) {
+              try {
+                const data = audio instanceof Uint8Array ? audio : new Uint8Array(audio);
+                client.connection.signalingConnection.sendAudioData(data);
+              } catch (e) {
+                // Silently ignore send errors during session teardown
+              }
+            }
           },
           onError: (err) => console.error('SimliRenderer: ElevenLabs error:', err),
           onMessage: (msg) => {
