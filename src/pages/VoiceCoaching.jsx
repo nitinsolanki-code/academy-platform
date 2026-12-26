@@ -1841,7 +1841,7 @@ Rules:
                       {msg.role === 'assistant' ? 'Coach' : 'You'}
                     </div>
                     <div style={{ fontSize: '0.82rem', lineHeight: 1.5, color: 'var(--text)' }}>
-                      {msg.content}
+                      {msg.content || msg.text}
                     </div>
                   </div>
                 ))}
