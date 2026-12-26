@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../services/supabase';
 
 /**
@@ -100,14 +100,10 @@ export default function SimliRenderer({
         ws.onopen = () => {
           console.log('SimliRenderer: ElevenLabs WebSocket connected');
 
-          // Send conversation init
+          // Send minimal init — no config overrides
+          // The agent's settings (prompt, voice, etc.) are configured on ElevenLabs dashboard
           ws.send(JSON.stringify({
             type: 'conversation_initiation_client_data',
-            conversation_config_override: {
-              agent: {
-                prompt: { prompt: '' }, // Use agent's default prompt
-              },
-            },
           }));
         };
 
@@ -118,13 +114,12 @@ export default function SimliRenderer({
 
             switch (msg.type) {
               case 'conversation_initiation_metadata': {
-                conversationId = msg.conversation_id;
-                console.log('SimliRenderer: ElevenLabs conversation', conversationId);
+                conversationId = msg.conversation_initiation_metadata_event?.conversation_id || '';
+                const audioFormat = msg.conversation_initiation_metadata_event?.agent_output_audio_format;
+                console.log('SimliRenderer: conversation', conversationId, 'audio format:', audioFormat);
 
-                // Verify audio format
-                const format = msg.conversation_initiation_metadata_event?.agent_output_audio_format;
-                if (format && format !== 'pcm_16000') {
-                  console.error('SimliRenderer: agent audio format is', format, '— Simli needs pcm_16000');
+                if (audioFormat && audioFormat !== 'pcm_16000') {
+                  console.warn('SimliRenderer: agent outputs', audioFormat, '— Simli needs pcm_16000. Lip sync may not work correctly.');
                 }
 
                 if (mounted) onSessionActive?.();
@@ -143,12 +138,17 @@ export default function SimliRenderer({
                     bytes[i] = binaryStr.charCodeAt(i);
                   }
                   client.sendAudioData(bytes);
+
+                  // Update speaking status
+                  if (mounted && status !== 'speaking') {
+                    onSpeakingChange?.(true);
+                    setStatus('speaking');
+                  }
                 }
                 break;
               }
 
               case 'agent_response': {
-                // Complete agent message
                 const text = msg.agent_response_event?.agent_response;
                 if (text && mounted) {
                   onTranscriptMessage?.({ role: 'assistant', text });
@@ -157,27 +157,21 @@ export default function SimliRenderer({
               }
 
               case 'user_transcript': {
-                // User speech transcription
                 const text = msg.user_transcription_event?.user_transcript;
                 if (text && mounted) {
                   onTranscriptMessage?.({ role: 'user', text });
+                  onSpeakingChange?.(false);
+                  setStatus('ready');
                 }
                 break;
               }
 
               case 'interruption': {
-                // User interrupted — clear Simli's audio buffer
                 client.ClearBuffer();
                 break;
               }
 
-              case 'agent_response_correction': {
-                // Agent corrected its response (interrupted)
-                break;
-              }
-
               case 'ping': {
-                // Respond to keep-alive
                 if (msg.ping_event?.event_id) {
                   ws.send(JSON.stringify({
                     type: 'pong',
@@ -199,9 +193,9 @@ export default function SimliRenderer({
           console.error('SimliRenderer: ElevenLabs WS error:', err);
         };
 
-        ws.onclose = () => {
-          console.log('SimliRenderer: ElevenLabs WS closed');
-          if (mounted) setStatus('disconnected');
+        ws.onclose = (evt) => {
+          console.log('SimliRenderer: ElevenLabs WS closed, code:', evt.code, 'reason:', evt.reason);
+          if (mounted && status !== 'error') setStatus('disconnected');
         };
 
       } catch (err) {
@@ -225,7 +219,6 @@ export default function SimliRenderer({
         audioCtxRef.current = audioCtx;
         const source = audioCtx.createMediaStreamSource(stream);
 
-        // ScriptProcessor to capture PCM and send to ElevenLabs
         const processor = audioCtx.createScriptProcessor(2048, 1, 1);
         processorRef.current = processor;
         source.connect(processor);
@@ -293,16 +286,16 @@ export default function SimliRenderer({
 
   return (
     <div style={{
-      position: 'relative', width: '100%', maxWidth: 640,
-      aspectRatio: '16/9', borderRadius: 16, overflow: 'hidden',
-      background: '#1a1c1e', marginBottom: 24,
+      position: 'relative', width: '100%', maxWidth: 480,
+      aspectRatio: '1/1', borderRadius: 16, overflow: 'hidden',
+      background: '#1a1c1e', marginBottom: 24, margin: '0 auto 24px',
     }}>
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted
-        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
       />
       {/* Simli is the sole audio output — plays agent voice + does lip sync */}
       <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
