@@ -116,14 +116,37 @@ export default function SimliRenderer({
         elConversationRef.current = conv;
 
         // Step 5: Pipe ElevenLabs audio to Simli for lip sync
-        // The ElevenLabs SDK plays audio through an <audio> element
-        // Simli's listenToAudioElement() taps into it for lip sync
-        if (audioEl && simliClient.listenToAudioElement) {
-          simliClient.listenToAudioElement(audioEl);
-          console.log('Simli listening to ElevenLabs audio for lip sync');
-        } else {
-          console.warn('Simli listenToAudioElement not available — lip sync may not work');
-        }
+        // ElevenLabs SDK creates its own audio elements internally.
+        // We intercept any new <audio> element that gets a MediaStream srcObject
+        // and pipe it to Simli for lip sync.
+        const pipeAudioToSimli = () => {
+          // Check for any audio elements with a MediaStream
+          const allAudios = document.querySelectorAll('audio');
+          for (const el of allAudios) {
+            if (el.srcObject && el !== audioEl && !el._simliPiped) {
+              el._simliPiped = true;
+              console.log('Found ElevenLabs audio element, piping to Simli');
+              if (simliClient.listenToAudioElement) {
+                simliClient.listenToAudioElement(el);
+                console.log('Simli now listening to ElevenLabs audio element');
+              } else if (simliClient.listenToMediastreamTrack && el.srcObject?.getAudioTracks?.()[0]) {
+                simliClient.listenToMediastreamTrack(el.srcObject.getAudioTracks()[0]);
+                console.log('Simli now listening to ElevenLabs audio track');
+              }
+              return true;
+            }
+          }
+          return false;
+        };
+
+        // Poll for the ElevenLabs audio element (it's created async by the SDK)
+        let pipeAttempts = 0;
+        const pipeInterval = setInterval(() => {
+          if (pipeAudioToSimli() || ++pipeAttempts > 30) {
+            clearInterval(pipeInterval);
+            if (pipeAttempts > 30) console.warn('Could not find ElevenLabs audio element for lip sync');
+          }
+        }, 500);
 
       } catch (err) {
         console.error('SimliRenderer init error:', err);
