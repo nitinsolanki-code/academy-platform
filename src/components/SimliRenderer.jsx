@@ -106,8 +106,14 @@ export default function SimliRenderer({
                 lipSyncConnected = true;
                 console.log('SimliRenderer: captured ElevenLabs audio track');
                 try {
+                  // Clone the track for Simli, then mute the original
+                  // so ElevenLabs doesn't play audio (Simli handles both lip sync + audio)
+                  const clonedTrack = event.track.clone();
+                  event.track.enabled = false; // silence ElevenLabs' own output
+                  console.log('SimliRenderer: muted ElevenLabs audio, piping clone to Simli');
+
                   if (typeof client.listenToMediastreamTrack === 'function') {
-                    client.listenToMediastreamTrack(event.track);
+                    client.listenToMediastreamTrack(clonedTrack);
                     console.log('SimliRenderer: lip sync active via listenToMediastreamTrack');
                   } else {
                     // Fallback: create AudioContext to extract PCM and sendAudioData
@@ -225,8 +231,8 @@ export default function SimliRenderer({
         muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
-      {/* Simli needs an audio element but we mute it — audio comes from ElevenLabs */}
-      <audio ref={audioRef} autoPlay muted style={{ display: 'none' }} />
+      {/* Simli handles audio playback (ElevenLabs audio is muted at track level) */}
+      <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
 
       {status === 'initializing' && (
         <div style={{
