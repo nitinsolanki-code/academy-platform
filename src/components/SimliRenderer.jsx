@@ -4,25 +4,23 @@ import { supabase } from '../services/supabase';
 /**
  * SimliRenderer — Simli face-to-face video component.
  *
- * Architecture: Client-side lip sync.
- *   1. Browser connects to ElevenLabs agent (via signed URL) — handles STT/LLM/TTS
- *   2. Browser connects to Simli (via session token) — handles avatar video
- *   3. ElevenLabs audio element is piped to Simli via listenToAudioElement()
- *   4. Simli lip-syncs the avatar to the ElevenLabs TTS output
- *
- * The coaching brain is the same ElevenLabs agent used in voice-only mode.
+ * Client-side architecture:
+ *   1. Get Simli session token from edge function
+ *   2. Create SimliClient with video+audio elements
+ *   3. Start Simli connection (WebRTC to Simli servers)
+ *   4. Start ElevenLabs conversation (the coaching brain)
+ *   5. Capture ElevenLabs audio output and pipe to Simli for lip sync
  */
 export default function SimliRenderer({
   faceId,
   agentId,
   coachName,
   programName,
-  opening,
   onReady,
   onError,
   onSpeakingChange,
   onTranscriptMessage,
-  onSessionActive,       // notify parent that ElevenLabs connected
+  onSessionActive,
 }) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
@@ -31,16 +29,16 @@ export default function SimliRenderer({
   const [status, setStatus] = useState('initializing');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Accumulate ElevenLabs transcript
-  const transcriptRef = useRef([]);
-
   useEffect(() => {
     if (!faceId || !agentId) return;
 
     let mounted = true;
+    let pipeInterval = null;
 
     const init = async () => {
       try {
+        console.log('SimliRenderer: starting init, faceId:', faceId);
+
         // Step 1: Get Simli session token
         const { data: simliData, error: simliError } = await supabase.functions.invoke('simli-session', {
           body: { faceId, maxSessionLength: 1800 },
@@ -49,50 +47,93 @@ export default function SimliRenderer({
         if (simliError || !simliData?.session_token) {
           throw new Error(simliData?.error || simliError?.message || 'Failed to get Simli session token');
         }
+        console.log('SimliRenderer: got session token');
 
-        // Step 2: Import Simli SDK and create client
-        const { SimliClient } = await import('simli-client');
+        // Step 2: Import SDK and create client
+        const { SimliClient, LogLevel } = await import('simli-client');
 
         const videoEl = videoRef.current;
         const audioEl = audioRef.current;
         if (!videoEl || !audioEl) throw new Error('Video/audio elements not ready');
 
-        const simliClient = new SimliClient(simliData.session_token, videoEl, audioEl);
-        simliClientRef.current = simliClient;
+        const client = new SimliClient(
+          simliData.session_token,
+          videoEl,
+          audioEl,
+          null,          // iceServers — use default
+          LogLevel.INFO  // less verbose than DEBUG
+        );
+        simliClientRef.current = client;
 
-        simliClient.on('error', (err) => {
-          console.error('Simli error:', err);
-          if (mounted) {
-            setErrorMsg(typeof err === 'string' ? err : 'Avatar connection error');
-          }
+        client.on('error', (err) => {
+          console.error('Simli error event:', err);
+          if (mounted) setErrorMsg(typeof err === 'string' ? err : 'Avatar error');
         });
 
-        simliClient.on('stop', () => {
-          console.log('Simli session ended');
+        client.on('stop', () => {
+          console.log('Simli session stopped');
           if (mounted) setStatus('disconnected');
         });
 
-        // Step 3: Start Simli (connects WebRTC, waits for first frame)
-        await simliClient.start();
-        console.log('Simli avatar connected');
+        // Step 3: Start Simli
+        console.log('SimliRenderer: calling client.start()');
+        await client.start();
+        console.log('SimliRenderer: Simli connected, first frame received');
         if (mounted) { setStatus('ready'); onReady?.(); }
 
-        // Step 4: Connect to ElevenLabs agent
-        // ElevenLabs Conversation SDK — same as voice-only mode
+        // Step 4: Start ElevenLabs
+        console.log('SimliRenderer: starting ElevenLabs');
         const { Conversation } = await import('@elevenlabs/client');
 
         const conv = await Conversation.startSession({
           agentId,
           onConnect: (props) => {
-            console.log('ElevenLabs CONNECTED via Simli flow', props?.conversationId || '');
+            console.log('SimliRenderer: ElevenLabs connected', props?.conversationId || '');
             if (mounted) onSessionActive?.();
+
+            // Step 5: After ElevenLabs connects, find its audio element and pipe to Simli
+            // ElevenLabs SDK creates an <audio> element internally.
+            // We need to find it and pipe to Simli.
+            let attempts = 0;
+            pipeInterval = setInterval(() => {
+              const audios = document.querySelectorAll('audio');
+              for (const el of audios) {
+                // Skip our own audio element, find ElevenLabs'
+                if (el === audioEl) continue;
+                if (el.srcObject && !el._simliPiped) {
+                  el._simliPiped = true;
+                  console.log('SimliRenderer: found ElevenLabs audio, piping to Simli');
+                  try {
+                    client.listenToAudioElement(el);
+                    console.log('SimliRenderer: lip sync active');
+                  } catch (e) {
+                    console.error('SimliRenderer: listenToAudioElement failed:', e);
+                    // Try track-based approach
+                    try {
+                      const track = el.srcObject.getAudioTracks()[0];
+                      if (track) {
+                        client.listenToMediastreamTrack(track);
+                        console.log('SimliRenderer: lip sync via track');
+                      }
+                    } catch (e2) {
+                      console.error('SimliRenderer: track approach also failed:', e2);
+                    }
+                  }
+                  clearInterval(pipeInterval);
+                  return;
+                }
+              }
+              if (++attempts > 20) {
+                clearInterval(pipeInterval);
+                console.warn('SimliRenderer: could not find ElevenLabs audio element');
+              }
+            }, 500);
           },
           onDisconnect: () => {
-            console.log('ElevenLabs DISCONNECTED via Simli flow');
+            console.log('SimliRenderer: ElevenLabs disconnected');
           },
-          onError: (err) => console.error('ElevenLabs error:', err),
+          onError: (err) => console.error('SimliRenderer: ElevenLabs error:', err),
           onMessage: (msg) => {
-            // Capture transcript from ElevenLabs (same as voice-only mode)
             if (msg?.source === 'ai' && msg?.message) {
               if (mounted) {
                 onSpeakingChange?.(true);
@@ -115,45 +156,12 @@ export default function SimliRenderer({
 
         elConversationRef.current = conv;
 
-        // Step 5: Pipe ElevenLabs audio to Simli for lip sync
-        // ElevenLabs SDK creates its own audio elements internally.
-        // We intercept any new <audio> element that gets a MediaStream srcObject
-        // and pipe it to Simli for lip sync.
-        const pipeAudioToSimli = () => {
-          // Check for any audio elements with a MediaStream
-          const allAudios = document.querySelectorAll('audio');
-          for (const el of allAudios) {
-            if (el.srcObject && el !== audioEl && !el._simliPiped) {
-              el._simliPiped = true;
-              console.log('Found ElevenLabs audio element, piping to Simli');
-              if (simliClient.listenToAudioElement) {
-                simliClient.listenToAudioElement(el);
-                console.log('Simli now listening to ElevenLabs audio element');
-              } else if (simliClient.listenToMediastreamTrack && el.srcObject?.getAudioTracks?.()[0]) {
-                simliClient.listenToMediastreamTrack(el.srcObject.getAudioTracks()[0]);
-                console.log('Simli now listening to ElevenLabs audio track');
-              }
-              return true;
-            }
-          }
-          return false;
-        };
-
-        // Poll for the ElevenLabs audio element (it's created async by the SDK)
-        let pipeAttempts = 0;
-        const pipeInterval = setInterval(() => {
-          if (pipeAudioToSimli() || ++pipeAttempts > 30) {
-            clearInterval(pipeInterval);
-            if (pipeAttempts > 30) console.warn('Could not find ElevenLabs audio element for lip sync');
-          }
-        }, 500);
-
       } catch (err) {
         console.error('SimliRenderer init error:', err);
         if (mounted) {
           setStatus('error');
-          setErrorMsg(err.message || 'Failed to initialize avatar');
-          onError?.(err.message || 'Failed to initialize avatar');
+          setErrorMsg(err.message || 'Failed to initialize');
+          onError?.(err.message);
         }
       }
     };
@@ -162,6 +170,7 @@ export default function SimliRenderer({
 
     return () => {
       mounted = false;
+      if (pipeInterval) clearInterval(pipeInterval);
       if (elConversationRef.current) {
         try { elConversationRef.current.endSession(); } catch (e) {}
         elConversationRef.current = null;
@@ -183,9 +192,9 @@ export default function SimliRenderer({
         ref={videoRef}
         autoPlay
         playsInline
+        muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
-      {/* Hidden audio element for ElevenLabs TTS output — Simli taps into this */}
       <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
 
       {status === 'initializing' && (
