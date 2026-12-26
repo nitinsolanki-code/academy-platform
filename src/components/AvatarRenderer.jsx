@@ -88,12 +88,17 @@ export default function AvatarRenderer({
           setStatus('speaking');
           onSpeakingChange?.(true);
 
+          // Log the raw message structure so we can see what Anam sends
+          console.log('ANAM_MSG_EVENT:', JSON.stringify(msg)?.substring(0, 500));
+
           // Forward transcript for coaching history
           if (resolvedMode === 'integrated' && msg) {
-            onTranscriptMessage?.({
-              role: msg.role || (msg.isUser ? 'user' : 'assistant'),
-              text: msg.content || msg.text || '',
-            });
+            // Try all possible field names from the Anam SDK
+            const text = msg.content || msg.text || msg.message || msg.data?.content || msg.data?.text || '';
+            const role = msg.role || msg.sender || (msg.isUser ? 'user' : 'assistant') || (msg.data?.role) || 'assistant';
+            if (text) {
+              onTranscriptMessage?.({ role, text });
+            }
           }
         });
 

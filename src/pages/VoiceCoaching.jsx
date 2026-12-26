@@ -898,6 +898,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
 
     // 2. Save transcript messages
+    console.log('Transcript ref has', transcriptRef.current.length, 'entries');
+    if (transcriptRef.current.length > 0) {
+      console.log('First entry keys:', Object.keys(transcriptRef.current[0]).join(', '));
+      console.log('First entry:', JSON.stringify(transcriptRef.current[0]).substring(0, 300));
+    }
     if (!transcriptRef.current.length) return;
 
     const messages = transcriptRef.current.map(t => ({
