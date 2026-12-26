@@ -1059,6 +1059,7 @@ Return valid JSON only.`,
 
   // End session (guard against double-call)
   const endingRef = useRef(false);
+  const simliRef = useRef(null);
   const endSession = async () => {
     if (endingRef.current) return;
     endingRef.current = true;
@@ -1081,6 +1082,10 @@ Return valid JSON only.`,
         if (recognitionRef.current) { recognitionRef.current.stop(); recognitionRef.current = null; }
         if (synthRef.current) synthRef.current.cancel();
       } else {
+        // Clean up Simli WebSocket session if active
+        if (simliRef.current?.cleanup) {
+          simliRef.current.cleanup();
+        }
         if (elConvRef.current) await elConvRef.current.endSession();
       }
       // Fetch full transcript from ElevenLabs API after session ends
@@ -2000,6 +2005,7 @@ Rules:
         {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
           activeCoach.avatar_provider === 'simli' ? (
             <SimliRenderer
+              ref={simliRef}
               faceId={activeCoach.avatar_id}
               agentId="agent_3101majy0az7evc8dw6h2vcr497d"
               coachName={activeCoach.coach_name || 'Coach'}
@@ -2007,6 +2013,7 @@ Rules:
               opening={opening}
               onReady={() => console.log('Simli avatar connected')}
               onError={(err) => { console.error('Simli error:', err); }}
+              onConversationId={(id) => { conversationIdRef.current = id; }}
               onSpeakingChange={(speaking) => {
                 if (speaking) setElStatus('speaking');
                 else setElStatus('listening');

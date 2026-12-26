@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import { supabase } from '../services/supabase';
 
 /**
@@ -10,8 +10,10 @@ import { supabase } from '../services/supabase';
  *   3. Mic audio → base64 PCM → ElevenLabs WebSocket as user_audio_chunk
  *   4. Agent audio events → decode base64 → simli.sendAudioData()
  *   5. No double voice: ElevenLabs never plays audio itself
+ *
+ * Parent can call ref.current.cleanup() to end session imperatively.
  */
-export default function SimliRenderer({
+const SimliRendererInner = forwardRef(function SimliRenderer({
   faceId,
   agentId,
   coachName,
@@ -21,7 +23,8 @@ export default function SimliRenderer({
   onSpeakingChange,
   onTranscriptMessage,
   onSessionActive,
-}) {
+  onConversationId,
+}, ref) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const simliClientRef = useRef(null);
@@ -122,7 +125,10 @@ export default function SimliRenderer({
                   console.warn('SimliRenderer: agent outputs', audioFormat, '— Simli needs pcm_16000. Lip sync may not work correctly.');
                 }
 
-                if (mounted) onSessionActive?.();
+                if (mounted) {
+                  onSessionActive?.();
+                  if (conversationId) onConversationId?.(conversationId);
+                }
 
                 // Start mic capture after conversation init
                 startMicCapture(ws);
@@ -284,6 +290,36 @@ export default function SimliRenderer({
     return cleanup;
   }, [faceId, agentId]);
 
+  // Expose cleanup so parent can end session imperatively
+  useImperativeHandle(ref, () => ({
+    cleanup: () => {
+      // Close WebSocket
+      if (wsRef.current) {
+        try { wsRef.current.close(); } catch (e) {}
+        wsRef.current = null;
+      }
+      // Stop mic
+      if (processorRef.current) {
+        try { processorRef.current.disconnect(); } catch (e) {}
+        processorRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch (e) {}
+        audioCtxRef.current = null;
+      }
+      if (micStreamRef.current) {
+        micStreamRef.current.getTracks().forEach(t => t.stop());
+        micStreamRef.current = null;
+      }
+      // Stop Simli
+      if (simliClientRef.current) {
+        try { simliClientRef.current.stop(); } catch (e) {}
+        simliClientRef.current = null;
+      }
+      setStatus('disconnected');
+    },
+  }));
+
   return (
     <div style={{
       position: 'relative', width: '100%', maxWidth: 480,
@@ -351,4 +387,6 @@ export default function SimliRenderer({
       )}
     </div>
   );
-}
+});
+
+export default SimliRendererInner;
