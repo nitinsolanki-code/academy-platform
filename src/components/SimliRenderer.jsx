@@ -225,7 +225,8 @@ export default function SimliRenderer({
         muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
-      <audio ref={audioRef} autoPlay style={{ display: 'none' }} />
+      {/* Simli needs an audio element but we mute it — audio comes from ElevenLabs */}
+      <audio ref={audioRef} autoPlay muted style={{ display: 'none' }} />
 
       {status === 'initializing' && (
         <div style={{
