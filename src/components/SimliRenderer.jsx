@@ -4,14 +4,12 @@ import { supabase } from '../services/supabase';
 /**
  * SimliRenderer — Simli face-to-face video component.
  *
- * Architecture (v2 — no lip sync for now):
- *   1. Simli provides the face/video only (muted audio)
- *   2. ElevenLabs provides the voice + coaching brain
- *   3. No audio piping between them — avoids double voice issue
- *
- * Lip sync requires a tighter integration (e.g. Simli's server-side
- * audio API or ElevenLabs WebSocket API instead of Conversation SDK).
- * For now, the face displays and the voice works — one voice, no echo.
+ * Architecture:
+ *   1. Simli provides the face/video (audio MUTED — no playback)
+ *   2. ElevenLabs provides the voice + coaching brain (sole audio source)
+ *   3. For lip sync: intercept ElevenLabs' WebRTC audio track,
+ *      convert to PCM via AudioContext, send to Simli via sendAudioData()
+ *      (data channel — triggers lip sync video frames, NOT audio playback)
  */
 export default function SimliRenderer({
   faceId,
@@ -28,6 +26,7 @@ export default function SimliRenderer({
   const audioRef = useRef(null);
   const simliClientRef = useRef(null);
   const elConversationRef = useRef(null);
+  const audioCtxRef = useRef(null);
   const [status, setStatus] = useState('initializing');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -35,6 +34,7 @@ export default function SimliRenderer({
     if (!faceId || !agentId) return;
 
     let mounted = true;
+    let restoreRTCPC = null;
 
     const init = async () => {
       try {
@@ -76,20 +76,92 @@ export default function SimliRenderer({
           if (mounted) setStatus('disconnected');
         });
 
-        // Step 3: Start Simli (face/video only)
+        // Step 3: Start Simli (face/video only — audio stays muted)
         console.log('SimliRenderer: calling client.start()');
         await client.start();
         console.log('SimliRenderer: Simli connected, first frame received');
 
-        // Mute Simli's audio output after connection
-        if (audioEl) {
-          audioEl.muted = true;
-          audioEl.volume = 0;
-        }
+        // Aggressively mute Simli's audio
+        if (audioEl) { audioEl.muted = true; audioEl.volume = 0; }
 
         if (mounted) { setStatus('ready'); onReady?.(); }
 
-        // Step 4: Start ElevenLabs (voice + coaching brain)
+        // Step 4: Set up WebRTC interception for lip sync
+        // Simli's connection is already established, so any NEW RTCPeerConnection
+        // belongs to ElevenLabs. We capture its remote audio track and convert
+        // to PCM for Simli's sendAudioData (data channel — no audio playback).
+        const OrigRTCPC = window.RTCPeerConnection;
+        let lipSyncSetUp = false;
+
+        window.RTCPeerConnection = new Proxy(OrigRTCPC, {
+          construct(target, args) {
+            const pc = new target(...args);
+
+            pc.addEventListener('track', (event) => {
+              if (event.track.kind === 'audio' && !lipSyncSetUp) {
+                lipSyncSetUp = true;
+                console.log('SimliRenderer: captured ElevenLabs audio track for lip sync');
+
+                try {
+                  // Create AudioContext to convert MediaStreamTrack → PCM
+                  const stream = new MediaStream([event.track]);
+                  const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                  audioCtxRef.current = audioCtx;
+                  const source = audioCtx.createMediaStreamSource(stream);
+
+                  // Use ScriptProcessor to get raw PCM samples
+                  const processor = audioCtx.createScriptProcessor(2048, 1, 1);
+                  source.connect(processor);
+                  // Connect to destination to keep the pipeline alive (output is silent
+                  // because we're tapping a copy of the track, not the original output)
+                  processor.connect(audioCtx.destination);
+
+                  let frameCount = 0;
+                  processor.onaudioprocess = (e) => {
+                    if (!mounted) return;
+                    const float32 = e.inputBuffer.getChannelData(0);
+
+                    // Check if there's actual audio (not silence)
+                    let hasSignal = false;
+                    for (let i = 0; i < float32.length; i += 64) {
+                      if (Math.abs(float32[i]) > 0.001) { hasSignal = true; break; }
+                    }
+                    if (!hasSignal) return;
+
+                    // Convert Float32 [-1,1] to Int16 PCM
+                    const int16 = new Int16Array(float32.length);
+                    for (let i = 0; i < float32.length; i++) {
+                      const s = Math.max(-1, Math.min(1, float32[i]));
+                      int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                    }
+
+                    // Send to Simli via data channel (lip sync only, no audio playback)
+                    try {
+                      const sendFn = client?.connection?.signalingConnection?.sendAudioData
+                        || client?.sendAudioData;
+                      if (sendFn) {
+                        sendFn.call(client?.connection?.signalingConnection || client, new Uint8Array(int16.buffer));
+                        if (frameCount === 0) console.log('SimliRenderer: first PCM frame sent to Simli');
+                        frameCount++;
+                      }
+                    } catch (err) {
+                      // Ignore errors during teardown
+                    }
+                  };
+
+                  console.log('SimliRenderer: lip sync PCM pipeline active');
+                } catch (e) {
+                  console.error('SimliRenderer: lip sync setup error:', e);
+                }
+              }
+            });
+            return pc;
+          },
+        });
+
+        restoreRTCPC = () => { window.RTCPeerConnection = OrigRTCPC; };
+
+        // Step 5: Start ElevenLabs (voice + coaching brain — sole audio source)
         console.log('SimliRenderer: starting ElevenLabs');
         const { Conversation } = await import('@elevenlabs/client');
 
@@ -97,6 +169,7 @@ export default function SimliRenderer({
           agentId,
           onConnect: (props) => {
             console.log('SimliRenderer: ElevenLabs connected', props?.conversationId || '');
+            if (restoreRTCPC) { restoreRTCPC(); restoreRTCPC = null; }
             if (mounted) onSessionActive?.();
           },
           onDisconnect: () => {
@@ -140,6 +213,11 @@ export default function SimliRenderer({
 
     return () => {
       mounted = false;
+      if (restoreRTCPC) { restoreRTCPC(); restoreRTCPC = null; }
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch (e) {}
+        audioCtxRef.current = null;
+      }
       if (elConversationRef.current) {
         try { elConversationRef.current.endSession(); } catch (e) {}
         elConversationRef.current = null;
@@ -164,7 +242,7 @@ export default function SimliRenderer({
         muted
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
-      {/* Simli audio muted — voice comes from ElevenLabs only */}
+      {/* Simli audio MUTED — ElevenLabs is the sole audio source */}
       <audio ref={audioRef} muted style={{ display: 'none' }} />
 
       {status === 'initializing' && (
