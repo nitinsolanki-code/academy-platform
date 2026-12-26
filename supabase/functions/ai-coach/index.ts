@@ -547,15 +547,24 @@ async function callAnthropic(systemPrompt: string, messages: any[], model: strin
     },
     body: JSON.stringify({
       model: model || 'claude-sonnet-4-6',
-      max_tokens: 1024,
+      max_tokens: 4096,
       system: systemPrompt,
       messages,
     }),
   })
 
   const data = await response.json()
-  if (data.error) throw new Error(data.error.message || 'Anthropic API error')
-  return data.content?.[0]?.text || "I'm here. Tell me more."
+  if (!response.ok || data.error) {
+    const errMsg = data.error?.message || `Anthropic API ${response.status}: ${JSON.stringify(data).substring(0, 200)}`
+    console.error('Anthropic API error:', errMsg, 'model:', model)
+    throw new Error(errMsg)
+  }
+  const text = data.content?.[0]?.text
+  if (!text) {
+    console.error('Anthropic returned empty content. Response:', JSON.stringify(data).substring(0, 300))
+    throw new Error('Anthropic returned empty response')
+  }
+  return text
 }
 
 async function callOpenAI(systemPrompt: string, messages: any[], model: string) {
@@ -575,7 +584,7 @@ async function callOpenAI(systemPrompt: string, messages: any[], model: string) 
     },
     body: JSON.stringify({
       model: model || 'gpt-5.5',
-      max_completion_tokens: 1024,
+      max_completion_tokens: 4096,
       messages: openaiMessages,
     }),
   })
@@ -607,7 +616,7 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
     body: JSON.stringify({
       system_instruction: { parts: [{ text: systemPrompt }] },
       contents: geminiMessages,
-      generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+      generationConfig: { maxOutputTokens: 4096, temperature: 0.7 },
     }),
   })
 
@@ -625,7 +634,7 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: geminiMessages,
-          generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+          generationConfig: { maxOutputTokens: 4096, temperature: 0.7 },
         }),
       }
     )
