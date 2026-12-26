@@ -15,6 +15,8 @@ export default function CoachingHistory() {
   const [copiedId, setCopiedId] = useState(null);
   const [hideTests, setHideTests] = useState(true);
   const [expandedSections, setExpandedSections] = useState({});
+  const [filterProgram, setFilterProgram] = useState('all');
+  const [filterType, setFilterType] = useState('all');
 
   useEffect(() => { fetchSessions(); }, []);
 
@@ -87,8 +89,18 @@ export default function CoachingHistory() {
     return false;
   };
 
-  const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
+  const filteredSessions = sessions.filter(s => {
+    if (hideTests && isTestSession(s)) return false;
+    if (filterProgram !== 'all' && s.program_slug !== filterProgram) return false;
+    if (filterType !== 'all') {
+      const grades = parseGrades(s);
+      const cls = getClassification(grades, s);
+      if (cls !== filterType) return false;
+    }
+    return true;
+  });
   const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
+  const uniquePrograms = [...new Set(sessions.map(s => s.program_slug).filter(Boolean))];
 
   const parseGrades = (s) => {
     if (!s.quality_notes) return null;
@@ -127,6 +139,21 @@ export default function CoachingHistory() {
     insight_generation: 'Insight Generation', behavioral_impact: 'Behavioral Impact',
     therapeutic_alliance: 'Coach-Participant Alliance', progress_momentum: 'Progress Momentum',
   }[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
+
+
+  // Program-aware section labels
+  const programLabels = {
+    'personal-mastery': { insight: 'Your Discovery', action: 'Your Next Move', wisdom: 'The Wisdom Behind the Coaching' },
+    'executive-business': { insight: 'Strategic Insight', action: 'Execution Priority', wisdom: 'The Expertise Behind the Strategy' },
+    'dating-relationship': { insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
+    'spiritual-mastery': { insight: 'Your Awareness', action: 'Reflective Practice', wisdom: 'The Wisdom Behind the Teaching' },
+    'communication-influence': { insight: 'Communication Insight', action: 'Conversation Rehearsal', wisdom: 'The Expertise Behind the Coaching' },
+    'financial-entrepreneurship': { insight: 'Commercial Insight', action: 'Business Validation', wisdom: 'The Expertise Behind the Analysis' },
+    'mental-performance': { insight: 'Performance Insight', action: 'Performance Routine', wisdom: 'The Science Behind the Coaching' },
+    'health-vitality': { insight: 'Well-being Insight', action: 'Sustainable Practice', wisdom: 'The Science Behind the Guidance' },
+    'sales-deal': { insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
+  };
+  const getLabels = (slug) => programLabels[slug] || programLabels['personal-mastery'];
 
   const SectionHead = ({ children }) => (
     <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>{children}</div>
@@ -192,6 +219,41 @@ export default function CoachingHistory() {
         </div>
       </div>
 
+      {/* Filters */}
+      {sessions.length > 1 && (
+        <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+          <select
+            value={filterProgram}
+            onChange={(e) => setFilterProgram(e.target.value)}
+            style={{
+              padding: '6px 12px', borderRadius: 6, border: '1px solid var(--border)',
+              background: 'var(--bg)', color: 'var(--text)', fontSize: '0.72rem',
+              cursor: 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            <option value="all">All programs</option>
+            {uniquePrograms.map(p => (
+              <option key={p} value={p}>{p.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
+            ))}
+          </select>
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            style={{
+              padding: '6px 12px', borderRadius: 6, border: '1px solid var(--border)',
+              background: 'var(--bg)', color: 'var(--text)', fontSize: '0.72rem',
+              cursor: 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            <option value="all">All sessions</option>
+            <option value="development">Development</option>
+            <option value="situational">Situational</option>
+            <option value="practice">Practice</option>
+            <option value="system_evaluation">System evaluation</option>
+          </select>
+        </div>
+      )}
+
       {filteredSessions.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <h3 style={{ fontFamily: 'var(--font-serif)', fontWeight: 300, margin: '0 0 8px' }}>No sessions yet</h3>
@@ -211,6 +273,7 @@ export default function CoachingHistory() {
             const seAvg = grades?.session_effectiveness_avg || null;
             const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
             const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
+            const labels = getLabels(s.program_slug);
             const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
 
             return (
@@ -290,7 +353,7 @@ export default function CoachingHistory() {
                     {/* YOUR DISCOVERY */}
                     {s.discovery_insight && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>Your Discovery</SectionHead>
+                        <SectionHead>{labels.insight}</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7, background: 'var(--accent)', borderLeft: '3px solid var(--text)' }}>
                           {(() => {
                             try {
@@ -313,7 +376,7 @@ export default function CoachingHistory() {
                     {/* YOUR NEXT MOVE */}
                     {(s.commitment_made || report?.suggested_practice) && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>Your Next Move</SectionHead>
+                        <SectionHead>{labels.action}</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46' }}>
                           {s.commitment_made || report?.suggested_practice}
                           {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {report.coaching_moments}</div>}
@@ -336,7 +399,7 @@ export default function CoachingHistory() {
                       if (!allMethods.length) return null;
                       return (
                         <div style={{ marginBottom: 16 }}>
-                          <SectionHead>The Wisdom Behind the Coaching</SectionHead>
+                          <SectionHead>{labels.wisdom}</SectionHead>
                           <div style={{ display: 'grid', gap: 6 }}>
                             {allMethods.slice(0, 3).map((m, i) => (
                               <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
