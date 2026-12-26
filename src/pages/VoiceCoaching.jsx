@@ -538,7 +538,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
         try {
           // Send to ai-coach (GPT-5.5 K_OM engine)
-          const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+          const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
           const response = await supabase.functions.invoke('ai-coach', {
             body: {
               messages: [{ role: 'system', content: buildPrompt() + '\nKeep responses concise — 2-3 sentences max. You are in a voice conversation.' }, ...messages],
@@ -732,7 +732,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               setElStatus('thinking');
 
               try {
-                const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+                const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
                 const response = await supabase.functions.invoke('ai-coach', {
                   body: {
                     messages: [
@@ -787,7 +787,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             setElStatus('thinking');
 
             try {
-              const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+              const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
               const response = await supabase.functions.invoke('ai-coach', {
                 body: {
                   messages: [
@@ -928,7 +928,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     setGeneratingSummary(true);
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -979,7 +979,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     setGeneratingReport(true);
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -1148,7 +1148,7 @@ Return valid JSON only.`,
     if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     const evalPrompt = `Academy Coaching Session Assessment v3.0.0
@@ -1395,7 +1395,7 @@ Return ONLY valid JSON (no markdown, no backticks):
     if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -1471,7 +1471,7 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
     if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -1559,7 +1559,7 @@ Rules:
 
   const exportTranscript = () => {
     const text = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n\n');
     const header = `Session: ${sessionTitle}\nDate: ${new Date().toLocaleString()}\nDuration: ${formatTime(elapsedTime)}\nProvider: ${provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}\n\n---\n\n`;
     navigator.clipboard.writeText(header + text).then(() => {
