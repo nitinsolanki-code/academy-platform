@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Conversation } from '@elevenlabs/client';
 import Layout from '../components/Layout';
 import AvatarRenderer from '../components/AvatarRenderer';
+import SimliRenderer from '../components/SimliRenderer';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -127,7 +128,7 @@ export default function VoiceCoaching() {
       // Load active coach from coaching_programs
       const { data: coachData } = await supabase
         .from('coaching_programs')
-        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name, avatar_id')
+        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name, avatar_id, avatar_provider')
         .eq('user_id', user.id).eq('status', 'active')
         .limit(1).maybeSingle();
       if (coachData) setActiveCoach(coachData);
@@ -267,8 +268,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Start session — route by provider
   const startSession = async () => {
-    // Face-to-face mode with avatar: Anam manages ElevenLabs server-side
-    // Don't start the separate ElevenLabs widget — Anam handles everything
+    // Face-to-face mode: avatar renderer (Anam or Simli) manages the ElevenLabs connection
+    // Don't start the separate ElevenLabs widget — the renderer handles everything
     if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
       const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
@@ -1997,34 +1998,57 @@ Rules:
 
         {/* Session visualization — avatar or voice pulse */}
         {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
-          <AvatarRenderer
-            personaId={activeCoach.avatar_id}
-            agentId="agent_3101majy0az7evc8dw6h2vcr497d"
-            coachName={activeCoach.coach_name || 'Coach'}
-            programName={activeCoach.name || 'Personal Mastery'}
-            onReady={() => console.log('Avatar connected')}
-            onError={(err) => { console.error('Avatar error:', err); }}
-            onSpeakingChange={(speaking) => {
-              // isSpeaking is derived from elStatus, so update that
-              if (speaking) setElStatus('speaking');
-              else setElStatus('listening');
-            }}
-            onModeResolved={(mode) => {
-              setAvatarIntegrated(mode === 'integrated');
-              console.log('Avatar mode:', mode);
-            }}
-            onTranscriptMessage={(msg) => {
-              // Collect transcript from integrated mode for coaching history
-              if (msg?.text) {
-                transcriptRef.current = transcriptRef.current || [];
-                transcriptRef.current.push({
-                  role: msg.role,
-                  text: msg.text,
-                  timestamp: Date.now(),
-                });
-              }
-            }}
-          />
+          activeCoach.avatar_provider === 'simli' ? (
+            <SimliRenderer
+              faceId={activeCoach.avatar_id}
+              agentId="agent_3101majy0az7evc8dw6h2vcr497d"
+              coachName={activeCoach.coach_name || 'Coach'}
+              programName={activeCoach.name || 'Personal Mastery'}
+              opening={opening}
+              onReady={() => console.log('Simli avatar connected')}
+              onError={(err) => { console.error('Simli error:', err); }}
+              onSpeakingChange={(speaking) => {
+                if (speaking) setElStatus('speaking');
+                else setElStatus('listening');
+              }}
+              onSessionActive={() => setIsSessionActive(true)}
+              onTranscriptMessage={(msg) => {
+                if (msg?.text) {
+                  transcriptRef.current.push({
+                    role: msg.role,
+                    text: msg.text,
+                    timestamp: Date.now(),
+                  });
+                }
+              }}
+            />
+          ) : (
+            <AvatarRenderer
+              personaId={activeCoach.avatar_id}
+              agentId="agent_3101majy0az7evc8dw6h2vcr497d"
+              coachName={activeCoach.coach_name || 'Coach'}
+              programName={activeCoach.name || 'Personal Mastery'}
+              onReady={() => console.log('Anam avatar connected')}
+              onError={(err) => { console.error('Anam error:', err); }}
+              onSpeakingChange={(speaking) => {
+                if (speaking) setElStatus('speaking');
+                else setElStatus('listening');
+              }}
+              onModeResolved={(mode) => {
+                setAvatarIntegrated(mode === 'integrated');
+                console.log('Avatar mode:', mode);
+              }}
+              onTranscriptMessage={(msg) => {
+                if (msg?.text) {
+                  transcriptRef.current.push({
+                    role: msg.role,
+                    text: msg.text,
+                    timestamp: Date.now(),
+                  });
+                }
+              }}
+            />
+          )
         ) : (
           <div style={{
             width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
