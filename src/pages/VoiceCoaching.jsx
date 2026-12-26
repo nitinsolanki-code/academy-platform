@@ -2011,7 +2011,11 @@ Rules:
             programName={activeCoach.name || 'Personal Mastery'}
             onReady={() => console.log('Avatar connected')}
             onError={(err) => { console.error('Avatar error:', err); }}
-            onSpeakingChange={(speaking) => setIsSpeaking(speaking)}
+            onSpeakingChange={(speaking) => {
+              // isSpeaking is derived from elStatus, so update that
+              if (speaking) setElStatus('speaking');
+              else setElStatus('listening');
+            }}
             onModeResolved={(mode) => {
               setAvatarIntegrated(mode === 'integrated');
               console.log('Avatar mode:', mode);
