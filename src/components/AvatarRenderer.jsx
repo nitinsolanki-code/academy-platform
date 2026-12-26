@@ -32,6 +32,9 @@ export default function AvatarRenderer({
   const [errorMsg, setErrorMsg] = useState('');
   const [mode, setMode] = useState(null); // "integrated" or "passthrough"
 
+  // Accumulate streaming persona chunks by utteranceId
+  const utteranceBufferRef = useRef({});
+
   const videoId = useRef('anam-video-' + Math.random().toString(36).substring(2, 10)).current;
 
   useEffect(() => {
@@ -82,22 +85,46 @@ export default function AvatarRenderer({
           if (mounted) { setStatus('ready'); onReady?.(); }
         });
 
-        // In integrated mode, transcript messages come from Anam
+        // In integrated mode, transcript messages come from Anam as streaming chunks
+        // - User messages: single event with role:"user", full content, endOfSpeech:true
+        // - Persona messages: many chunks with role:"persona", small content fragments,
+        //   grouped by utteranceId, endOfSpeech:true on the last (empty) chunk
         client.addListener('MESSAGE_STREAM_EVENT_RECEIVED', (msg) => {
           if (!mounted) return;
-          setStatus('speaking');
-          onSpeakingChange?.(true);
 
-          // Log the raw message structure so we can see what Anam sends
-          console.log('ANAM_MSG_EVENT:', JSON.stringify(msg)?.substring(0, 500));
+          if (msg?.role === 'persona') {
+            setStatus('speaking');
+            onSpeakingChange?.(true);
+          }
 
           // Forward transcript for coaching history
           if (resolvedMode === 'integrated' && msg) {
-            // Try all possible field names from the Anam SDK
-            const text = msg.content || msg.text || msg.message || msg.data?.content || msg.data?.text || '';
-            const role = msg.role || msg.sender || (msg.isUser ? 'user' : 'assistant') || (msg.data?.role) || 'assistant';
-            if (text) {
-              onTranscriptMessage?.({ role, text });
+            if (msg.role === 'user' && msg.endOfSpeech) {
+              // User messages come complete in one event
+              const text = msg.content || '';
+              if (text) {
+                console.log('ANAM_USER_MSG:', text.substring(0, 100));
+                onTranscriptMessage?.({ role: 'user', text });
+              }
+            } else if (msg.role === 'persona') {
+              // Accumulate persona chunks by utteranceId
+              const uid = msg.utteranceId || msg.correlationId || 'default';
+              if (!utteranceBufferRef.current[uid]) {
+                utteranceBufferRef.current[uid] = '';
+              }
+              if (msg.content) {
+                utteranceBufferRef.current[uid] += msg.content;
+              }
+              if (msg.endOfSpeech) {
+                // Complete utterance — emit it
+                const fullText = utteranceBufferRef.current[uid] || '';
+                delete utteranceBufferRef.current[uid];
+                if (fullText.trim()) {
+                  console.log('ANAM_COACH_MSG:', fullText.substring(0, 100));
+                  onTranscriptMessage?.({ role: 'assistant', text: fullText });
+                }
+                onSpeakingChange?.(false);
+              }
             }
           }
         });
