@@ -89,6 +89,17 @@ export default function CoachingHistory() {
     return false;
   };
 
+  const parseGrades = (s) => {
+    if (!s.quality_notes) return null;
+    try { return typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; } catch { return null; }
+  };
+
+  const getClassification = (grades, s) => {
+    if (grades?.session_classification) return grades.session_classification;
+    if (s.session_category) return s.session_category;
+    if (isTestSession(s)) return 'system_evaluation';
+    return 'development';
+  };
   const filteredSessions = sessions.filter(s => {
     if (hideTests && isTestSession(s)) return false;
     if (filterProgram !== 'all' && s.program_slug !== filterProgram) return false;
@@ -102,17 +113,6 @@ export default function CoachingHistory() {
   const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
   const uniquePrograms = [...new Set(sessions.map(s => s.program_slug).filter(Boolean))];
 
-  const parseGrades = (s) => {
-    if (!s.quality_notes) return null;
-    try { return typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; } catch { return null; }
-  };
-
-  const getClassification = (grades, s) => {
-    if (grades?.session_classification) return grades.session_classification;
-    if (s.session_category) return s.session_category;
-    if (isTestSession(s)) return 'system_evaluation';
-    return 'development';
-  };
 
   const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation' }[t] || t);
   const classColor = (t) => {
@@ -446,7 +446,7 @@ export default function CoachingHistory() {
                           if (!pe?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{pe.overall != null ? ` — ${pe.overall}/10` : ''}</div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{(grades.participant_engagement_avg || pe.overall) != null ? ` — ${grades.participant_engagement_avg || pe.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={pe.dimensions} max={10} /></div>
                               {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{pe.observations}</p>}
                             </div>
@@ -459,7 +459,7 @@ export default function CoachingHistory() {
                           if (!se?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{se.overall != null ? ` — ${se.overall}/10` : ''}</div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{(grades.session_effectiveness_avg || se.overall) != null ? ` — ${grades.session_effectiveness_avg || se.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={se.dimensions} max={10} /></div>
                               {se.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{se.observations}</p>}
                             </div>
