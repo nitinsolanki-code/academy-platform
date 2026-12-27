@@ -1439,11 +1439,11 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
                   user_id: user.id,
                   dimension: i.dimension,
                   content: i.content,
-                  classification_type: i.classification_type || 'hypothesis',
+                  classification: i.classification || i.classification_type || 'hypothesis',
                   source_session_id: sessionId,
-                  confidence: i.confidence || 0.5,
-                  evidence: i.evidence,
+                  supporting_context: i.evidence || i.supporting_context || null,
                   approved: false,
+                  program_slug: programSlug || 'personal-mastery',
                 }));
                 await supabase.from('coaching_operating_model').insert(rows);
                 console.log(`Extracted ${rows.length} operating model insights`);

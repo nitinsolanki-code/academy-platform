@@ -31,12 +31,13 @@ export default function MyLife() {
         .from('coaching_operating_model')
         .select('*')
         .eq('user_id', user.id)
-        .eq('status', 'approved'),
+        .eq('approved', true),
       supabase
         .from('coaching_operating_model')
         .select('*')
         .eq('user_id', user.id)
-        .eq('status', 'hypothesis'),
+        .eq('approved', false)
+        .neq('classification', 'rejected_hypothesis'),
       supabase
         .from('belief_register')
         .select('id', { count: 'exact', head: true })
