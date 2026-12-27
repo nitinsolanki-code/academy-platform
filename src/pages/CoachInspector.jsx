@@ -241,9 +241,36 @@ export default function CoachInspector() {
                   {graderStatus.gemini_failure && <div>Gemini: {graderStatus.gemini_failure}</div>}
                 </div>
               )}
-              <div style={{ marginTop: 12, fontSize: '0.72rem', color: 'var(--text-light)' }}>
-                Runtime retrieval evidence requires a session using the updated coaching engine. The diagnostics above are from the most recent non-test session.
-              </div>
+              {/* Runtime retrieval evidence */}
+              {ctx.retrieval && Object.keys(ctx.retrieval).length > 0 && (
+                <div style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(201,169,110,0.06)', borderLeft: '3px solid var(--accent, #c9a96e)' }}>
+                  <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>
+                    Runtime Retrieval Evidence
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 20px', fontSize: '0.78rem', fontWeight: 300 }}>
+                    <div>Profile: {ctx.retrieval.profile_loaded ? '✓ loaded' : '✗ missing'}</div>
+                    <div>Operating model: {ctx.retrieval.operating_model_count || 0} records</div>
+                    <div>Principles: {ctx.retrieval.knowledge_principles || 0}</div>
+                    <div>Interventions: {ctx.retrieval.knowledge_interventions || 0}</div>
+                    <div>Commitments: {ctx.retrieval.commitments_count || 0}</div>
+                    <div>Journal: {ctx.retrieval.journal_entries || 0} entries</div>
+                    {ctx.retrieval.curriculum_loaded !== undefined && (
+                      <div>Curriculum: {ctx.retrieval.curriculum_loaded ? `✓ Week ${ctx.retrieval.curriculum_week} — ${ctx.retrieval.curriculum_title}` : '✗ not loaded'}</div>
+                    )}
+                    {ctx.retrieval.program_phase && (
+                      <div>Phase: {ctx.retrieval.program_phase}</div>
+                    )}
+                    {ctx.retrieval.session_rhythm && (
+                      <div>Rhythm: {ctx.retrieval.session_rhythm}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {!ctx.retrieval && (
+                <div style={{ marginTop: 12, fontSize: '0.72rem', color: 'var(--text-light)' }}>
+                  Runtime retrieval evidence requires a session using the updated coaching engine.
+                </div>
+              )}
             </>
           );
         })() : (

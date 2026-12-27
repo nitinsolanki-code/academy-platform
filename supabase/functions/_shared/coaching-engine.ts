@@ -612,6 +612,10 @@ export interface SessionConfig {
   knowledgePrinciples?: any[]
   knowledgeInterventions?: any[]
   journalEntries?: any[]
+  curriculumModule?: any
+  programPhase?: string
+  weekNumber?: number
+  sessionRhythm?: string // 'discover' | 'apply' | 'reflect'
 }
 
 export function composePrompt(config: SessionConfig): string {
@@ -656,6 +660,56 @@ export function composePrompt(config: SessionConfig): string {
       || DISCOVERY_SESSIONS['1']
     layers.push(disc)
     layers.push(LAYER_CALIBRATION)
+  }
+
+  // Curriculum module — this week's development theme
+  if (config.curriculumModule && config.sessionType !== 'discovery') {
+    const mod = config.curriculumModule
+    let cl = `THIS WEEK'S DEVELOPMENT FOCUS — Week ${mod.week_number}: ${mod.title}`
+    if (mod.subtitle) cl += `\n${mod.subtitle}`
+    if (mod.objectives?.length) cl += `\n\nDevelopment objectives:\n${mod.objectives.map((o: string) => `- ${o}`).join('\n')}`
+    if (mod.key_principles?.length) cl += `\n\nKey principles:\n${mod.key_principles.map((p: string) => `- ${p}`).join('\n')}`
+    if (mod.coaching_playbook) cl += `\n\n${mod.coaching_playbook}`
+
+    // Adapt based on session rhythm within the week
+    if (config.sessionRhythm === 'discover') {
+      cl += `\n\nSESSION TYPE: DISCOVER — This is the first session of the week. Explore this week's theme and help the participant identify a meaningful personal development opportunity within it. Introduce the week's exercises.`
+    } else if (config.sessionRhythm === 'apply') {
+      cl += `\n\nSESSION TYPE: APPLY — This is the mid-week session. Focus on real experiences since the last session. How did the exercises go? What did the participant notice? Practice techniques and refine the approach.`
+    } else if (config.sessionRhythm === 'reflect') {
+      cl += `\n\nSESSION TYPE: REFLECT — This is the weekly review. What worked? What was difficult? What patterns appeared? Review progress against the week's objectives. Identify the key takeaway and set up the next week.`
+      if (mod.success_indicators?.length) cl += `\n\nSuccess indicators to check:\n${mod.success_indicators.map((s: string) => `- ${s}`).join('\n')}`
+    }
+
+    if (mod.exercises?.length) {
+      cl += `\n\nAvailable exercises for this week:\n${mod.exercises.map((e: string) => `- ${e}`).join('\n')}`
+    }
+
+    // Daily card for today
+    if (mod.daily_cards?.length) {
+      const dayOfWeek = new Date().getDay() // 0=Sun, 1=Mon...
+      const dayIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1 // Map to Mon=0...Sun=6
+      if (dayIndex < mod.daily_cards.length) {
+        cl += `\n\nToday's reflection card: ${mod.daily_cards[dayIndex]}`
+      }
+    }
+
+    cl += `\n\nIMPORTANT: The curriculum guides your coaching — it does not constrain it. If the participant brings something urgent or meaningful that is unrelated to this week's theme, follow their lead. The theme is a compass, not a cage. The participant's real life always takes priority.`
+    layers.push(cl)
+  }
+
+  // Program phase context
+  if (config.programPhase) {
+    const phaseGuide: Record<string, string> = {
+      discovery: 'The participant is in the DISCOVERY phase. Focus on understanding who they are, what matters to them, and what they want to develop. Build the personal operating model.',
+      integration: 'The participant is in DISCOVERY INTEGRATION. Validate the coach\'s understanding, establish development priorities, and agree on what meaningful progress looks like before beginning the structured program.',
+      development: 'The participant is in STRUCTURED DEVELOPMENT. Follow the weekly curriculum while remaining responsive to their real life. Each week builds on the last.',
+      completion: 'The participant is nearing PROGRAM COMPLETION. Focus on reviewing progress, consolidating practices, and preparing for the transition to ongoing coaching.',
+      continuous: 'The participant has completed the structured program and is in CONTINUOUS COACHING. Support them as new experiences, challenges, and opportunities arise. Reference their established practices and development evidence.',
+    }
+    if (phaseGuide[config.programPhase]) {
+      layers.push(`PROGRAM PHASE: ${config.programPhase.toUpperCase()}\n${phaseGuide[config.programPhase]}`)
+    }
   }
 
   // Duration constraint
@@ -796,12 +850,17 @@ export async function loadCoachingContext(
     knowledgePrinciples: [],
     knowledgeInterventions: [],
     pastContext: '',
+    curriculumModule: null,
+    programPhase: null,
+    weekNumber: null,
+    journalEntries: [],
+    retrieval: {} as Record<string, any>, // Runtime diagnostics
   }
 
   try {
     const programs = [programSlug]
 
-    const [configResp, profileResp, omResp, commitResp, journalResp, pResp, iResp, sessResp] = await Promise.all([
+    const [configResp, profileResp, omResp, commitResp, journalResp, pResp, iResp, sessResp, currResp, progResp] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/coach_config?user_id=eq.${userId}&select=*&limit=1`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/coaching_profiles?user_id=eq.${userId}&select=vision,identity_statement,north_star,purpose,values,strengths&limit=1`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/coaching_operating_model?user_id=eq.${userId}&approved=eq.true&select=dimension,content,classification,supporting_context,program_slug&order=updated_at.desc&limit=50`, { headers }),
@@ -809,7 +868,11 @@ export async function loadCoachingContext(
       fetch(`${supabaseUrl}/rest/v1/journal_entries?user_id=eq.${userId}&select=content,life_area,program_slug,created_at&order=created_at.desc&limit=5`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/knowledge_principles?programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=stable_id,name,description,barrier_type,use_when,steps,do_not_use_when,reinforcement_strategy&limit=8`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/coaching_sessions?user_id=eq.${userId}&select=focus,summary,session_date,coaching_context&order=session_date.desc&limit=3`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/coaching_sessions?user_id=eq.${userId}&session_status=neq.test&select=focus,summary,session_date,coaching_context&order=session_date.desc&limit=3`, { headers }),
+      // Curriculum module for current week
+      fetch(`${supabaseUrl}/rest/v1/coaching_modules?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,real_world_application,reinforcement,success_indicators,completion_criteria,source_experts&order=week_number`, { headers }),
+      // Program progress (current week, phase)
+      fetch(`${supabaseUrl}/rest/v1/coaching_progress?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=current_week,discovery_completed,program_activated_at&limit=1`, { headers }),
     ])
 
     if (configResp.ok) { const d = await configResp.json(); context.coachConfig = d[0] || null }
@@ -868,6 +931,60 @@ export async function loadCoachingContext(
         }).join('\n')
         context.pastContext += (context.pastContext ? '\n\n' : '') + `RECENT SESSION HISTORY (most recent first):\n${historyLines}\nIMPORTANT: Check the recency of the last session. If it was less than an hour ago, the participant just finished a session — do not ask what has happened since, as very little time has passed. Acknowledge the quick return and pick up naturally.`
       }
+    }
+
+    // Curriculum modules and program progress
+    let currentWeek = 1
+    let programPhase = 'development'
+    if (progResp.ok) {
+      const prog = await progResp.json()
+      if (prog[0]) {
+        currentWeek = prog[0].current_week || 1
+        const discoveryComplete = prog[0].discovery_completed || 0
+        // Determine phase
+        if (discoveryComplete < 6) programPhase = 'discovery'
+        else if (!prog[0].program_activated_at) programPhase = 'integration'
+        else if (currentWeek > 12) programPhase = 'continuous'
+        else if (currentWeek === 12) programPhase = 'completion'
+        else programPhase = 'development'
+      }
+    }
+    context.programPhase = programPhase
+    context.weekNumber = currentWeek
+
+    if (currResp.ok) {
+      const modules = await currResp.json()
+      if (modules.length > 0) {
+        // Find the module for the current week
+        const currentModule = modules.find((m: any) => m.week_number === currentWeek) || modules[0]
+        context.curriculumModule = currentModule
+
+        // Determine session rhythm based on this week's session count
+        // Count non-test sessions this week for this program
+        const weekStart = new Date()
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1) // Monday
+        weekStart.setHours(0, 0, 0, 0)
+        // Simple heuristic: without querying session count, use day of week
+        const dayOfWeek = new Date().getDay()
+        if (dayOfWeek >= 1 && dayOfWeek <= 2) context.sessionRhythm = 'discover'
+        else if (dayOfWeek >= 3 && dayOfWeek <= 4) context.sessionRhythm = 'apply'
+        else context.sessionRhythm = 'reflect'
+      }
+    }
+
+    // Build retrieval diagnostics
+    context.retrieval = {
+      profile_loaded: !!context.profile,
+      operating_model_count: Array.isArray(context.operatingModel) ? context.operatingModel.length : 0,
+      commitments_count: context.commitments.length,
+      journal_entries: context.journalEntries?.length || 0,
+      knowledge_principles: context.knowledgePrinciples.length,
+      knowledge_interventions: context.knowledgeInterventions.length,
+      curriculum_loaded: !!context.curriculumModule,
+      curriculum_week: context.curriculumModule?.week_number || null,
+      curriculum_title: context.curriculumModule?.title || null,
+      program_phase: context.programPhase,
+      session_rhythm: context.sessionRhythm || null,
     }
 
   } catch (e) {

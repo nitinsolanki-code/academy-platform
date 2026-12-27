@@ -441,6 +441,10 @@ function composePrompt(config: {
   knowledgePrinciples?: any[]
   knowledgeInterventions?: any[]
   journalEntries?: any[]
+  curriculumModule?: any
+  programPhase?: string
+  weekNumber?: number
+  sessionRhythm?: string
 }): string {
   const layers: string[] = []
 
@@ -483,6 +487,43 @@ CRITICAL RULES:
     const disc = DISCOVERY_SESSIONS[config.discoveryNum] || DISCOVERY_SESSIONS['1']
     layers.push(disc)
     layers.push(LAYER_CALIBRATION)
+  }
+
+  // Curriculum module — this week's development theme
+  if (config.curriculumModule && config.sessionType !== 'discovery') {
+    const mod = config.curriculumModule
+    let cl = `THIS WEEK'S DEVELOPMENT FOCUS — Week ${mod.week_number}: ${mod.title}`
+    if (mod.subtitle) cl += `\n${mod.subtitle}`
+    if (mod.objectives?.length) cl += `\n\nDevelopment objectives:\n${mod.objectives.map((o: string) => `- ${o}`).join('\n')}`
+    if (mod.key_principles?.length) cl += `\n\nKey principles:\n${mod.key_principles.map((p: string) => `- ${p}`).join('\n')}`
+    if (mod.coaching_playbook) cl += `\n\n${mod.coaching_playbook}`
+    if (config.sessionRhythm === 'discover') {
+      cl += `\n\nSESSION TYPE: DISCOVER — Explore this week's theme and identify a meaningful development opportunity. Introduce the week's exercises.`
+    } else if (config.sessionRhythm === 'apply') {
+      cl += `\n\nSESSION TYPE: APPLY — Focus on real experiences since the last session. How did the exercises go? Practice and refine.`
+    } else if (config.sessionRhythm === 'reflect') {
+      cl += `\n\nSESSION TYPE: REFLECT — Weekly review. What worked? What patterns? Review progress against objectives.`
+      if (mod.success_indicators?.length) cl += `\n\nSuccess indicators:\n${mod.success_indicators.map((s: string) => `- ${s}`).join('\n')}`
+    }
+    if (mod.exercises?.length) cl += `\n\nExercises:\n${mod.exercises.map((e: string) => `- ${e}`).join('\n')}`
+    if (mod.daily_cards?.length) {
+      const dayIndex = (new Date().getDay() + 6) % 7
+      if (dayIndex < mod.daily_cards.length) cl += `\n\nToday's card: ${mod.daily_cards[dayIndex]}`
+    }
+    cl += `\n\nIMPORTANT: The curriculum guides coaching — it does not constrain it. The participant's real life always takes priority over the weekly theme.`
+    layers.push(cl)
+  }
+
+  // Program phase
+  if (config.programPhase) {
+    const phaseGuide: Record<string, string> = {
+      discovery: 'DISCOVERY phase — understand who they are and what they want to develop.',
+      integration: 'DISCOVERY INTEGRATION — validate understanding, establish priorities, agree on success measures.',
+      development: 'STRUCTURED DEVELOPMENT — follow the weekly curriculum while remaining responsive to real life.',
+      completion: 'PROGRAM COMPLETION — review progress, consolidate practices, prepare for ongoing coaching.',
+      continuous: 'CONTINUOUS COACHING — support as new experiences and challenges arise.',
+    }
+    if (phaseGuide[config.programPhase]) layers.push(`PROGRAM PHASE: ${config.programPhase.toUpperCase()}\n${phaseGuide[config.programPhase]}`)
   }
 
   if (config.duration === 'short') {
@@ -845,6 +886,45 @@ serve(async (req) => {
       }
     }
 
+    // Fetch curriculum module and program progress
+    let curriculumModule: any = null
+    let programPhase = 'development'
+    let weekNumber = 1
+    let sessionRhythm = 'discover'
+    if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
+      try {
+        const [currResp, progResp] = await Promise.all([
+          fetch(`${supabaseUrl}/rest/v1/coaching_modules?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,success_indicators,completion_criteria,source_experts&order=week_number`,
+            { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }),
+          fetch(`${supabaseUrl}/rest/v1/coaching_progress?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=current_week,discovery_completed,program_activated_at&limit=1`,
+            { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }),
+        ])
+        if (progResp.ok) {
+          const prog = await progResp.json()
+          if (prog[0]) {
+            weekNumber = prog[0].current_week || 1
+            const disc = prog[0].discovery_completed || 0
+            if (disc < 6) programPhase = 'discovery'
+            else if (!prog[0].program_activated_at) programPhase = 'integration'
+            else if (weekNumber > 12) programPhase = 'continuous'
+            else if (weekNumber === 12) programPhase = 'completion'
+            else programPhase = 'development'
+          }
+        }
+        if (currResp.ok) {
+          const modules = await currResp.json()
+          if (modules.length > 0) {
+            curriculumModule = modules.find((m: any) => m.week_number === weekNumber) || modules[0]
+            const dow = new Date().getDay()
+            sessionRhythm = dow <= 2 ? 'discover' : dow <= 4 ? 'apply' : 'reflect'
+            console.log('Curriculum loaded: Week', curriculumModule.week_number, curriculumModule.title, '| Phase:', programPhase, '| Rhythm:', sessionRhythm)
+          }
+        }
+      } catch (e) {
+        console.log('Curriculum fetch skipped:', e.message)
+      }
+    }
+
     let fullSystem = composePrompt({
       sessionType: sessionType || sessionMode,
       discoveryNum,
@@ -859,6 +939,10 @@ serve(async (req) => {
       knowledgePrinciples,
       knowledgeInterventions,
       journalEntries,
+      curriculumModule,
+      programPhase,
+      weekNumber,
+      sessionRhythm,
     })
 
     // RAW BENCHMARK MODE: skip coaching methodology, use minimal instructions
@@ -928,6 +1012,11 @@ serve(async (req) => {
             interaction_mode: interactionMode,
             session_type: sessionType || 'coaching',
             user_id_verified: !!verifiedUserId,
+            curriculum_loaded: !!curriculumModule,
+            curriculum_week: curriculumModule?.week_number || null,
+            curriculum_title: curriculumModule?.title || null,
+            program_phase: programPhase,
+            session_rhythm: sessionRhythm,
           },
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

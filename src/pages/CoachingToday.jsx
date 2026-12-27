@@ -46,13 +46,13 @@ async function getRecommendation(userId) {
     .in('status', ['planned', 'in_progress'])
     .order('due_date', { ascending: true });
 
-  // 6. Get current module
-  const currentWeek = Math.min(12, Math.max(1,
-    Math.ceil((Date.now() - new Date('2027-01-06').getTime()) / (7 * 86400000))
-  ));
+  // 6. Get current module from progress tracking
+  const currentWeek = progress?.current_week || 1;
   const { data: currentModule } = await supabase
     .from('coaching_modules')
     .select('*')
+    .eq('user_id', userId)
+    .eq('program_slug', 'personal-mastery')
     .eq('week_number', Math.max(1, Math.min(12, currentWeek)))
     .maybeSingle();
 
@@ -348,6 +348,28 @@ export default function CoachingToday() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       const recommendation = await getRecommendation(user.id);
+      // Enrich recommendation with curriculum context
+      const { data: currProgress } = await supabase
+        .from('coaching_progress')
+        .select('current_week, discovery_completed, program_activated_at')
+        .eq('user_id', user.id)
+        .eq('program_slug', 'personal-mastery')
+        .maybeSingle();
+      const currWeek = currProgress?.current_week || 1;
+      const discComplete = currProgress?.discovery_completed || 0;
+      const phase = discComplete < 6 ? 'discovery' : !currProgress?.program_activated_at ? 'integration' : currWeek > 12 ? 'continuous' : currWeek === 12 ? 'completion' : 'development';
+      const { data: currModule } = await supabase
+        .from('coaching_modules')
+        .select('week_number, title, subtitle, objectives, daily_cards')
+        .eq('user_id', user.id)
+        .eq('program_slug', 'personal-mastery')
+        .eq('week_number', Math.max(1, Math.min(12, currWeek)))
+        .maybeSingle();
+      const dayIdx = (new Date().getDay() + 6) % 7;
+      const dailyCard = currModule?.daily_cards?.[dayIdx] || null;
+      recommendation.currentModule = currModule;
+      recommendation.programPhase = phase;
+      recommendation.dailyCard = dailyCard;
       setRec(recommendation);
 
       // Check for pending memory insights awaiting review (exclude rejected)
@@ -536,6 +558,40 @@ export default function CoachingToday() {
           </div>
         ))}
       </div>
+
+      {/* Current week's development theme */}
+      {rec?.currentModule && (
+        <div style={{
+          padding: '20px 24px', marginBottom: 20,
+          borderLeft: '3px solid var(--accent, #c9a96e)',
+          background: 'linear-gradient(135deg, rgba(201,169,110,0.04) 0%, transparent 100%)',
+        }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>
+            Week {rec.currentModule.week_number} · {rec.programPhase === 'discovery' ? 'Discovery' : rec.programPhase === 'integration' ? 'Integration' : 'Development'}
+          </div>
+          <div style={{
+            fontFamily: 'var(--font-serif)', fontSize: '1.15rem', fontWeight: 300,
+            color: 'var(--text)', marginBottom: 6,
+          }}>
+            {rec.currentModule.title}
+          </div>
+          {rec.currentModule.subtitle && (
+            <div style={{ fontSize: '0.82rem', fontWeight: 300, color: 'var(--text-mid)', lineHeight: 1.5 }}>
+              {rec.currentModule.subtitle}
+            </div>
+          )}
+          {rec.dailyCard && (
+            <div style={{
+              marginTop: 14, padding: '12px 16px',
+              fontSize: '0.8rem', fontWeight: 300, fontStyle: 'italic',
+              color: 'var(--text)', lineHeight: 1.5,
+              borderTop: '1px solid rgba(26,28,30,0.06)',
+            }}>
+              {rec.dailyCard}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Recommended session */}
       <div style={{
