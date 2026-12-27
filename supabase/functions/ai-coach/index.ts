@@ -507,9 +507,18 @@ These are approved observations about the participant. Use them to deepen your u
     if (typeof config.operatingModel === 'string') {
       om += `\n${config.operatingModel}`
     } else if (Array.isArray(config.operatingModel)) {
+      om += `\n\nCLASSIFICATION GUIDE — how to use each type:
+- [confirmed_fact] or [self_reported_tendency]: Established context. Reference as known.
+- [stated_aspiration]: The participant's stated goal. Support progress toward it.
+- [hypothesis]: An UNCONFIRMED pattern to investigate. Explore with curiosity and look for evidence both ways. Never treat a hypothesis as an established fact or assert it as true.
+- [confirmed_insight]: A validated discovery from coaching. Reference naturally.`
       for (const entry of config.operatingModel) {
         const cls = entry.classification_type || entry.classification || 'observation'
         om += `\n- ${entry.dimension}: ${entry.content} [${cls}]`
+        if (cls === 'hypothesis' && entry.supporting_context?.includes('Alternative explanation:')) {
+          const altMatch = entry.supporting_context.match(/Alternative explanation:\s*(.+?)(?:\.\s|Coaching objective:|$)/)
+          if (altMatch) om += ` (consider also: ${altMatch[1].trim()})`
+        }
       }
     }
     layers.push(om)

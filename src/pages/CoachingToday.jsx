@@ -690,6 +690,8 @@ export default function CoachingToday() {
       {/* Discreet records link */}
       <div style={{ textAlign: 'center', paddingTop: 16, borderTop: '1px solid var(--border)' }}>
         <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)' }}>
+          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/my-life')}>My Life</span>
+          {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/understanding')}>Coach's understanding</span>
           {' · '}
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/knowledge')}>Knowledge</span>
