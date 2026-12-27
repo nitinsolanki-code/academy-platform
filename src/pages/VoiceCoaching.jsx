@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Conversation } from '@elevenlabs/client';
 import Layout from '../components/Layout';
 import AvatarRenderer from '../components/AvatarRenderer';
+import SimliRenderer from '../components/SimliRenderer';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
@@ -17,6 +18,7 @@ export default function VoiceCoaching() {
   const duration = searchParams.get('duration') || 'standard';
   const discoveryNum = searchParams.get('discovery') || '1';
   const provider = searchParams.get('provider') || 'elevenlabs';
+  const programSlug = searchParams.get('program') || 'personal-mastery';
 
   const [sessionId] = useState(() => crypto.randomUUID());
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -35,6 +37,7 @@ export default function VoiceCoaching() {
   const [coachConfig, setCoachConfig] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
   const [sessionMode, setSessionMode] = useState('voice'); // 'voice', 'face-to-face'
+  const [avatarIntegrated, setAvatarIntegrated] = useState(false); // true when Anam manages ElevenLabs
   const [commitments, setCommitments] = useState([]);
   const [operatingModel, setOperatingModel] = useState([]);
   const timerRef = useRef(null);
@@ -126,7 +129,7 @@ export default function VoiceCoaching() {
       // Load active coach from coaching_programs
       const { data: coachData } = await supabase
         .from('coaching_programs')
-        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name, avatar_id')
+        .select('coach_name, coach_personality, coach_style, coach_intensity, coach_model, name, avatar_id, avatar_provider')
         .eq('user_id', user.id).eq('status', 'active')
         .limit(1).maybeSingle();
       if (coachData) setActiveCoach(coachData);
@@ -154,7 +157,7 @@ export default function VoiceCoaching() {
         .from('coaching_progress')
         .select('current_week, discovery_completed, discovery_sessions_done')
         .eq('user_id', user.id)
-        .eq('program_slug', 'personal-mastery')
+        .eq('program_slug', programSlug)
         .maybeSingle();
 
       const currentWeek = progressData?.current_week || 0;
@@ -163,7 +166,7 @@ export default function VoiceCoaching() {
           .from('coaching_modules')
           .select('week_number, title, coaching_playbook')
           .eq('user_id', user.id)
-          .eq('program_slug', 'personal-mastery')
+          .eq('program_slug', programSlug)
           .eq('week_number', currentWeek)
           .maybeSingle();
         if (moduleData?.coaching_playbook) {
@@ -266,6 +269,36 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Start session — route by provider
   const startSession = async () => {
+    // Face-to-face mode: avatar renderer (Anam or Simli) manages the ElevenLabs connection
+    // Don't start the separate ElevenLabs widget — the renderer handles everything
+    if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
+      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
+
+      try {
+        await supabase.functions.invoke('elevenlabs-agent', {
+          body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
+        });
+        console.log('Agent prompt updated for face-to-face');
+      } catch (err) {
+        console.warn('Failed to update agent prompt for face-to-face:', err);
+      }
+
+      try {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        console.error('Microphone access denied:', err);
+        return;
+      }
+
+      // AvatarRenderer handles the full Anam+ElevenLabs connection
+      // Don't create a session record here — saveTranscript() creates it on end
+      setIsSessionActive(true);
+      setElapsedTime(0);
+      timerRef.current = setInterval(() => setElapsedTime(t => t + 1), 1000);
+      return;
+    }
+
     if (provider === 'openai') {
       await startOpenAI();
     } else if (provider === 'hybrid') {
@@ -287,6 +320,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           sessionType,
           discoveryNum,
           duration,
+          programSlug,
           intensity: coachConfig?.coaching_intensity || 'challenging',
           coachingStyle: coachConfig?.coaching_style || 'adaptive',
           pastContext: pastContext || null,
@@ -507,7 +541,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
         try {
           // Send to ai-coach (GPT-5.5 K_OM engine)
-          const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+          const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
           const response = await supabase.functions.invoke('ai-coach', {
             body: {
               messages: [{ role: 'system', content: buildPrompt() + '\nKeep responses concise — 2-3 sentences max. You are in a voice conversation.' }, ...messages],
@@ -701,7 +735,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
               setElStatus('thinking');
 
               try {
-                const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+                const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
                 const response = await supabase.functions.invoke('ai-coach', {
                   body: {
                     messages: [
@@ -756,7 +790,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
             setElStatus('thinking');
 
             try {
-              const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content }));
+              const messages = transcriptRef.current.map(t => ({ role: t.role, content: t.content || t.text || '' }));
               const response = await supabase.functions.invoke('ai-coach', {
                 body: {
                   messages: [
@@ -827,7 +861,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         user_id: user.id,
         session_date: new Date().toISOString(),
         focus: sessionTitle || sessionType,
-        program_slug: 'personal-mastery',
+        program_slug: programSlug,
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         session_status: elapsedTime < 120 ? 'test' : 'completed',
         session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
@@ -841,6 +875,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           style: coachConfig?.coaching_style || 'adaptive',
           discovery_num: discoveryNum,
           exchanges: transcriptRef.current.length,
+          program_slug: programSlug,
         },
       });
     if (sessionError) console.error('Failed to save session:', JSON.stringify(sessionError));
@@ -867,13 +902,18 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     }
 
     // 2. Save transcript messages
+    console.log('Transcript ref has', transcriptRef.current.length, 'entries');
+    if (transcriptRef.current.length > 0) {
+      console.log('First entry keys:', Object.keys(transcriptRef.current[0]).join(', '));
+      console.log('First entry:', JSON.stringify(transcriptRef.current[0]).substring(0, 300));
+    }
     if (!transcriptRef.current.length) return;
 
     const messages = transcriptRef.current.map(t => ({
       user_id: user.id,
       session_id: sessionId,
       role: t.role,
-      content: t.content,
+      content: t.content || t.text || '',
       session_mode: sessionType,
     }));
 
@@ -892,7 +932,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     setGeneratingSummary(true);
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -919,6 +959,16 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           .eq('id', sessionId).eq('user_id', user.id);
         if (updateErr) console.error('Failed to update session summary:', JSON.stringify(updateErr));
         else console.log('Session summary saved');
+
+        // Track summarization cost
+        try {
+          await supabase.from('coaching_usage').insert({
+            user_id: user.id, session_id: sessionId,
+            provider: 'anthropic', model: 'claude-sonnet-5-6',
+            input_tokens: 0, output_tokens: 0,
+            estimated_cost_usd: 0.01, purpose: 'summarization',
+          });
+        } catch (e) { console.log('Summary cost tracking skipped:', e.message); }
       }
     } catch {
       setSummary('Session completed. Transcript saved.');
@@ -933,7 +983,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     setGeneratingReport(true);
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -987,6 +1037,16 @@ Return valid JSON only.`,
                   discovery_insight: report.what_emerged || null,
                 })
                 .eq('id', sessionId).eq('user_id', user.id);
+
+              // Track report generation cost
+              try {
+                await supabase.from('coaching_usage').insert({
+                  user_id: user.id, session_id: sessionId,
+                  provider: 'anthropic', model: 'claude-sonnet-5-6',
+                  input_tokens: 0, output_tokens: 0,
+                  estimated_cost_usd: 0.02, purpose: 'report',
+                });
+              } catch (e) { console.log('Report cost tracking skipped:', e.message); }
             }
           }
         } catch (e) {
@@ -1092,7 +1152,7 @@ Return valid JSON only.`,
     if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     const evalPrompt = `Academy Coaching Session Assessment v3.0.0
@@ -1221,7 +1281,13 @@ Return ONLY valid JSON (no markdown, no backticks):
     console.log('Claude evaluation:', claudeResult?.overall);
     console.log('Gemini evaluation:', geminiResult?.overall);
 
-    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult };
+    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult,
+      grader_status: {
+        gpt: gptResult ? 'completed' : 'failed',
+        claude: claudeResult ? 'completed' : 'failed',
+        gemini: geminiResult ? 'completed' : 'failed',
+      },
+    };
     if (gptResult || claudeResult || geminiResult) {
       const gptScore = gptResult?.overall || null;
       const claudeScore = claudeResult?.overall || null;
@@ -1269,6 +1335,23 @@ Return ONLY valid JSON (no markdown, no backticks):
           .eq('id', sessionId).eq('user_id', user.id);
         console.log(`v3.0 evaluation saved: CE=${avg} PE=${scores.participant_engagement_avg} SE=${scores.session_effectiveness_avg} GPT=${gptScore} Claude=${claudeScore} Gemini=${geminiScore}`);
 
+        // Track grading costs per grader
+        const gradingCosts = [
+          gptResult && { provider: 'openai', model: 'gpt-6.2-sol', cost: 0.03 },
+          claudeResult && { provider: 'anthropic', model: 'claude-sonnet-5-6', cost: 0.02 },
+          geminiResult && { provider: 'google', model: 'gemini-4-carbon', cost: 0.01 },
+        ].filter(Boolean);
+        for (const gc of gradingCosts) {
+          try {
+            await supabase.from('coaching_usage').insert({
+              user_id: user.id, session_id: sessionId,
+              provider: gc.provider, model: gc.model,
+              input_tokens: 0, output_tokens: 0,
+              estimated_cost_usd: gc.cost, purpose: 'grading',
+            });
+          } catch (e) { console.log(`Grading cost tracking skipped (${gc.provider}):`, e.message); }
+        }
+
         // Update discovery progress if this was a real discovery session
         if (sessionType === 'discovery' && elapsedTime >= 120) {
           const discNum = parseInt(discoveryNum || '1');
@@ -1276,7 +1359,7 @@ Return ONLY valid JSON (no markdown, no backticks):
             .from('coaching_progress')
             .select('*')
             .eq('user_id', user.id)
-            .eq('program_slug', 'personal-mastery')
+            .eq('program_slug', programSlug)
             .maybeSingle();
 
           if (prog) {
@@ -1301,7 +1384,7 @@ Return ONLY valid JSON (no markdown, no backticks):
           } else {
             await supabase.from('coaching_progress').insert({
               user_id: user.id,
-              program_slug: 'personal-mastery',
+              program_slug: programSlug,
               discovery_sessions_done: [parseInt(discoveryNum || '1')],
               discovery_completed: 1,
             });
@@ -1316,7 +1399,7 @@ Return ONLY valid JSON (no markdown, no backticks):
     if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -1362,6 +1445,16 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
                 }));
                 await supabase.from('coaching_operating_model').insert(rows);
                 console.log(`Extracted ${rows.length} operating model insights`);
+
+                // Track extraction cost
+                try {
+                  await supabase.from('coaching_usage').insert({
+                    user_id: user.id, session_id: sessionId,
+                    provider: 'anthropic', model: 'claude-sonnet-5-6',
+                    input_tokens: 0, output_tokens: 0,
+                    estimated_cost_usd: 0.02, purpose: 'extraction',
+                  });
+                } catch (e) { console.log('Extraction cost tracking skipped:', e.message); }
               }
             }
           }
@@ -1382,7 +1475,7 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
     if (!transcriptRef.current.length || transcriptRef.current.length < 4) return;
 
     const transcript = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
     try {
@@ -1448,6 +1541,16 @@ Rules:
                 .eq('id', sessionId).eq('user_id', user.id);
               console.log(`Saved ${(extracted.insights?.length || 0)} insights, ${(extracted.beliefs?.length || 0)} beliefs`);
             }
+
+            // Track extraction cost
+            try {
+              await supabase.from('coaching_usage').insert({
+                user_id: user.id, session_id: sessionId,
+                provider: 'anthropic', model: 'claude-sonnet-5-6',
+                input_tokens: 0, output_tokens: 0,
+                estimated_cost_usd: 0.02, purpose: 'extraction',
+              });
+            } catch (e) { console.log('Draft extraction cost tracking skipped:', e.message); }
           }
         } catch (e) {
           console.error('Failed to parse extracted drafts:', e);
@@ -1460,7 +1563,7 @@ Rules:
 
   const exportTranscript = () => {
     const text = transcriptRef.current
-      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content}`)
+      .map(t => `${t.role === 'user' ? 'You' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n\n');
     const header = `Session: ${sessionTitle}\nDate: ${new Date().toLocaleString()}\nDuration: ${formatTime(elapsedTime)}\nProvider: ${provider === 'openai' ? 'OpenAI' : provider === 'hybrid' ? 'Hybrid · GPT-5.5' : provider === 'academy' ? 'Academy Voice' : 'ElevenLabs'}\n\n---\n\n`;
     navigator.clipboard.writeText(header + text).then(() => {
@@ -1742,7 +1845,7 @@ Rules:
                       {msg.role === 'assistant' ? 'Coach' : 'You'}
                     </div>
                     <div style={{ fontSize: '0.82rem', lineHeight: 1.5, color: 'var(--text)' }}>
-                      {msg.content}
+                      {msg.content || msg.text}
                     </div>
                   </div>
                 ))}
@@ -1898,14 +2001,57 @@ Rules:
 
         {/* Session visualization — avatar or voice pulse */}
         {sessionMode === 'face-to-face' && isSessionActive && activeCoach?.avatar_id ? (
-          <AvatarRenderer
-            personaId={activeCoach.avatar_id}
-            coachName={activeCoach.coach_name || 'Coach'}
-            programName={activeCoach.name || 'Personal Mastery'}
-            onReady={() => console.log('Avatar connected')}
-            onError={(err) => { console.error('Avatar error:', err); }}
-            onSpeakingChange={(speaking) => {}}
-          />
+          activeCoach.avatar_provider === 'simli' ? (
+            <SimliRenderer
+              faceId={activeCoach.avatar_id}
+              agentId="agent_3101majy0az7evc8dw6h2vcr497d"
+              coachName={activeCoach.coach_name || 'Coach'}
+              programName={activeCoach.name || 'Personal Mastery'}
+              opening={opening}
+              onReady={() => console.log('Simli avatar connected')}
+              onError={(err) => { console.error('Simli error:', err); }}
+              onSpeakingChange={(speaking) => {
+                if (speaking) setElStatus('speaking');
+                else setElStatus('listening');
+              }}
+              onSessionActive={() => setIsSessionActive(true)}
+              onTranscriptMessage={(msg) => {
+                if (msg?.text) {
+                  transcriptRef.current.push({
+                    role: msg.role,
+                    text: msg.text,
+                    timestamp: Date.now(),
+                  });
+                }
+              }}
+            />
+          ) : (
+            <AvatarRenderer
+              personaId={activeCoach.avatar_id}
+              agentId="agent_3101majy0az7evc8dw6h2vcr497d"
+              coachName={activeCoach.coach_name || 'Coach'}
+              programName={activeCoach.name || 'Personal Mastery'}
+              onReady={() => console.log('Anam avatar connected')}
+              onError={(err) => { console.error('Anam error:', err); }}
+              onSpeakingChange={(speaking) => {
+                if (speaking) setElStatus('speaking');
+                else setElStatus('listening');
+              }}
+              onModeResolved={(mode) => {
+                setAvatarIntegrated(mode === 'integrated');
+                console.log('Avatar mode:', mode);
+              }}
+              onTranscriptMessage={(msg) => {
+                if (msg?.text) {
+                  transcriptRef.current.push({
+                    role: msg.role,
+                    text: msg.text,
+                    timestamp: Date.now(),
+                  });
+                }
+              }}
+            />
+          )
         ) : (
           <div style={{
             width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
