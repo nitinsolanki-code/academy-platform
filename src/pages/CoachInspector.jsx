@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
+import { BUILD_VERSION, BUILD_TIMESTAMP } from '../buildInfo';
 
 export default function CoachInspector() {
   const navigate = useNavigate();
@@ -276,6 +277,14 @@ export default function CoachInspector() {
 
       <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', textAlign: 'center' }}>
         Runtime limits: 12 principles · 8 interventions · 50 operating model entries · 5 commitments · 5 journal entries
+      </div>
+
+      {/* Build Info */}
+      <div style={{ marginTop: 32, padding: '16px 0', borderTop: '1px solid rgba(26,28,30,0.06)', textAlign: 'center' }}>
+        <div style={{ fontSize: '0.68rem', color: 'var(--text-light)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>Build</div>
+        <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-mid)' }}>
+          {BUILD_VERSION} · {new Date(BUILD_TIMESTAMP).toLocaleString()}
+        </div>
       </div>
     </Layout>
   );
