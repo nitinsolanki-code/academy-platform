@@ -82,10 +82,13 @@ export default function CoachingHistory() {
   const formatTime = (d) => !d ? '' : new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
   const isTestSession = (s) => {
-    if (s.session_category === 'system_evaluation') return true;
     if (s.session_status === 'test') return true;
-    if (formatDuration(s.coaching_context) === '0 min' && !s.summary) return true;
-    if (!s.quality_rating && !s.summary && formatDuration(s.coaching_context) !== '') return true;
+    if (s.session_category === 'test') return true;
+    // Evidence-based: very short with no content
+    const dur = formatDuration(s.coaching_context);
+    if (dur === '0 min' && !s.summary) return true;
+    // No rating AND no summary AND has some duration = likely abandoned test
+    if (!s.quality_rating && !s.summary && dur !== '') return true;
     return false;
   };
 
@@ -95,9 +98,19 @@ export default function CoachingHistory() {
   };
 
   const getClassification = (grades, s) => {
-    if (grades?.session_classification) return grades.session_classification;
-    if (s.session_category) return s.session_category;
+    // Priority 1: grader-determined classification (v3.0.1 rubric)
+    if (grades?.session_classification && grades.session_classification !== '-') return grades.session_classification;
+    // Priority 2: evidence-based mapping from DB values
     if (isTestSession(s)) return 'system_evaluation';
+    const sum = (s.summary || '').toLowerCase();
+    if (sum.includes('test session') || sum.includes('no real coaching') || sum.includes('testing the system') || 
+        sum.includes('tested a live coaching demo') || sum.includes('no meaningful work') || sum.includes('evaluation session')) {
+      return 'system_evaluation';
+    }
+    // Map legacy DB categories
+    if (s.session_category === 'coaching') return 'development';
+    if (s.session_category === 'situational') return 'situational';
+    if (s.session_category === 'discovery') return 'development'; // discovery phase IS development
     return 'development';
   };
   const filteredSessions = sessions.filter(s => {
@@ -114,7 +127,7 @@ export default function CoachingHistory() {
   const uniquePrograms = [...new Set(sessions.map(s => s.program_slug).filter(Boolean))];
 
 
-  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation' }[t] || t);
+  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation', discovery: 'Discovery', coaching: 'Coaching' }[t] || t);
   const classColor = (t) => {
     if (t === 'system_evaluation') return { bg: '#fef3c7', color: '#92400e' };
     if (t === 'practice') return { bg: '#e0e7ff', color: '#3730a3' };
