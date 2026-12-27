@@ -350,12 +350,13 @@ export default function CoachingToday() {
       const recommendation = await getRecommendation(user.id);
       setRec(recommendation);
 
-      // Check for pending memory insights awaiting review
+      // Check for pending memory insights awaiting review (exclude rejected)
       const { count: pending } = await supabase
         .from('coaching_operating_model')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
-        .eq('approved', false);
+        .eq('approved', false)
+        .neq('classification', 'rejected_hypothesis');
       setPendingInsights(pending || 0);
 
       // Load active coach from DB
