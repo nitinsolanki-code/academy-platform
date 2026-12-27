@@ -364,10 +364,10 @@ export default function CoachingHistory() {
                       </div>
                     )}
 
-                    {/* YOUR DISCOVERY */}
+                    {/* YOUR DISCOVERY / SYSTEM EVALUATION ANALYSIS */}
                     {s.discovery_insight && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>{labels.insight}</SectionHead>
+                        <SectionHead>{isSystemTest ? 'Coaching Capability Demonstrated' : labels.insight}</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7, background: 'var(--accent)', borderLeft: '3px solid var(--text)' }}>
                           {(() => {
                             try {
@@ -387,10 +387,10 @@ export default function CoachingHistory() {
                       </div>
                     )}
 
-                    {/* YOUR NEXT MOVE */}
+                    {/* YOUR NEXT MOVE / SYSTEM EVAL OBSERVATIONS */}
                     {(s.commitment_made || report?.suggested_practice) && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>{labels.action}</SectionHead>
+                        <SectionHead>{isSystemTest ? 'Quality Observations' : labels.action}</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46' }}>
                           {s.commitment_made || report?.suggested_practice}
                           {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {report.coaching_moments}</div>}
@@ -475,8 +475,8 @@ export default function CoachingHistory() {
                           return <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={ce.dimensions} max={100} /></div>;
                         })()}
 
-                        {/* PE */}
-                        {(() => {
+                        {/* PE — suppressed for system evaluations */}
+                        {!isSystemTest && (() => {
                           const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
                           if (!pe?.dimensions) return null;
                           return (
@@ -488,8 +488,8 @@ export default function CoachingHistory() {
                           );
                         })()}
 
-                        {/* SE */}
-                        {(() => {
+                        {/* SE — suppressed for system evaluations */}
+                        {!isSystemTest && (() => {
                           const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
                           if (!se?.dimensions) return null;
                           return (
