@@ -158,13 +158,13 @@ export default function CoachingHistory() {
   const programLabels = {
     'personal-mastery': { program: 'Personal Mastery', insight: 'Your Discovery', action: 'Your Next Move', wisdom: 'The Wisdom Behind the Coaching' },
     'executive-business': { program: 'Executive & Business', insight: 'Strategic Insight', action: 'Execution Priority', wisdom: 'The Expertise Behind the Strategy' },
-    'dating-relationship': { program: 'Dating & Relationship', insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
+    'dating-relationships': { program: 'Dating & Relationship', insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
     'spiritual-mastery': { program: 'Spiritual Mastery', insight: 'Your Awareness', action: 'Reflective Practice', wisdom: 'The Wisdom Behind the Teaching' },
     'communication-influence': { program: 'Communication & Influence', insight: 'Communication Insight', action: 'Conversation Rehearsal', wisdom: 'The Expertise Behind the Coaching' },
     'financial-entrepreneurship': { program: 'Financial & Entrepreneurship', insight: 'Commercial Insight', action: 'Business Validation', wisdom: 'The Expertise Behind the Analysis' },
     'mental-performance': { program: 'Mental Performance', insight: 'Performance Insight', action: 'Performance Routine', wisdom: 'The Science Behind the Coaching' },
     'health-vitality': { program: 'Health & Vitality', insight: 'Well-being Insight', action: 'Sustainable Practice', wisdom: 'The Science Behind the Guidance' },
-    'sales-deal': { program: 'Sales & Deal', insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
+    'sales-deals': { program: 'Sales & Deal', insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
   };
   const getLabels = (slug) => programLabels[slug] || programLabels['personal-mastery'];
 
