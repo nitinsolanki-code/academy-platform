@@ -257,6 +257,71 @@ serve(async (req) => {
     else results.push(`user_id fix error: ${fixError.message}`)
   }
 
+
+  // ═══════════════════════════════════════════════════════════
+  // 4C. DEDUPLICATE PRINCIPLES AND INTERVENTIONS
+  // ═══════════════════════════════════════════════════════════
+  
+  // Deduplicate principles by text (first 60 chars)
+  const { data: allPrinciples } = await sb.from('knowledge_principles').select('id,principle,programs,status,use_when,coaching_question,stable_id')
+  if (allPrinciples) {
+    const byText: Record<string, typeof allPrinciples> = {}
+    for (const p of allPrinciples) {
+      const key = (p.principle || '').substring(0, 60).toLowerCase().trim()
+      if (!byText[key]) byText[key] = []
+      byText[key].push(p)
+    }
+    let deduped = 0
+    for (const [text, group] of Object.entries(byText)) {
+      if (group.length <= 1) continue
+      // Keep the record with the most programs or approved status
+      let keep = group[0]
+      for (const g of group.slice(1)) {
+        if ((g.programs?.length || 0) > (keep.programs?.length || 0)) keep = g
+        if (g.status === 'approved' && keep.status !== 'approved') keep = g
+      }
+      // Merge all programs into the keeper
+      const allProgs = [...new Set(group.flatMap(g => g.programs || []))]
+      await sb.from('knowledge_principles').update({ programs: allProgs }).eq('id', keep.id)
+      // Delete duplicates
+      for (const g of group) {
+        if (g.id !== keep.id) {
+          await sb.from('knowledge_principles').delete().eq('id', g.id)
+          deduped++
+        }
+      }
+    }
+    if (deduped > 0) results.push(`Deduplicated ${deduped} principle records`)
+  }
+  
+  // Deduplicate interventions by name
+  const { data: allInterventions } = await sb.from('knowledge_interventions').select('id,name,programs,barrier_type')
+  if (allInterventions) {
+    const byName: Record<string, typeof allInterventions> = {}
+    for (const i of allInterventions) {
+      const key = (i.name || '').toLowerCase().trim()
+      if (!byName[key]) byName[key] = []
+      byName[key].push(i)
+    }
+    let iDeduped = 0
+    for (const [name, group] of Object.entries(byName)) {
+      if (group.length <= 1) continue
+      let keep = group[0]
+      for (const g of group.slice(1)) {
+        if ((g.programs?.length || 0) > (keep.programs?.length || 0)) keep = g
+      }
+      const allProgs = [...new Set(group.flatMap(g => g.programs || []))]
+      await sb.from('knowledge_interventions').update({ programs: allProgs }).eq('id', keep.id)
+      for (const g of group) {
+        if (g.id !== keep.id) {
+          await sb.from('knowledge_interventions').delete().eq('id', g.id)
+          iDeduped++
+        }
+      }
+    }
+    if (iDeduped > 0) results.push(`Deduplicated ${iDeduped} intervention records`)
+  }
+
   // ═══════════════════════════════════════════════════════════
   // 5. VERIFY KNOWLEDGE INTEGRITY
   // ═══════════════════════════════════════════════════════════
