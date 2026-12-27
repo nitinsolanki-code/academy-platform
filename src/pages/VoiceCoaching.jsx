@@ -912,7 +912,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         session_status: elapsedTime < 30 ? 'test' : 'completed',
         session_category: elapsedTime < 30 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
-        resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
+        resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'elevenlabs-agent-llm'),
         prompt_source: provider === 'elevenlabs' ? (serverDiagnosticsRef.current ? 'ai-coach-override' : 'elevenlabs-agent') : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
           provider,
@@ -1019,7 +1019,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         } catch (e) { console.log('Summary cost tracking skipped:', e.message); }
       }
     } catch {
-      setSummary('Session completed. Transcript saved.');
+      setSummary('Thank you for this session. Take a moment to reflect on what came up for you.');
     } finally {
       setGeneratingSummary(false);
     }
@@ -1330,9 +1330,11 @@ Return ONLY valid JSON (no markdown, no backticks):
       parseEval('google'),
     ]);
 
-    console.log('GPT evaluation:', gptResult?.overall);
-    console.log('Claude evaluation:', claudeResult?.overall);
-    console.log('Gemini evaluation:', geminiResult?.overall);
+    console.log('=== GRADING RESULTS ===');
+    console.log('Transcript length:', transcriptRef.current.length, 'exchanges');
+    console.log('GPT:', gptResult?.failed ? `FAILED (${gptResult.failure_reason}, ${gptResult.attempts} attempts)` : `Score: ${gptResult?.overall}`);
+    console.log('Claude:', claudeResult?.failed ? `FAILED (${claudeResult.failure_reason}, ${claudeResult.attempts} attempts)` : `Score: ${claudeResult?.overall}`);
+    console.log('Gemini:', geminiResult?.failed ? `FAILED (${geminiResult.failure_reason}, ${geminiResult.attempts} attempts)` : `Score: ${geminiResult?.overall}`);
 
     // Filter out failed grader results for scoring (but preserve them for diagnostics)
     const graderResult = (r) => r && !r.failed ? r : null;
@@ -1414,8 +1416,8 @@ Return ONLY valid JSON (no markdown, no backticks):
           } catch (e) { console.log(`Grading cost tracking skipped (${gc.provider}):`, e.message); }
         }
 
-        // Update discovery progress if this was a real discovery session
-        if (sessionType === 'discovery' && elapsedTime >= 120) {
+        // Update discovery progress if this was a real discovery session (non-test only)
+        if (sessionType === 'discovery' && elapsedTime >= 120 && elapsedTime >= 30) {
           const discNum = parseInt(discoveryNum || '1');
           const { data: prog } = await supabase
             .from('coaching_progress')
@@ -1452,6 +1454,21 @@ Return ONLY valid JSON (no markdown, no backticks):
             });
           }
         }
+      }
+    } else {
+      // All graders failed — save failure info so the Inspector shows it
+      scores.graders_completed = 0;
+      scores.graders_total = 3;
+      scores.average = null;
+      scores.rating = 'Grading failed';
+      console.warn('All 3 graders failed:', JSON.stringify(scores.grader_status));
+      setDualScores(scores);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('coaching_sessions')
+          .update({ quality_notes: JSON.stringify(scores) })
+          .eq('id', sessionId).eq('user_id', user.id);
+        console.log('Grading failure info saved to session record');
       }
     }
   };
