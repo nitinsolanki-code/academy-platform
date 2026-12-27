@@ -87,20 +87,30 @@ export default function MemoryReview() {
 
   const exclude = async (id) => {
     setSaving(true);
-    // Soft exclude: mark as rejected_hypothesis rather than delete
+    // Store original classification in supporting_context prefix before excluding
+    const insight = insights.find(i => i.id === id);
+    const origClass = insight?.classification || 'hypothesis';
+    const ctx = insight?.supporting_context || '';
+    const newCtx = ctx.startsWith('[orig:') ? ctx : `[orig:${origClass}] ${ctx}`;
     await supabase.from('coaching_operating_model')
-      .update({ classification: 'rejected_hypothesis', approved: false })
+      .update({ classification: 'rejected_hypothesis', approved: false, supporting_context: newCtx })
       .eq('id', id);
-    setInsights(prev => prev.map(i => i.id === id ? { ...i, classification: 'rejected_hypothesis', approved: false } : i));
+    setInsights(prev => prev.map(i => i.id === id ? { ...i, classification: 'rejected_hypothesis', approved: false, supporting_context: newCtx } : i));
     setSaving(false);
   };
 
   const restore = async (id) => {
     setSaving(true);
+    // Recover original classification from supporting_context prefix
+    const insight = insights.find(i => i.id === id);
+    const ctx = insight?.supporting_context || '';
+    const origMatch = ctx.match(/^\[orig:(\w+)\]\s*/);
+    const origClass = origMatch ? origMatch[1] : 'hypothesis';
+    const cleanCtx = origMatch ? ctx.replace(origMatch[0], '') : ctx;
     await supabase.from('coaching_operating_model')
-      .update({ classification: 'hypothesis', approved: false })
+      .update({ classification: origClass, approved: false, supporting_context: cleanCtx })
       .eq('id', id);
-    setInsights(prev => prev.map(i => i.id === id ? { ...i, classification: 'hypothesis', approved: false } : i));
+    setInsights(prev => prev.map(i => i.id === id ? { ...i, classification: origClass, approved: false, supporting_context: cleanCtx } : i));
     setSaving(false);
   };
 

@@ -192,10 +192,15 @@ export default function CoachUnderstanding() {
                       <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text)', flex: 1 }}>
                         {item.content || item.observation}
                       </span>
-                      {item.approved && (
+                      {item.approved ? (
                         <span style={{ fontSize: '0.6rem', padding: '2px 6px', borderRadius: 4,
                           background: '#dcfce7', color: '#166534', fontWeight: 500, whiteSpace: 'nowrap', marginTop: 2 }}>
                           Approved
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '0.6rem', padding: '2px 6px', borderRadius: 4,
+                          background: '#fef3c7', color: '#92400e', fontWeight: 500, whiteSpace: 'nowrap', marginTop: 2 }}>
+                          Proposed
                         </span>
                       )}
                       {!item.approved && (
@@ -229,29 +234,7 @@ export default function CoachUnderstanding() {
         </div>
       )}
 
-      {/* Discoveries from sessions */}
-      {insights.length > 0 && (
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
-            Discoveries
-          </div>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {insights.map(s => (
-              <div key={s.id} style={{
-                padding: '12px 16px', borderRadius: 8,
-                background: 'var(--card-bg, #f7f5f0)',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-              }}>
-                <div style={{ fontSize: '0.85rem', lineHeight: 1.5, flex: 1 }}>{s.discovery_insight}</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-mid)', whiteSpace: 'nowrap', marginLeft: 12 }}>
-                  {new Date(s.session_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Legacy Discoveries section removed — operating model above is the canonical source */}
 
       {/* Commitments */}
       {commitments.length > 0 && (
