@@ -696,7 +696,6 @@ serve(async (req) => {
         user_id: userId,
         status: 'approved',
         source: 'Academy specialist curriculum',
-        evidence_quality: 'practitioner_validated',
       }))
 
       const { data: inserted, error: insertError } = await supabase
