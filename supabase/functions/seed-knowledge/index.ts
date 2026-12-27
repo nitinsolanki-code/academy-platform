@@ -31,7 +31,8 @@ serve(async (req) => {
   // ═══════════════════════════════════════════════════════════
   // 1. SEED EXPERTS
   // ═══════════════════════════════════════════════════════════
-  await sb.from('knowledge_experts').delete().eq('user_id', userId)
+  // Clean ALL expert records to prevent duplicates from multiple user accounts
+  await sb.from('knowledge_experts').delete().neq('id', '00000000-0000-0000-0000-000000000000')
 
   const experts = [
     // Core coaching faculty
@@ -108,7 +109,8 @@ serve(async (req) => {
   // ═══════════════════════════════════════════════════════════
   // 2. SEED FRAMEWORKS
   // ═══════════════════════════════════════════════════════════
-  await sb.from('knowledge_frameworks').delete().eq('user_id', userId)
+  // Clean ALL framework records to prevent duplicates
+  await sb.from('knowledge_frameworks').delete().neq('id', '00000000-0000-0000-0000-000000000000')
 
   const frameworks = [
     { name: 'PLAY Framework', description: 'Pause (notice), Look (facts vs story), Act (one proportionate move), Yield (review without judgment). Academy\'s core coaching methodology.', programs: ['personal-mastery'], source_expert: 'Academy Original' },
