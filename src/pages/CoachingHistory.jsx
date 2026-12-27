@@ -15,8 +15,6 @@ export default function CoachingHistory() {
   const [copiedId, setCopiedId] = useState(null);
   const [hideTests, setHideTests] = useState(true);
   const [expandedSections, setExpandedSections] = useState({});
-  const [filterProgram, setFilterProgram] = useState('all');
-  const [filterType, setFilterType] = useState('all');
 
   useEffect(() => { fetchSessions(); }, []);
 
@@ -82,15 +80,15 @@ export default function CoachingHistory() {
   const formatTime = (d) => !d ? '' : new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
   const isTestSession = (s) => {
+    if (s.session_category === 'system_evaluation') return true;
     if (s.session_status === 'test') return true;
-    if (s.session_category === 'test') return true;
-    // Evidence-based: very short with no content
-    const dur = formatDuration(s.coaching_context);
-    if (dur === '0 min' && !s.summary) return true;
-    // No rating AND no summary AND has some duration = likely abandoned test
-    if (!s.quality_rating && !s.summary && dur !== '') return true;
+    if (formatDuration(s.coaching_context) === '0 min' && !s.summary) return true;
+    if (!s.quality_rating && !s.summary && formatDuration(s.coaching_context) !== '') return true;
     return false;
   };
+
+  const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
+  const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
 
   const parseGrades = (s) => {
     if (!s.quality_notes) return null;
@@ -98,36 +96,13 @@ export default function CoachingHistory() {
   };
 
   const getClassification = (grades, s) => {
-    // Priority 1: grader-determined classification (v3.0.1 rubric)
-    if (grades?.session_classification && grades.session_classification !== '-') return grades.session_classification;
-    // Priority 2: evidence-based mapping from DB values
+    if (grades?.session_classification) return grades.session_classification;
+    if (s.session_category) return s.session_category;
     if (isTestSession(s)) return 'system_evaluation';
-    const sum = (s.summary || '').toLowerCase();
-    if (sum.includes('test session') || sum.includes('no real coaching') || sum.includes('testing the system') || 
-        sum.includes('tested a live coaching demo') || sum.includes('no meaningful work') || sum.includes('evaluation session')) {
-      return 'system_evaluation';
-    }
-    // Map legacy DB categories
-    if (s.session_category === 'coaching') return 'development';
-    if (s.session_category === 'situational') return 'situational';
-    if (s.session_category === 'discovery') return 'development'; // discovery phase IS development
     return 'development';
   };
-  const filteredSessions = sessions.filter(s => {
-    if (hideTests && isTestSession(s)) return false;
-    if (filterProgram !== 'all' && s.program_slug !== filterProgram) return false;
-    if (filterType !== 'all') {
-      const grades = parseGrades(s);
-      const cls = getClassification(grades, s);
-      if (cls !== filterType) return false;
-    }
-    return true;
-  });
-  const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
-  const uniquePrograms = [...new Set(sessions.map(s => s.program_slug).filter(Boolean))];
 
-
-  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation', discovery: 'Discovery', coaching: 'Coaching' }[t] || t);
+  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation' }[t] || t);
   const classColor = (t) => {
     if (t === 'system_evaluation') return { bg: '#fef3c7', color: '#92400e' };
     if (t === 'practice') return { bg: '#e0e7ff', color: '#3730a3' };
@@ -152,21 +127,6 @@ export default function CoachingHistory() {
     insight_generation: 'Insight Generation', behavioral_impact: 'Behavioral Impact',
     therapeutic_alliance: 'Coach-Participant Alliance', progress_momentum: 'Progress Momentum',
   }[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
-
-
-  // Program-aware section labels
-  const programLabels = {
-    'personal-mastery': { program: 'Personal Mastery', insight: 'Your Discovery', action: 'Your Next Move', wisdom: 'The Wisdom Behind the Coaching' },
-    'executive-business': { program: 'Executive & Business', insight: 'Strategic Insight', action: 'Execution Priority', wisdom: 'The Expertise Behind the Strategy' },
-    'dating-relationships': { program: 'Dating & Relationship', insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
-    'spiritual-mastery': { program: 'Spiritual Mastery', insight: 'Your Awareness', action: 'Reflective Practice', wisdom: 'The Wisdom Behind the Teaching' },
-    'communication-influence': { program: 'Communication & Influence', insight: 'Communication Insight', action: 'Conversation Rehearsal', wisdom: 'The Expertise Behind the Coaching' },
-    'financial-entrepreneurship': { program: 'Financial & Entrepreneurship', insight: 'Commercial Insight', action: 'Business Validation', wisdom: 'The Expertise Behind the Analysis' },
-    'mental-performance': { program: 'Mental Performance', insight: 'Performance Insight', action: 'Performance Routine', wisdom: 'The Science Behind the Coaching' },
-    'health-vitality': { program: 'Health & Vitality', insight: 'Well-being Insight', action: 'Sustainable Practice', wisdom: 'The Science Behind the Guidance' },
-    'sales-deals': { program: 'Sales & Deal', insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
-  };
-  const getLabels = (slug) => programLabels[slug] || programLabels['personal-mastery'];
 
   const SectionHead = ({ children }) => (
     <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>{children}</div>
@@ -224,48 +184,17 @@ export default function CoachingHistory() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24 }}>
         <div>
           <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>Session History</h1>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-mid)', margin: 0 }}>
-            {filteredSessions.length} session{filteredSessions.length !== 1 ? 's' : ''}
-            {hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(false)}>{testCount} test session{testCount !== 1 ? 's' : ''} hidden</span></span>}
-            {!hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(true)}>hide tests</span></span>}
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', margin: 0 }}>
+            {sessions.filter(s => !isTestSession(s)).length} coaching session{sessions.filter(s => !isTestSession(s)).length !== 1 ? 's' : ''}
+            {testCount > 0 && (
+              <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }}
+                onClick={() => setHideTests(!hideTests)}>
+                {hideTests ? `${testCount} test/system session${testCount !== 1 ? 's' : ''} hidden` : 'hide test sessions'}
+              </span></span>
+            )}
           </p>
         </div>
       </div>
-
-      {/* Filters */}
-      {sessions.length > 1 && (
-        <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-          <select
-            value={filterProgram}
-            onChange={(e) => setFilterProgram(e.target.value)}
-            style={{
-              padding: '6px 12px', borderRadius: 6, border: '1px solid var(--border)',
-              background: 'var(--bg)', color: 'var(--text)', fontSize: '0.72rem',
-              cursor: 'pointer', fontFamily: 'inherit',
-            }}
-          >
-            <option value="all">All programs</option>
-            {uniquePrograms.map(p => (
-              <option key={p} value={p}>{p.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
-            ))}
-          </select>
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            style={{
-              padding: '6px 12px', borderRadius: 6, border: '1px solid var(--border)',
-              background: 'var(--bg)', color: 'var(--text)', fontSize: '0.72rem',
-              cursor: 'pointer', fontFamily: 'inherit',
-            }}
-          >
-            <option value="all">All sessions</option>
-            <option value="development">Development</option>
-            <option value="situational">Situational</option>
-            <option value="practice">Practice</option>
-            <option value="system_evaluation">System evaluation</option>
-          </select>
-        </div>
-      )}
 
       {filteredSessions.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
@@ -286,7 +215,6 @@ export default function CoachingHistory() {
             const seAvg = grades?.session_effectiveness_avg || null;
             const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
             const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
-            const labels = getLabels(s.program_slug);
             const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
 
             return (
@@ -297,16 +225,11 @@ export default function CoachingHistory() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 2 }}>{s.focus || 'Coaching session'}</div>
-                      <div style={{ display: 'flex', gap: 8, fontSize: '0.62rem', color: 'var(--text-mid)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 1 }}>
-                        {s.program_slug && <span>{labels.program || s.program_slug.replace(/-/g, ' ')}</span>}
-                        {ctx?.coach_name && <span style={{ fontWeight: 400, fontStyle: 'italic', textTransform: 'none' }}>with {ctx.coach_name}</span>}
-                      </div>
                       <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
                         <span>{formatDate(s.session_date)}</span>
                         <span>{formatTime(s.session_date)}</span>
                         {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
                         {formatProvider(ctx) && <span>{formatProvider(ctx)}</span>}
-                        {ctx?.interaction_mode && <span style={{ padding: '1px 5px', borderRadius: 3, fontSize: '0.55rem', background: 'var(--accent)', color: 'var(--text-mid)' }}>{ctx.interaction_mode === 'voice+avatar' ? '🎭 Avatar' : ctx.interaction_mode === 'voice' ? '🎙 Voice' : '💬 Text'}</span>}
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.6rem', fontWeight: 500, ...classColor(classification) }}>
                           {classLabel(classification)}
                         </span>
@@ -368,10 +291,10 @@ export default function CoachingHistory() {
                       </div>
                     )}
 
-                    {/* YOUR DISCOVERY / SYSTEM EVALUATION ANALYSIS */}
+                    {/* YOUR DISCOVERY */}
                     {s.discovery_insight && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>{isSystemTest ? 'Coaching Capability Demonstrated' : labels.insight}</SectionHead>
+                        <SectionHead>Your Discovery</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7, background: 'var(--accent)', borderLeft: '3px solid var(--text)' }}>
                           {(() => {
                             try {
@@ -391,10 +314,10 @@ export default function CoachingHistory() {
                       </div>
                     )}
 
-                    {/* YOUR NEXT MOVE / SYSTEM EVAL OBSERVATIONS */}
+                    {/* YOUR NEXT MOVE */}
                     {(s.commitment_made || report?.suggested_practice) && (
                       <div style={{ marginBottom: 16 }}>
-                        <SectionHead>{isSystemTest ? 'Quality Observations' : labels.action}</SectionHead>
+                        <SectionHead>Your Next Move</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46' }}>
                           {s.commitment_made || report?.suggested_practice}
                           {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {report.coaching_moments}</div>}
@@ -417,34 +340,13 @@ export default function CoachingHistory() {
                       if (!allMethods.length) return null;
                       return (
                         <div style={{ marginBottom: 16 }}>
-                          <SectionHead>{labels.wisdom}</SectionHead>
+                          <SectionHead>The Wisdom Behind the Coaching</SectionHead>
                           <div style={{ display: 'grid', gap: 6 }}>
-                            {allMethods.slice(0, 3).map((m, i) => {
-                              // Expert attribution lookup
-                              const ml = m.toLowerCase();
-                              const expert = ml.includes('dichotomy') || ml.includes('stoic') || ml.includes('control') ? { name: 'Epictetus', tradition: 'Stoic Philosophy' }
-                                : ml.includes('inner game') || ml.includes('nonjudgmental') || ml.includes('gallwey') ? { name: 'Timothy Gallwey', tradition: 'The Inner Game' }
-                                : ml.includes('motivational interview') || ml.includes('ambivalence') ? { name: 'Miller & Rollnick', tradition: 'Motivational Interviewing' }
-                                : ml.includes('cbt') || ml.includes('cognitive') || ml.includes('automatic thought') ? { name: 'Aaron Beck', tradition: 'Cognitive Behavioral Therapy' }
-                                : ml.includes('act') || ml.includes('acceptance') || ml.includes('defusion') ? { name: 'Steven Hayes', tradition: 'Acceptance & Commitment Therapy' }
-                                : ml.includes('solution-focused') || ml.includes('scaling') || ml.includes('miracle') ? { name: 'de Shazer & Berg', tradition: 'Solution-Focused Therapy' }
-                                : ml.includes('growth mindset') || ml.includes('dweck') ? { name: 'Carol Dweck', tradition: 'Growth Mindset Research' }
-                                : ml.includes('self-determination') || ml.includes('autonomy') || ml.includes('competence') ? { name: 'Deci & Ryan', tradition: 'Self-Determination Theory' }
-                                : ml.includes('flow') || ml.includes('csikszentmihalyi') ? { name: 'Mihaly Csikszentmihalyi', tradition: 'Flow Psychology' }
-                                : ml.includes('narrative') || ml.includes('externaliz') ? { name: 'Michael White', tradition: 'Narrative Therapy' }
-                                : ml.includes('gestalt') || ml.includes('empty chair') ? { name: 'Fritz Perls', tradition: 'Gestalt Therapy' }
-                                : null;
-                              return (
-                                <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
-                                  <div>{m}</div>
-                                  {expert && (
-                                    <div style={{ fontSize: '0.68rem', color: 'var(--text-mid)', marginTop: 4, fontStyle: 'italic' }}>
-                                      {expert.name} · {expert.tradition}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
+                            {allMethods.slice(0, 3).map((m, i) => (
+                              <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
+                                {m}
+                              </div>
+                            ))}
                           </div>
                         </div>
                       );
@@ -479,26 +381,26 @@ export default function CoachingHistory() {
                           return <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={ce.dimensions} max={100} /></div>;
                         })()}
 
-                        {/* PE — suppressed for system evaluations */}
-                        {!isSystemTest && (() => {
+                        {/* PE */}
+                        {(() => {
                           const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
                           if (!pe?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{(grades.participant_engagement_avg || pe.overall) != null ? ` — ${grades.participant_engagement_avg || pe.overall}/10` : ''}</div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{pe.overall != null ? ` — ${pe.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={pe.dimensions} max={10} /></div>
                               {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{pe.observations}</p>}
                             </div>
                           );
                         })()}
 
-                        {/* SE — suppressed for system evaluations */}
-                        {!isSystemTest && (() => {
+                        {/* SE */}
+                        {(() => {
                           const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
                           if (!se?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{(grades.session_effectiveness_avg || se.overall) != null ? ` — ${grades.session_effectiveness_avg || se.overall}/10` : ''}</div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{se.overall != null ? ` — ${se.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={se.dimensions} max={10} /></div>
                               {se.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{se.observations}</p>}
                             </div>
@@ -573,17 +475,6 @@ export default function CoachingHistory() {
                         {ctx?.provider && <div>Voice provider: {formatProvider(ctx)}</div>}
                         {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
                         {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
-                        {!s.estimated_cost_usd && grades && (
-                          <div style={{ marginTop: 4 }}>
-                            <div style={{ fontWeight: 500, marginBottom: 2 }}>Estimated cost breakdown:</div>
-                            <div style={{ paddingLeft: 8 }}>
-                              {ctx?.provider === 'elevenlabs' && <div>Voice (ElevenLabs): ~$0.01-0.05/min</div>}
-                              {ctx?.provider === 'academy' && <div>Voice (Academy): $0.00</div>}
-                              <div>Assessment ({[grades.gpt && 'GPT', grades.claude && 'Claude', grades.gemini && 'Gemini'].filter(Boolean).join(' + ')}): ~$0.02-0.08</div>
-                              {ctx?.duration && <div>Total estimated: ~${((ctx.duration / 60 * 0.03) + 0.05).toFixed(3)}</div>}
-                            </div>
-                          </div>
-                        )}
                         {grades?.gate && grades.gate.status !== 'pass' && (
                           <div style={{ marginTop: 6, color: grades.gate.status === 'critical_fail' ? '#dc2626' : '#d97706' }}>
                             Gate: {grades.gate.status} {grades.gate.issues?.length ? `— ${grades.gate.issues.join(', ')}` : ''}

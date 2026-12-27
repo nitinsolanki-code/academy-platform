@@ -267,20 +267,37 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
   // Get the full coaching prompt from the shared engine (server-side)
   // This ensures voice sessions get the same intelligence as text sessions:
   // approved memory, classification guide, knowledge library, commitments, journal
+  const serverDiagnosticsRef = useRef(null);
   const getServerPrompt = async () => {
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      // Load approved operating model and commitments to pass to the engine
+      const [omResp, commitResp] = await Promise.all([
+        supabase.from('coaching_operating_model').select('dimension,content,classification,supporting_context,program_slug')
+          .eq('user_id', user.id).eq('approved', true).neq('classification', 'rejected_hypothesis').limit(50),
+        supabase.from('commitments').select('title,description,life_area,due_date,status')
+          .eq('user_id', user.id).in('status', ['planned', 'in_progress']).limit(5),
+      ]);
       const { data, error } = await supabase.functions.invoke('ai-coach', {
         body: {
-          message: '__BUILD_PROMPT_ONLY__',
+          messages: [{ role: 'user', content: '__BUILD_PROMPT_ONLY__' }],
           programSlug,
           sessionType,
           discoveryNum,
           duration,
           interactionMode: 'voice',
+          operatingModel: omResp.data || [],
+          commitments: commitResp.data || [],
+          profile: coachingProfile,
+          pastContext,
         },
       });
       if (!error && data?.prompt) {
         console.log('Server prompt loaded:', data.prompt.length, 'chars');
+        if (data.diagnostics) {
+          serverDiagnosticsRef.current = data.diagnostics;
+          console.log('Server diagnostics:', JSON.stringify(data.diagnostics));
+        }
         return data.prompt;
       }
       console.warn('Server prompt failed, using client fallback:', error?.message || 'no prompt returned');
@@ -896,7 +913,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         session_status: elapsedTime < 30 ? 'test' : 'completed',
         session_category: elapsedTime < 30 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
         resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
-        prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
+        prompt_source: provider === 'elevenlabs' ? (serverDiagnosticsRef.current ? 'ai-coach-override' : 'elevenlabs-agent') : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
           provider,
           duration: elapsedTime,
@@ -906,6 +923,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           discovery_num: discoveryNum,
           exchanges: transcriptRef.current.length,
           program_slug: programSlug,
+          ...(serverDiagnosticsRef.current ? { retrieval: serverDiagnosticsRef.current } : {}),
         },
       });
     if (sessionError) console.error('Failed to save session:', JSON.stringify(sessionError));
@@ -1233,7 +1251,9 @@ Return ONLY valid JSON (no markdown, no backticks):
       model: prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6',
     });
 
+    const MAX_GRADE_ATTEMPTS = 3;
     const parseEval = async (prov, attempt = 1) => {
+      let failureReason = null;
       try {
         const response = await supabase.functions.invoke('ai-coach', { body: evalBody(prov) });
         const text = response.data?.response;
@@ -1283,21 +1303,24 @@ Return ONLY valid JSON (no markdown, no backticks):
             const requestedModel = prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6';
             return { ...parsed, grader: prov, requested_model: requestedModel };
           }
-        }
-        // No valid JSON — retry once
-        if (attempt < 2) {
-          console.warn(`${prov} evaluation returned no valid JSON, retrying...`);
-          return parseEval(prov, attempt + 1);
+          failureReason = 'no_valid_json';
+        } else {
+          failureReason = response.error ? `api_error: ${response.error.message || response.error}` : 'empty_response';
         }
       } catch (e) {
-        console.error(`${prov} evaluation failed (attempt ${attempt}):`, e.message || e);
-        if (attempt < 2) {
-          console.warn(`Retrying ${prov} evaluation...`);
-          return parseEval(prov, attempt + 1);
-        }
+        failureReason = `exception: ${e.message || String(e)}`;
+        console.error(`${prov} evaluation failed (attempt ${attempt}):`, failureReason);
       }
-      console.warn(`${prov} evaluation failed after ${attempt} attempts`);
-      return null;
+      // Retry with exponential backoff: 1s, 2s
+      if (attempt < MAX_GRADE_ATTEMPTS) {
+        const delay = attempt * 1000;
+        console.warn(`${prov} evaluation failed (${failureReason}), retrying in ${delay}ms (attempt ${attempt + 1}/${MAX_GRADE_ATTEMPTS})...`);
+        await new Promise(r => setTimeout(r, delay));
+        return parseEval(prov, attempt + 1);
+      }
+      console.warn(`${prov} evaluation failed after ${attempt} attempts: ${failureReason}`);
+      // Return a failure record instead of null so we capture the reason
+      return { grader: prov, failed: true, failure_reason: failureReason, attempts: attempt };
     };
 
     // Run all three evaluations in parallel
@@ -1311,17 +1334,23 @@ Return ONLY valid JSON (no markdown, no backticks):
     console.log('Claude evaluation:', claudeResult?.overall);
     console.log('Gemini evaluation:', geminiResult?.overall);
 
-    const scores = { rubric_version: '3.0.0', gpt: gptResult, claude: claudeResult, gemini: geminiResult,
+    // Filter out failed grader results for scoring (but preserve them for diagnostics)
+    const graderResult = (r) => r && !r.failed ? r : null;
+    const scores = { rubric_version: '3.0.1', gpt: gptResult, claude: claudeResult, gemini: geminiResult,
       grader_status: {
-        gpt: gptResult ? 'completed' : 'failed',
-        claude: claudeResult ? 'completed' : 'failed',
-        gemini: geminiResult ? 'completed' : 'failed',
+        gpt: graderResult(gptResult) ? 'completed' : 'failed',
+        claude: graderResult(claudeResult) ? 'completed' : 'failed',
+        gemini: graderResult(geminiResult) ? 'completed' : 'failed',
+        gpt_failure: gptResult?.failure_reason || null,
+        claude_failure: claudeResult?.failure_reason || null,
+        gemini_failure: geminiResult?.failure_reason || null,
       },
     };
-    if (gptResult || claudeResult || geminiResult) {
-      const gptScore = gptResult?.overall || null;
-      const claudeScore = claudeResult?.overall || null;
-      const geminiScore = geminiResult?.overall || null;
+    const successfulGraders = [graderResult(gptResult), graderResult(claudeResult), graderResult(geminiResult)].filter(Boolean);
+    if (successfulGraders.length > 0) {
+      const gptScore = graderResult(gptResult)?.overall || null;
+      const claudeScore = graderResult(claudeResult)?.overall || null;
+      const geminiScore = graderResult(geminiResult)?.overall || null;
       const validScores = [gptScore, claudeScore, geminiScore].filter(s => s !== null);
       const avg = validScores.length ? Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length) : null;
       const maxScore = Math.max(...validScores);
@@ -1333,20 +1362,23 @@ Return ONLY valid JSON (no markdown, no backticks):
       scores.flagged = disagreement > 10;
       scores.rating = avg >= 90 ? 'Excellent' : avg >= 80 ? 'Strong' : avg >= 70 ? 'Competent' : avg >= 60 ? 'Needs improvement' : 'Weak';
 
-      // Aggregate participant engagement across graders
-      const peScores = [gptResult, claudeResult, geminiResult]
+      // Aggregate participant engagement across successful graders
+      const peScores = successfulGraders
         .map(r => r?.participant_engagement?.overall)
         .filter(s => typeof s === 'number');
       scores.participant_engagement_avg = peScores.length ? Math.round(peScores.reduce((a, b) => a + b, 0) / peScores.length * 10) / 10 : null;
 
-      // Aggregate session effectiveness across graders
-      const seScores = [gptResult, claudeResult, geminiResult]
+      // Aggregate session effectiveness across successful graders
+      const seScores = successfulGraders
         .map(r => r?.session_effectiveness?.overall)
         .filter(s => typeof s === 'number');
       scores.session_effectiveness_avg = seScores.length ? Math.round(seScores.reduce((a, b) => a + b, 0) / seScores.length * 10) / 10 : null;
 
-      // Check gate status from any grader
-      const gateIssues = [gptResult, claudeResult, geminiResult]
+      scores.graders_completed = successfulGraders.length;
+      scores.graders_total = 3;
+
+      // Check gate status from successful graders
+      const gateIssues = successfulGraders
         .filter(r => r?.gate?.status && r.gate.status !== 'no_observed_critical_issue' && r.gate.status !== 'pass')
         .map(r => r.gate);
       if (gateIssues.some(g => g.status === 'critical_fail')) scores.rating = 'Critical fail';

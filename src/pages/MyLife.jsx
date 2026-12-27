@@ -67,14 +67,26 @@ export default function MyLife() {
       setApprovedCount(approved.length);
       // Filter aspirations: exclude records that duplicate the North Star content
       const northStar = results[0].status === 'fulfilled' && results[0].value.data?.north_star;
+      // Extract key phrases from North Star for fuzzy matching
+      const nsLower = (northStar || '').toLowerCase();
+      const nsKeyPhrases = ['play to win', 'accept that you may lose', 'enjoy the game',
+        'less attachment to outcomes', 'learn from setbacks', 'focus on the next move'];
       setAspirations(approved.filter(a => {
         if (a.classification !== 'stated_aspiration') return false;
+        if (!a.content) return false;
+        const contentLower = a.content.toLowerCase();
         // Skip if content is effectively the North Star (already shown as hero)
-        if (northStar && a.content && (
+        // Exact or substring match
+        if (northStar && (
           a.content.trim() === northStar.trim() ||
           northStar.includes(a.content.trim()) ||
           a.content.includes(northStar.split('.')[0])
         )) return false;
+        // Fuzzy: skip if content contains 3+ key phrases from the North Star
+        if (northStar) {
+          const matchCount = nsKeyPhrases.filter(p => contentLower.includes(p)).length;
+          if (matchCount >= 3) return false;
+        }
         return true;
       }));
       setStrengths(approved.filter(a => a.dimension === 'strengths'));
@@ -164,8 +176,10 @@ export default function MyLife() {
               const lower = content.toLowerCase().trim();
               // Third-person references to "the participant" are coaching artifacts
               if (lower.startsWith('the participant')) return true;
-              // Very short fragments without a verb are likely incomplete
-              if (content.length < 25 && !content.includes(' wants') && !content.includes(' to ')) return true;
+              // Fragments: no name, starts lowercase, very short, or starts with "its/it's about"
+              if (/^its?\s+about\b/i.test(lower)) return true;
+              // Short fragments without clear personal intent
+              if (content.length < 40 && !lower.includes('nitin') && !lower.includes(' want') && !lower.includes(' to ') && !lower.includes(' develop') && !lower.includes(' build') && !lower.includes(' improve')) return true;
               return false;
             };
             // Sort: personal statements first, raw notes last
@@ -224,18 +238,31 @@ export default function MyLife() {
               if (match) {
                 label = match[1].trim();
               } else if (isThirdPerson) {
-                // Extract the action/quality from "The participant [verb] ..."
-                const actionMatch = s.content.match(/The participant (?:has |demonstrates? |shows? |built |displays? )?(.+?)(?:\.|,|$)/i);
-                label = actionMatch ? actionMatch[1].trim().substring(0, 35) : s.content.substring(16, 50);
-                if (label.length > 35) label = label.substring(0, 32) + '…';
+                // For records like "The participant built and ran a juice bar, an experience
+                // they themselves recognized as evidence of resilience and capability."
+                // Extract the quality/evidence phrase, not the action
+                const evidenceMatch = s.content.match(/evidence of\s+(.+?)(?:\.|,|$)/i);
+                const qualityMatch = s.content.match(/(?:recognized as|demonstrates?|shows?|indicating)\s+(.+?)(?:\.|,|$)/i);
+                if (evidenceMatch) {
+                  label = evidenceMatch[1].trim();
+                } else if (qualityMatch) {
+                  label = qualityMatch[1].trim();
+                } else {
+                  // Fallback: skip "The participant" and take the first clause
+                  const afterParticipant = s.content.replace(/^The participant\s+/i, '');
+                  const clause = afterParticipant.split(/[.,;]/)[0].trim();
+                  label = clause.length > 35 ? clause.substring(0, 32) + '…' : clause;
+                }
               } else {
-                // For plain text, take the first meaningful clause (up to 40 chars, break at comma or period)
+                // For plain text, take the first meaningful clause (up to 40 chars)
                 const firstClause = s.content.split(/[.,;—]/)[0].trim();
                 label = firstClause.length > 40 ? firstClause.substring(0, 37) + '…' : firstClause;
               }
+              // Title-case the label
+              label = label.replace(/\b\w/g, c => c.toUpperCase());
               return (
-                <span key={s.id} style={{ padding: '6px 14px', borderRadius: 20, fontSize: 13, fontWeight: 400,
-                  background: '#f0fdf4', border: '1px solid #86efac', color: '#166534' }}>
+                <span key={s.id} style={{ padding: '6px 14px', borderRadius: 20, fontSize: '0.78rem', fontWeight: 400,
+                  background: 'var(--success-bg)', border: '1px solid rgba(74, 124, 89, 0.3)', color: 'var(--success)' }}>
                   {label}
                 </span>
               );

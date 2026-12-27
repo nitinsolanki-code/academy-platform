@@ -777,7 +777,7 @@ serve(async (req) => {
         }
         const programs = Array.from(programSet)
 
-        const principlesUrl = `${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`
+        const principlesUrl = `${supabaseUrl}/rest/v1/knowledge_principles?programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`
         console.log('Knowledge fetch URL:', principlesUrl)
         console.log('Knowledge fetch key present:', !!supabaseKey, 'key length:', supabaseKey?.length)
 
@@ -907,7 +907,29 @@ serve(async (req) => {
     const firstUserMsg = conversationMessages.find((m: any) => m.role === 'user')?.content || ''
     if (firstUserMsg === '__BUILD_PROMPT_ONLY__') {
       return new Response(
-        JSON.stringify({ response: fullSystem, provider, prompt_only: true }),
+        JSON.stringify({
+          response: fullSystem,
+          prompt: fullSystem,
+          provider,
+          prompt_only: true,
+          diagnostics: {
+            engine: 'ai-coach',
+            program: programSlug || 'personal-mastery',
+            model: model || 'default',
+            provider: provider,
+            prompt_length: fullSystem.length,
+            profile_loaded: !!profile,
+            operating_model_count: Array.isArray(operatingModel) ? operatingModel.length : 0,
+            knowledge_principles: knowledgePrinciples.length,
+            knowledge_interventions: knowledgeInterventions.length,
+            journal_entries: journalEntries.length,
+            commitments_count: Array.isArray(commitments) ? commitments.length : 0,
+            knowledge_fetch_status: knowledgeFetchStatus,
+            interaction_mode: interactionMode,
+            session_type: sessionType || 'coaching',
+            user_id_verified: !!verifiedUserId,
+          },
+        }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

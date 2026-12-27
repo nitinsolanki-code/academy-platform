@@ -9,6 +9,8 @@ export default function CoachInspector() {
   const { profile } = useUser();
   const [activeProgram, setActiveProgram] = useState(null);
   const [knowledgeCounts, setKnowledgeCounts] = useState({});
+  const [memoryCounts, setMemoryCounts] = useState({ approved: 0, excluded: 0, pending: 0 });
+  const [lastSession, setLastSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,15 +18,29 @@ export default function CoachInspector() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setLoading(false); return; }
 
-      const [progRes, prinRes, intRes, expRes, fwRes] = await Promise.all([
+      const [progRes, prinRes, intRes, expRes, fwRes, omApproved, omPending, omExcluded, sessRes, commitRes, journalRes] = await Promise.all([
         supabase.from('coaching_programs').select('*').eq('user_id', user.id).eq('status', 'active').limit(1).maybeSingle(),
-        supabase.from('knowledge_principles').select('*'),
-        supabase.from('knowledge_interventions').select('*'),
-        supabase.from('knowledge_experts').select('*'),
-        supabase.from('knowledge_frameworks').select('*'),
+        supabase.from('knowledge_principles').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_experts').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_frameworks').select('*').eq('user_id', user.id),
+        supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('approved', true).neq('classification', 'rejected_hypothesis'),
+        supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('approved', false).neq('classification', 'rejected_hypothesis'),
+        supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('classification', 'rejected_hypothesis'),
+        supabase.from('coaching_sessions').select('id, session_date, focus, program_slug, coaching_context, prompt_source, resolved_model, quality_notes, session_status').eq('user_id', user.id).neq('session_status', 'test').order('session_date', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('commitments').select('id', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['planned', 'in_progress']),
+        supabase.from('journal_entries').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
       ]);
 
       setActiveProgram(progRes.data || null);
+      setMemoryCounts({
+        approved: omApproved.count || 0,
+        pending: omPending.count || 0,
+        excluded: omExcluded.count || 0,
+        commitments: commitRes.count || 0,
+        journal: journalRes.count || 0,
+      });
+      setLastSession(sessRes.data || null);
 
       const prinData = prinRes.data || [];
       const intData = intRes.data || [];
@@ -161,29 +177,105 @@ export default function CoachInspector() {
         )}
       </div>
 
-      <div className="eyebrow" style={{ marginBottom: 12 }}>Prompt Architecture (15 Layers)</div>
-      <div className="card" style={{ padding: 0 }}>
+      {/* Personal Intelligence */}
+      <div className="eyebrow" style={{ marginBottom: 12 }}>Personal Intelligence</div>
+      <div className="card" style={{ padding: '24px 28px', marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
+          {[
+            ['Approved Memory', memoryCounts.approved, 'var(--success)'],
+            ['Pending Review', memoryCounts.pending, memoryCounts.pending > 0 ? 'var(--warning)' : 'var(--text-mid)'],
+            ['Excluded', memoryCounts.excluded, 'var(--text-mid)'],
+          ].map(([label, count, color]) => (
+            <div key={label} style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 300, color }}>{count}</div>
+              <div className="stat-label">{label}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', gap: 24 }}>
+          <div>
+            <div className="stat-label">Commitments</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 300 }}>{memoryCounts.commitments} active</div>
+          </div>
+          <div>
+            <div className="stat-label">Journal</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 300 }}>{memoryCounts.journal} entries</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Last Session Runtime */}
+      <div className="eyebrow" style={{ marginBottom: 12 }}>Last Session Runtime</div>
+      <div className="card" style={{ padding: '24px 28px', marginBottom: 24 }}>
+        {lastSession ? (() => {
+          const ctx = lastSession.coaching_context || {};
+          const grades = lastSession.quality_notes ? (typeof lastSession.quality_notes === 'string' ? JSON.parse(lastSession.quality_notes) : lastSession.quality_notes) : null;
+          const graderStatus = grades?.grader_status || {};
+          const gradersCompleted = [graderStatus.gpt, graderStatus.claude, graderStatus.gemini].filter(s => s === 'completed').length;
+          return (
+            <>
+              <div style={{ fontSize: '0.85rem', fontWeight: 400, marginBottom: 12 }}>
+                {lastSession.focus || 'Session'} — {new Date(lastSession.session_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 24px', fontSize: '0.82rem', fontWeight: 300 }}>
+                <div><span style={{ color: 'var(--text-mid)' }}>Program:</span> {lastSession.program_slug || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Prompt source:</span> {lastSession.prompt_source || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Model:</span> {lastSession.resolved_model || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Provider:</span> {ctx.provider || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Duration:</span> {ctx.duration ? `${Math.round(ctx.duration / 60)} min` : '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Exchanges:</span> {ctx.exchanges || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Graders:</span> {gradersCompleted}/3 completed</div>
+                <div>
+                  <span style={{ color: 'var(--text-mid)' }}>Score:</span>{' '}
+                  {grades?.average ? `${grades.average}/100` : '—'}
+                  {grades?.rating && grades.rating !== 'Weak' ? ` (${grades.rating})` : ''}
+                </div>
+              </div>
+              {/* Grader failures */}
+              {(graderStatus.gpt_failure || graderStatus.claude_failure || graderStatus.gemini_failure) && (
+                <div style={{ marginTop: 12, padding: '8px 12px', background: 'var(--warning-bg)', fontSize: '0.75rem', fontWeight: 300 }}>
+                  <div style={{ fontWeight: 500, marginBottom: 4, color: 'var(--warning)' }}>Grader failures</div>
+                  {graderStatus.gpt_failure && <div>GPT: {graderStatus.gpt_failure}</div>}
+                  {graderStatus.claude_failure && <div>Claude: {graderStatus.claude_failure}</div>}
+                  {graderStatus.gemini_failure && <div>Gemini: {graderStatus.gemini_failure}</div>}
+                </div>
+              )}
+              <div style={{ marginTop: 12, fontSize: '0.72rem', color: 'var(--text-light)' }}>
+                Runtime retrieval evidence requires a session using the updated coaching engine. The diagnostics above are from the most recent non-test session.
+              </div>
+            </>
+          );
+        })() : (
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontWeight: 300 }}>
+            No coaching sessions recorded yet.
+          </div>
+        )}
+      </div>
+
+      {/* Prompt Architecture */}
+      <div className="eyebrow" style={{ marginBottom: 12 }}>Prompt Architecture ({promptLayers.length} Layers)</div>
+      <div className="card" style={{ padding: 0, marginBottom: 24 }}>
         {promptLayers.map((layer, i) => (
           <div key={i} style={{
-            padding: '12px 28px',
+            padding: '10px 28px',
             borderBottom: i < promptLayers.length - 1 ? '1px solid rgba(26,28,30,0.06)' : 'none',
             display: 'flex', alignItems: 'center', gap: 12,
           }}>
             <span style={{
-              width: 22, height: 22, borderRadius: '50%',
+              width: 20, height: 20,
               background: 'rgba(201,169,110,0.12)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '0.65rem', color: 'var(--text-mid)', flexShrink: 0,
+              fontSize: '0.6rem', color: 'var(--text-mid)', flexShrink: 0,
             }}>
               {i + 1}
             </span>
-            <span style={{ fontSize: '0.82rem', fontWeight: 300 }}>{layer}</span>
+            <span style={{ fontSize: '0.78rem', fontWeight: 300 }}>{layer}</span>
           </div>
         ))}
       </div>
 
-      <div style={{ marginTop: 24, fontSize: '0.72rem', color: 'var(--text-light)', textAlign: 'center' }}>
-        Runtime limits: 12 principles, 8 interventions, 20 operating model entries, 5 commitments
+      <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', textAlign: 'center' }}>
+        Runtime limits: 12 principles · 8 interventions · 50 operating model entries · 5 commitments · 5 journal entries
       </div>
     </Layout>
   );
