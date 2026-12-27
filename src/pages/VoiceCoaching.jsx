@@ -893,8 +893,8 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         focus: sessionTitle || sessionType,
         program_slug: programSlug,
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
-        session_status: elapsedTime < 120 ? 'test' : 'completed',
-        session_category: elapsedTime < 120 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
+        session_status: elapsedTime < 30 ? 'test' : 'completed',
+        session_category: elapsedTime < 30 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
         resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'claude-sonnet-4-6'),
         prompt_source: provider === 'elevenlabs' ? 'elevenlabs-agent' : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
