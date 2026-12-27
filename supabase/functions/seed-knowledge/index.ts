@@ -234,7 +234,7 @@ serve(async (req) => {
   for (const p of missingPrinciples) {
     const { data: existing } = await sb.from('knowledge_principles').select('id').eq('stable_id', p.stable_id).maybeSingle()
     if (!existing) {
-      const { error } = await sb.from('knowledge_principles').insert(p)
+      const { error } = await sb.from('knowledge_principles').insert({ ...p, user_id: userId })
       if (!error) seededPrinciples++
       else results.push(`Principle ${p.stable_id} error: ${error.message}`)
     }
