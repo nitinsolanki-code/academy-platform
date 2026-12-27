@@ -20,10 +20,10 @@ export default function CoachInspector() {
 
       const [progRes, prinRes, intRes, expRes, fwRes, omApproved, omPending, omExcluded, sessRes, commitRes, journalRes] = await Promise.all([
         supabase.from('coaching_programs').select('*').eq('user_id', user.id).eq('status', 'active').limit(1).maybeSingle(),
-        supabase.from('knowledge_principles').select('*').eq('user_id', user.id),
-        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id),
-        supabase.from('knowledge_experts').select('*').eq('user_id', user.id),
-        supabase.from('knowledge_frameworks').select('*').eq('user_id', user.id),
+        supabase.from('knowledge_principles').select('*'),
+        supabase.from('knowledge_interventions').select('*'),
+        supabase.from('knowledge_experts').select('*'),
+        supabase.from('knowledge_frameworks').select('*'),
         supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('approved', true).neq('classification', 'rejected_hypothesis'),
         supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('approved', false).neq('classification', 'rejected_hypothesis'),
         supabase.from('coaching_operating_model').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('classification', 'rejected_hypothesis'),
