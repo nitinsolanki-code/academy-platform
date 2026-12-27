@@ -1,3 +1,3 @@
-// Build-time constants injected by Vite's define plugin
-export const BUILD_VERSION = __BUILD_HASH__ || 'dev';
-export const BUILD_TIMESTAMP = __BUILD_TIMESTAMP__ || new Date().toISOString();
+// Build info — set before each deploy build
+export const BUILD_VERSION = 'b2-20261227';
+export const BUILD_TIMESTAMP = '2026-12-27T21:09:00Z';
