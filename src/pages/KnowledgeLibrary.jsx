@@ -24,10 +24,10 @@ export default function KnowledgeLibrary() {
       if (!user) return;
 
       const [expRes, fwRes, prRes, intRes] = await Promise.all([
-        supabase.from('knowledge_experts').select('*').eq('user_id', user.id).order('name'),
-        supabase.from('knowledge_frameworks').select('*').eq('user_id', user.id).order('name'),
-        supabase.from('knowledge_principles').select('*').eq('user_id', user.id).order('principle'),
-        supabase.from('knowledge_interventions').select('*').eq('user_id', user.id).order('name'),
+        supabase.from('knowledge_experts').select('*').order('name'),
+        supabase.from('knowledge_frameworks').select('*').order('name'),
+        supabase.from('knowledge_principles').select('*').order('principle'),
+        supabase.from('knowledge_interventions').select('*').order('name'),
       ]);
 
       setExperts(expRes.data || []);
