@@ -241,6 +241,20 @@ serve(async (req) => {
   }
   results.push(`Seeded ${seededPrinciples} new principles (${missingPrinciples.length - seededPrinciples} already existed)`)
 
+
+  // Fix user_id on any principles that have a different user_id
+  // This handles the case where the admin API returns a different user ID
+  const { data: wrongUserPrinciples } = await sb.from('knowledge_principles')
+    .select('id')
+    .neq('user_id', userId)
+  if (wrongUserPrinciples?.length) {
+    const { error: fixError } = await sb.from('knowledge_principles')
+      .update({ user_id: userId })
+      .neq('user_id', userId)
+    if (!fixError) results.push(`Fixed user_id on ${wrongUserPrinciples.length} principles`)
+    else results.push(`user_id fix error: ${fixError.message}`)
+  }
+
   // ═══════════════════════════════════════════════════════════
   // 5. VERIFY KNOWLEDGE INTEGRITY
   // ═══════════════════════════════════════════════════════════
