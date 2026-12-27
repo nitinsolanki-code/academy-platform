@@ -6,7 +6,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Session classification criteria
+// Session classification — CONTENT FIRST, then duration
+// ChatGPT QA: "The classification needs to prioritize what you actually said, not how long the session lasted."
 function classifySession(session: any): {
   category: 'genuine_development' | 'mixed' | 'system_evaluation' | 'technical_test'
   confidence: number
@@ -16,41 +17,78 @@ function classifySession(session: any): {
   const duration = session.coaching_context?.duration || 0
   const exchanges = session.coaching_context?.exchanges || 0
   const status = session.session_status
-  const category = session.session_category
+  const hasInsight = !!session.discovery_insight
+  const hasCommitment = !!session.commitment_made
 
-  // Technical test: very short, test status, or no meaningful content
-  if (status === 'test' || duration < 120) {
-    return { category: 'technical_test', confidence: 0.9, reasoning: 'Session under 2 minutes or marked as test' }
+  // ── Step 1: Check content indicators FIRST (regardless of duration) ──
+
+  // Personal content indicators — signs of genuine self-disclosure
+  const personalIndicators = [
+    'discussed', 'explored', 'reflected', 'shared', 'revealed', 'admitted',
+    'concerned about', 'struggle with', 'working on', 'goal', 'want to', 'afraid of',
+    'self-doubt', 'confidence', 'belief', 'identity', 'resilience', 'failure',
+    'relationship', 'partnership', 'business', 'career', 'decision',
+    'feeling', 'emotion', 'frustrat', 'anxious', 'uncertain',
+    'pattern', 'tendency', 'habit', 'strength', 'weakness',
+    'personal', 'growth', 'develop', 'change', 'transform',
+    'value', 'purpose', 'meaning', 'vision', 'aspiration',
+    'juice bar', 'nekter', 'entrepreneur', 'consulting',
+    'credibility', 'imposter', 'not good enough', 'small',
+    'silent', 'accomplished', 'hesitat', 'repeat',
+  ]
+  const personalCount = personalIndicators.filter(i => summary.includes(i)).length
+
+  // System/test indicators
+  const evalIndicators = [
+    'test session', 'testing the system', 'no real coaching', 'tested a live coaching demo',
+    'no meaningful work', 'evaluation session', 'testing voice', 'testing avatar', 'system test',
+    'checking if', 'just testing', 'evaluating the', 'no participant input',
+    'transcript got cut off', 'opening line', 'cut off before',
+  ]
+  const evalCount = evalIndicators.filter(i => summary.includes(i)).length
+
+  // ── Step 2: Content-driven classification ──
+
+  // If summary has personal content OR a discovery insight exists → at least mixed
+  if (personalCount >= 2 || hasInsight) {
+    if (personalCount >= 3 && (exchanges >= 4 || hasInsight)) {
+      return { category: 'genuine_development', confidence: 0.8, reasoning: `Rich personal content (${personalCount} indicators)${hasInsight ? ' + discovery insight' : ''}` }
+    }
+    return { category: 'mixed', confidence: 0.7, reasoning: `Personal content found (${personalCount} indicators) despite ${Math.round(duration/60)}min duration${hasInsight ? ' + has discovery insight' : ''}` }
   }
 
-  // System evaluation: testing the system, no real coaching
-  const evalIndicators = ['test session', 'testing the system', 'no real coaching', 'tested a live coaching demo',
-    'no meaningful work', 'evaluation session', 'testing voice', 'testing avatar', 'system test',
-    'checking if', 'just testing', 'evaluating the']
-  const evalCount = evalIndicators.filter(i => summary.includes(i)).length
+  // System evaluation: summary explicitly about testing
   if (evalCount >= 1) {
     return { category: 'system_evaluation', confidence: 0.8, reasoning: `Summary contains evaluation indicators: ${evalCount} matches` }
   }
 
-  // Check for mixed sessions: short but with some real content
-  if (duration < 480 && exchanges < 6) {
-    // Short session but check if summary has personal content
-    const personalIndicators = ['discussed', 'explored', 'reflected', 'shared', 'revealed', 'admitted',
-      'concerned about', 'struggle with', 'working on', 'goal', 'want to', 'afraid of']
-    const personalCount = personalIndicators.filter(i => summary.includes(i)).length
-    if (personalCount > 0) {
-      return { category: 'mixed', confidence: 0.7, reasoning: `Short session (${Math.round(duration/60)}min) with some personal content` }
-    }
-    return { category: 'technical_test', confidence: 0.6, reasoning: `Short session (${Math.round(duration/60)}min, ${exchanges} exchanges) with no personal indicators` }
+  // ── Step 3: Duration-based fallback (only when content is ambiguous) ──
+
+  // Test status or truly empty
+  if (status === 'test' && personalCount === 0) {
+    return { category: 'technical_test', confidence: 0.85, reasoning: 'Marked as test with no personal content' }
   }
 
-  // Genuine development: longer sessions with coaching content
+  // Very short with no content signals at all
+  if (duration < 60 && exchanges <= 1 && personalCount === 0 && !summary) {
+    return { category: 'technical_test', confidence: 0.9, reasoning: 'No content, under 1 minute, 0-1 exchanges' }
+  }
+
+  // Short but has SOME summary (not empty) — needs review
+  if (duration < 120 && personalCount === 0) {
+    if (summary && summary.length > 50) {
+      return { category: 'mixed', confidence: 0.5, reasoning: `Short session (${Math.round(duration/60)}min) with summary content — needs manual review` }
+    }
+    return { category: 'technical_test', confidence: 0.7, reasoning: `Short session (${Math.round(duration/60)}min) with minimal content` }
+  }
+
+  // Longer sessions default to genuine
   if (duration >= 480 && exchanges >= 6) {
     return { category: 'genuine_development', confidence: 0.85, reasoning: `Substantive session (${Math.round(duration/60)}min, ${exchanges} exchanges)` }
   }
 
-  // Default: mixed — moderate sessions that may have real content
-  return { category: 'mixed', confidence: 0.6, reasoning: `Moderate session needing manual review` }
+  // Default: mixed
+  return { category: 'mixed', confidence: 0.5, reasoning: 'Moderate session needing manual review' }
 }
 
 // Classify operating model insights based on their source session
@@ -140,7 +178,7 @@ serve(async (req) => {
 
     if (insightError) throw insightError
 
-    // 4. Classify each insight based on its source session
+    // 4. Classify operating model insights based on source session
     const sessionMap = new Map(classifiedSessions.map(s => [s.id, s.classification.category]))
 
     const classifiedInsights = (insights || []).map(i => {
@@ -151,6 +189,62 @@ serve(async (req) => {
         recommendation: classifyInsight(i, sourceCategory),
       }
     })
+
+    // 4b. Extract insights from discovery_insight fields on sessions
+    // These are the session-level discoveries the coach already captured
+    const sessionDiscoveries = classifiedSessions
+      .filter(s => s.discovery_insight && s.discovery_insight.trim())
+      .map(s => ({
+        id: `discovery-${s.id}`,
+        dimension: 'discovery',
+        content: s.discovery_insight,
+        classification_type: s.classification.category === 'genuine_development' ? 'confirmed_insight' :
+                              s.classification.category === 'mixed' ? 'hypothesis' : 'observed_behavior',
+        evidence: s.summary?.substring(0, 200) || null,
+        confidence: s.classification.confidence,
+        approved: false,
+        source_session_id: s.id,
+        source_session_category: s.classification.category,
+        source_date: s.session_date,
+        source_focus: s.focus,
+        recommendation: {
+          recommendation: s.classification.category === 'technical_test' ? 'exclude' as const :
+                          s.classification.category === 'system_evaluation' ? 'review' as const :
+                          'retain' as const,
+          reasoning: s.classification.category === 'technical_test' ? 'Discovery from technical test session' :
+                     s.classification.category === 'system_evaluation' ? 'Discovery from system evaluation — verify if personal' :
+                     s.classification.category === 'mixed' ? 'Discovery from mixed session — likely genuine personal content' :
+                     'Discovery from genuine development session'
+        },
+      }))
+
+    // Also extract commitment_made as proposed insights
+    const sessionCommitments = classifiedSessions
+      .filter(s => s.commitment_made && s.commitment_made.trim() && s.classification.category !== 'technical_test')
+      .map(s => ({
+        id: `commitment-${s.id}`,
+        dimension: 'commitment',
+        content: s.commitment_made,
+        classification_type: 'stated_aspiration',
+        evidence: null,
+        confidence: 0.8,
+        approved: false,
+        source_session_id: s.id,
+        source_session_category: s.classification.category,
+        source_date: s.session_date,
+        source_focus: s.focus,
+        recommendation: {
+          recommendation: 'retain' as const,
+          reasoning: 'Commitment made by participant during session'
+        },
+      }))
+
+    // Merge all insights: operating model + session discoveries + commitments
+    const allInsights = [
+      ...classifiedInsights,
+      ...sessionDiscoveries,
+      ...sessionCommitments,
+    ]
 
     // 5. Evaluate discovery progression
     const { data: progress } = await supabase
@@ -172,19 +266,22 @@ serve(async (req) => {
                     (s.classification.category === 'mixed' && !!s.discovery_insight),
       }))
 
-    // 6. Summary statistics
+    // 6. Summary statistics — using allInsights (includes session discoveries)
     const stats = {
       total_sessions: classifiedSessions.length,
       genuine_development: classifiedSessions.filter(s => s.classification.category === 'genuine_development').length,
       mixed: classifiedSessions.filter(s => s.classification.category === 'mixed').length,
       system_evaluation: classifiedSessions.filter(s => s.classification.category === 'system_evaluation').length,
       technical_test: classifiedSessions.filter(s => s.classification.category === 'technical_test').length,
-      total_insights: classifiedInsights.length,
-      retain: classifiedInsights.filter(i => i.recommendation.recommendation === 'retain').length,
-      review: classifiedInsights.filter(i => i.recommendation.recommendation === 'review').length,
-      exclude: classifiedInsights.filter(i => i.recommendation.recommendation === 'exclude').length,
+      total_insights: allInsights.length,
+      retain: allInsights.filter(i => i.recommendation.recommendation === 'retain').length,
+      review: allInsights.filter(i => i.recommendation.recommendation === 'review').length,
+      exclude: allInsights.filter(i => i.recommendation.recommendation === 'exclude').length,
       meaningful_discoveries: discoveryEvaluation.filter(d => d.meaningful).length,
       total_discoveries: discoveryEvaluation.length,
+      from_operating_model: classifiedInsights.length,
+      from_session_discoveries: sessionDiscoveries.length,
+      from_commitments: sessionCommitments.length,
     }
 
     return new Response(JSON.stringify({
@@ -202,7 +299,7 @@ serve(async (req) => {
         duration: s.coaching_context?.duration || 0,
         exchanges: s.coaching_context?.exchanges || 0,
       })),
-      insights: classifiedInsights.map(i => ({
+      insights: allInsights.map(i => ({
         id: i.id,
         dimension: i.dimension,
         content: i.content,
@@ -212,6 +309,8 @@ serve(async (req) => {
         approved: i.approved,
         source_session_id: i.source_session_id,
         source_session_category: i.source_session_category,
+        source_date: i.source_date || null,
+        source_focus: i.source_focus || null,
         recommendation: i.recommendation,
       })),
       discovery: {

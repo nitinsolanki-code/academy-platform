@@ -264,9 +264,19 @@ export default function MemoryReview() {
                   </p>
                 )}
 
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, flexWrap: 'wrap' }}>
+                  {insight.source_focus && (
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      {insight.source_focus}
+                    </span>
+                  )}
+                  {insight.source_date && (
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      · {new Date(insight.source_date).toLocaleDateString()}
+                    </span>
+                  )}
                   <span style={{ color: 'var(--text-secondary)' }}>
-                    {insight.recommendation.reasoning}
+                    · {insight.recommendation.reasoning}
                   </span>
                   {insight.approved && (
                     <span style={{ fontSize: 11, color: '#166534', fontWeight: 500 }}>Already approved</span>
