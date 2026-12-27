@@ -692,10 +692,16 @@ serve(async (req) => {
 
     if (newInterventions.length > 0) {
       const toInsert = newInterventions.map(i => ({
-        ...i,
+        stable_id: i.stable_id,
+        name: i.name,
+        description: i.description,
+        barrier_type: i.barrier_type,
+        use_when: i.use_when,
+        steps: i.steps,
+        do_not_use_when: i.do_not_use_when,
+        reinforcement_strategy: i.reinforcement_strategy,
+        programs: i.programs,
         user_id: userId,
-        status: 'approved',
-        source: 'Academy specialist curriculum',
       }))
 
       const { data: inserted, error: insertError } = await supabase
