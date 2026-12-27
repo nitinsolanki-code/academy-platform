@@ -175,6 +175,59 @@ export default function CoachingCosts() {
         </div>
       )}
 
+      {/* Purpose breakdown */}
+      {(() => {
+        const byPurpose = {};
+        filtered.forEach(u => {
+          const p = u.purpose || 'coaching';
+          if (!byPurpose[p]) byPurpose[p] = { cost: 0, calls: 0 };
+          byPurpose[p].cost += parseFloat(u.estimated_cost_usd) || 0;
+          byPurpose[p].calls += 1;
+        });
+        return Object.keys(byPurpose).length > 1 ? (
+          <div style={cardStyle}>
+            <div style={labelStyle}>By Purpose</div>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {Object.entries(byPurpose).sort((a, b) => b[1].cost - a[1].cost).map(([purpose, data]) => (
+                <div key={purpose} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
+                  <span style={{ textTransform: 'capitalize' }}>{purpose}</span>
+                  <span style={{ color: 'var(--text-mid)' }}>
+                    {data.calls} calls · ${data.cost.toFixed(4)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null;
+      })()}
+
+      {/* Test vs Personal sessions */}
+      {(() => {
+        // Group sessions by whether they look like test sessions (session_id contains 'test' or cost < $0.01 and few calls)
+        const sessionEntries = Object.entries(bySession);
+        const testSessions = sessionEntries.filter(([sid]) => sid.startsWith('orphan_') || sid.includes('test'));
+        const personalSessions = sessionEntries.filter(([sid]) => !sid.startsWith('orphan_') && !sid.includes('test'));
+        const testCost = testSessions.reduce((s, [, d]) => s + d.cost, 0);
+        const personalCost = personalSessions.reduce((s, [, d]) => s + d.cost, 0);
+        return (testSessions.length > 0 && personalSessions.length > 0) ? (
+          <div style={cardStyle}>
+            <div style={labelStyle}>Test vs Personal</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ padding: '12px 16px', background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#065f46', marginBottom: 4 }}>Personal Sessions</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>${personalCost.toFixed(2)}</div>
+                <div style={{ fontSize: '0.72rem', color: '#065f46' }}>{personalSessions.length} sessions</div>
+              </div>
+              <div style={{ padding: '12px 16px', background: '#fef3c7', borderRadius: 8, border: '1px solid #fde68a' }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#92400e', marginBottom: 4 }}>Test Sessions</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>${testCost.toFixed(2)}</div>
+                <div style={{ fontSize: '0.72rem', color: '#92400e' }}>{testSessions.length} sessions</div>
+              </div>
+            </div>
+          </div>
+        ) : null;
+      })()}
+
       {/* Daily breakdown */}
       {Object.keys(byDay).length > 0 && (
         <div style={cardStyle}>

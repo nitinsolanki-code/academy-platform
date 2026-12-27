@@ -14,6 +14,7 @@ export default function CoachingHistory() {
   const [loadingTranscript, setLoadingTranscript] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [hideTests, setHideTests] = useState(true);
+  const [expandedSections, setExpandedSections] = useState({});
 
   useEffect(() => { fetchSessions(); }, []);
 
@@ -31,6 +32,7 @@ export default function CoachingHistory() {
   const loadTranscript = async (sessionId) => {
     if (expandedId === sessionId) { setExpandedId(null); setTranscript([]); return; }
     setExpandedId(sessionId);
+    setExpandedSections({});
     setLoadingTranscript(true);
     const { data } = await supabase
       .from('coaching_messages').select('role, content, created_at')
@@ -38,6 +40,8 @@ export default function CoachingHistory() {
     setTranscript(data || []);
     setLoadingTranscript(false);
   };
+
+  const toggleSection = (key) => setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
 
   const exportSessionTranscript = async (session) => {
     const { data } = await supabase
@@ -54,17 +58,13 @@ export default function CoachingHistory() {
 
   const formatDuration = (ctx) => {
     if (!ctx || typeof ctx !== 'object') return '';
-    if (ctx.duration) return Math.round(ctx.duration / 60) + ' min';
-    return '';
+    return ctx.duration ? Math.round(ctx.duration / 60) + ' min' : '';
   };
 
   const formatProvider = (ctx) => {
     if (!ctx || typeof ctx !== 'object') return '';
     const p = ctx.provider || '';
-    if (p === 'openai') return 'OpenAI';
-    if (p === 'elevenlabs') return 'ElevenLabs';
-    if (p === 'anthropic') return 'Claude';
-    return p;
+    return p === 'openai' ? 'OpenAI' : p === 'elevenlabs' ? 'ElevenLabs' : p === 'anthropic' ? 'Claude' : p;
   };
 
   const formatDate = (d) => {
@@ -79,55 +79,101 @@ export default function CoachingHistory() {
 
   const formatTime = (d) => !d ? '' : new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
-  const isTestSession = (s) => s.session_status === 'test' || (formatDuration(s.coaching_context) === '0 min' && !s.summary) || (!s.quality_rating && !s.summary && formatDuration(s.coaching_context) !== '');
+  const isTestSession = (s) => {
+    if (s.session_category === 'system_evaluation') return true;
+    if (s.session_status === 'test') return true;
+    if (formatDuration(s.coaching_context) === '0 min' && !s.summary) return true;
+    if (!s.quality_rating && !s.summary && formatDuration(s.coaching_context) !== '') return true;
+    return false;
+  };
 
   const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
   const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
 
   const parseGrades = (s) => {
     if (!s.quality_notes) return null;
-    try {
-      const notes = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes;
-      return notes;
-    } catch { return null; }
+    try { return typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; } catch { return null; }
   };
 
-  const dimensionLabels = {
-    p: 'Personalization', d: 'Depth', c: 'Challenge', m: 'Methodology',
-    k: 'Knowledge', l: 'Listening', a: 'Adaptability', act: 'Action', con: 'Continuity', e: 'Empowerment',
-    personalization: 'Personalization', depth: 'Depth', challenge: 'Challenge', methodology: 'Methodology',
-    knowledge: 'Knowledge', listening: 'Listening', adaptability: 'Adaptability',
-    action_orientation: 'Action Orientation', continuity: 'Continuity', empowerment: 'Empowerment',
-    expert_methodology: 'Expert Methodology', barrier_matching: 'Barrier Matching',
-    behavioral_experiments: 'Behavioral Experiments', mode_compliance: 'Mode Compliance',
-    independence: 'Independence', depth_of_reflection: 'Depth of Reflection',
+  const getClassification = (grades, s) => {
+    if (grades?.session_classification) return grades.session_classification;
+    if (s.session_category) return s.session_category;
+    if (isTestSession(s)) return 'system_evaluation';
+    return 'development';
+  };
+
+  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation' }[t] || t);
+  const classColor = (t) => {
+    if (t === 'system_evaluation') return { bg: '#fef3c7', color: '#92400e' };
+    if (t === 'practice') return { bg: '#e0e7ff', color: '#3730a3' };
+    if (t === 'situational') return { bg: '#fce7f3', color: '#9d174d' };
+    return { bg: '#d1fae5', color: '#065f46' };
+  };
+
+  const sColor = (score, max) => {
+    const pct = (score / max) * 100;
+    return pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+  };
+
+  const dimLabel = (key) => ({
+    expert_methodology: 'Expert Methodology', depth: 'Depth', challenge: 'Challenge',
+    barrier_matching: 'Barrier Matching', personalization: 'Personalization',
+    listening: 'Listening', behavioral_experiments: 'Behavioral Experiments',
+    mode_compliance: 'Mode Compliance', continuity: 'Continuity', independence: 'Independence',
+    openness: 'Openness', depth_of_reflection: 'Reflection Depth',
     emotional_presence: 'Emotional Presence', initiative: 'Initiative',
     commitment_quality: 'Commitment Quality', resistance_awareness: 'Resistance Awareness',
     application_intent: 'Application Intent', session_investment: 'Session Investment',
-    openness: 'Openness', insight_generation: 'Insight Generation',
-    behavioral_impact: 'Behavioral Impact', therapeutic_alliance: 'Coach-Participant Alliance',
-    progress_momentum: 'Progress Momentum',
-  };
+    insight_generation: 'Insight Generation', behavioral_impact: 'Behavioral Impact',
+    therapeutic_alliance: 'Coach-Participant Alliance', progress_momentum: 'Progress Momentum',
+  }[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
 
-  const dimLabel = (key) => dimensionLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const SectionHead = ({ children }) => (
+    <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8 }}>{children}</div>
+  );
 
-  const renderGradeBar = (score, max = 10) => {
-    if (score == null) return null;
-    const pct = (score / max) * 100;
-    const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
+  const Collapsible = ({ sectionKey, label, children }) => {
+    const isOpen = expandedSections[sectionKey] ?? false;
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: 1, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-          <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 2, transition: 'width 0.3s' }} />
+      <div style={{ marginTop: 16 }}>
+        <div onClick={() => toggleSection(sectionKey)} style={{
+          display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer',
+          fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase',
+          color: 'var(--text-mid)', padding: '8px 0', userSelect: 'none',
+        }}>
+          <span style={{ display: 'inline-block', fontSize: '0.6rem', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.15s' }}>&#9654;</span>
+          {label}
         </div>
-        <span style={{ fontSize: '0.7rem', fontWeight: 600, color, minWidth: 24, textAlign: 'right' }}>{score}/{max}</span>
+        {isOpen && children}
       </div>
     );
   };
 
-  const sectionHeader = (label) => (
-    <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 8, marginTop: 16 }}>
-      {label}
+  const ScoreBar = ({ score, max, height = 4 }) => {
+    if (score == null) return null;
+    const pct = Math.min((score / max) * 100, 100);
+    return (
+      <div style={{ height, background: 'var(--border)', borderRadius: height / 2, overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: sColor(score, max), borderRadius: height / 2, transition: 'width 0.3s' }} />
+      </div>
+    );
+  };
+
+  const DimensionGrid = ({ dims, max }) => (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {Object.entries(dims).map(([key, val]) => {
+        const score = typeof val === 'object' && val !== null ? val.score : val;
+        if (score == null) return null;
+        return (
+          <div key={key}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 3 }}>
+              <span>{dimLabel(key)}</span>
+              <span style={{ color: sColor(score, max), fontWeight: 500 }}>{score}/{max}</span>
+            </div>
+            <ScoreBar score={score} max={max} height={4} />
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -140,7 +186,7 @@ export default function CoachingHistory() {
           <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>Session History</h1>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-mid)', margin: 0 }}>
             {filteredSessions.length} session{filteredSessions.length !== 1 ? 's' : ''}
-            {hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(false)}>{testCount} test sessions hidden</span></span>}
+            {hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(false)}>{testCount} test session{testCount !== 1 ? 's' : ''} hidden</span></span>}
             {!hideTests && testCount > 0 && <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setHideTests(true)}>hide tests</span></span>}
           </p>
         </div>
@@ -149,11 +195,8 @@ export default function CoachingHistory() {
       {filteredSessions.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <h3 style={{ fontFamily: 'var(--font-serif)', fontWeight: 300, margin: '0 0 8px' }}>No sessions yet</h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', margin: '0 0 20px' }}>
-            Start a coaching session to see your history here.
-          </p>
-          <button className="btn-primary" onClick={() => navigate('/coaching')}
-            style={{ fontSize: '0.75rem', padding: '10px 24px' }}>Start Session</button>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', margin: '0 0 20px' }}>Start a coaching session to see your history here.</p>
+          <button className="btn-primary" onClick={() => navigate('/coaching')} style={{ fontSize: '0.75rem', padding: '10px 24px' }}>Start Session</button>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -161,360 +204,102 @@ export default function CoachingHistory() {
             const isExpanded = expandedId === s.id;
             const ctx = s.coaching_context;
             const grades = parseGrades(s);
+            const classification = getClassification(grades, s);
+            const isSystemTest = classification === 'system_evaluation';
+            const ceAvg = grades?.average || null;
+            const peAvg = grades?.participant_engagement_avg || null;
+            const seAvg = grades?.session_effectiveness_avg || null;
+            const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
+            const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
+            const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
+
             return (
-              <div key={s.id} className="card" style={{
-                borderLeft: isExpanded ? '3px solid var(--text)' : '3px solid transparent',
-                transition: 'border-color 0.2s',
-              }}>
-                {/* Session header row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', cursor: 'pointer' }}
-                  onClick={() => loadTranscript(s.id)}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 4 }}>
-                      {s.focus || 'Session ' + (s.session_number || '')}
+              <div key={s.id} className="card" style={{ borderLeft: isExpanded ? '3px solid var(--text)' : '3px solid transparent', transition: 'border-color 0.2s' }}>
+
+                {/* ═══ COLLAPSED CARD ═══ */}
+                <div style={{ cursor: 'pointer' }} onClick={() => loadTranscript(s.id)}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 2 }}>{s.focus || 'Coaching session'}</div>
+                      <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>{formatDate(s.session_date)}</span>
+                        <span>{formatTime(s.session_date)}</span>
+                        {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
+                        {formatProvider(ctx) && <span>{formatProvider(ctx)}</span>}
+                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.6rem', fontWeight: 500, ...classColor(classification) }}>
+                          {classLabel(classification)}
+                        </span>
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 12, fontSize: '0.75rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
-                      <span>{formatDate(s.session_date)}</span>
-                      <span>{formatTime(s.session_date)}</span>
-                      {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
-                      {formatProvider(ctx) && (
-                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: 'var(--accent)', fontWeight: 500 }}>
-                          {formatProvider(ctx)}
-                        </span>
-                      )}
-                      {isTestSession(s) && (
-                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#fef3c7', color: '#92400e', fontWeight: 500 }}>
-                          Test
-                        </span>
-                      )}
-                      {grades && (grades.gpt?.overall || grades.claude?.overall || grades.gemini?.overall) && (() => {
-                        const graders = [
-                          { key: 'gpt', label: 'GPT', data: grades.gpt },
-                          { key: 'claude', label: 'Claude', data: grades.claude },
-                          { key: 'gemini', label: 'Gemini', data: grades.gemini },
-                        ];
-                        const completed = graders.filter(g => g.data?.overall != null);
-                        const missing = graders.filter(g => !g.data?.overall);
-                        return (
-                          <>
-                            <span style={{
-                              padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', fontWeight: 500,
-                              background: (grades.average || 0) >= 70 ? '#d1fae5' : (grades.average || 0) >= 50 ? '#fef3c7' : '#fee2e2',
-                              color: (grades.average || 0) >= 70 ? '#065f46' : (grades.average || 0) >= 50 ? '#92400e' : '#991b1b',
-                            }}>
-                              {completed.map((g, i) => `${g.data.requested_model || g.label}: ${g.data.overall}`).join(' · ')}
-                              {grades.average != null && ` · Avg: ${grades.average}`}
-                              {completed.length < 3 && ` (${completed.length}/3 graders)`}
-                            </span>
-                            {missing.length > 0 && (
-                              <span style={{ fontSize: '0.6rem', color: '#b45309' }}>
-                                {missing.map(g => g.label).join(', ')}: not recorded
-                              </span>
-                            )}
-                          </>
-                        );
-                      })()}
-                      {/* PE/SE badges */}
-                      {grades && (() => {
-                        const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
-                        const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
-                        return (pe?.overall || se?.overall) ? (
-                          <span style={{ fontSize: '0.65rem', color: 'var(--text-mid)' }}>
-                            {pe?.overall != null && `PE: ${pe.overall}/10`}
-                            {pe?.overall != null && se?.overall != null && ' · '}
-                            {se?.overall != null && `SE: ${se.overall}/10`}
-                          </span>
-                        ) : null;
-                      })()}
-                      {s.quality_rating && !grades && (
-                        <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.65rem', background: '#d1fae5', color: '#065f46', fontWeight: 500 }}>
-                          Quality: {s.quality_rating * 20}/100
-                        </span>
-                      )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <button onClick={(e) => { e.stopPropagation(); exportSessionTranscript(s); }}
+                        style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer', fontSize: '0.65rem', color: 'var(--text-mid)', padding: '2px 8px' }}>
+                        {copiedId === s.id ? 'Copied!' : 'Copy'}
+                      </button>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', display: 'inline-block' }}>&#9662;</span>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button onClick={(e) => { e.stopPropagation(); exportSessionTranscript(s); }}
-                      style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 4,
-                        cursor: 'pointer', fontSize: '0.65rem', color: 'var(--text-mid)', padding: '2px 8px' }}>
-                      {copiedId === s.id ? 'Copied!' : 'Copy'}
-                    </button>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-mid)',
-                      transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: 'transform 0.2s', display: 'inline-block' }}>&#9662;</span>
-                  </div>
+
+                  {ceAvg != null && (
+                    <div style={{ display: 'flex', gap: 24, marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: '0.72rem' }}>
+                      <div>
+                        <span style={{ color: 'var(--text-mid)' }}>Coach </span>
+                        <span style={{ fontWeight: 600, color: sColor(ceAvg, 100) }}>{ceAvg}/100</span>
+                      </div>
+                      {!isSystemTest && peAvg != null ? (
+                        <div><span style={{ color: 'var(--text-mid)' }}>Engagement </span><span style={{ fontWeight: 600, color: sColor(peAvg, 10) }}>{peAvg}/10</span></div>
+                      ) : isSystemTest ? (
+                        <div style={{ color: 'var(--text-mid)' }}>Engagement <em>N/A</em></div>
+                      ) : null}
+                      {!isSystemTest && seAvg != null ? (
+                        <div><span style={{ color: 'var(--text-mid)' }}>Effectiveness </span><span style={{ fontWeight: 600, color: sColor(seAvg, 10) }}>{seAvg}/10</span></div>
+                      ) : isSystemTest ? (
+                        <div style={{ color: 'var(--text-mid)' }}>Effectiveness <em>N/A</em></div>
+                      ) : null}
+                      {completedGraders != null && (
+                        <div style={{ color: completedGraders === totalGraders ? '#059669' : '#d97706', fontSize: '0.65rem', display: 'flex', alignItems: 'center', gap: 3 }}>
+                          {completedGraders}/{totalGraders}{completedGraders === totalGraders ? ' ✓' : ' graders'}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Expanded detail view */}
+                {/* ═══ EXPANDED VIEW ═══ */}
                 {isExpanded && (
                   <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
 
-                    {/* Session report (from coaching_context.report or quality_notes with theme) */}
-                    {(() => {
-                      const report = s.coaching_context?.report || (() => {
-                        try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; }
-                      })();
-                      return report?.theme ? (
-                        <div>
-                          {sectionHeader('Session Report')}
-                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7 }}>
-                            <div style={{ fontWeight: 500, marginBottom: 8 }}>{report.theme}</div>
-                            {report.what_emerged && <div style={{ marginBottom: 8 }}>{report.what_emerged}</div>}
-                            {report.patterns_observed && <div style={{ marginBottom: 8, color: 'var(--text-mid)' }}><strong>Patterns:</strong> {report.patterns_observed}</div>}
-                            {report.coaching_moments && <div style={{ marginBottom: 8, color: 'var(--text-mid)' }}><strong>Key moment:</strong> {report.coaching_moments}</div>}
-                            {report.suggested_practice && <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)' }}>💡 <strong>Practice:</strong> {report.suggested_practice}</div>}
-                          </div>
-                        </div>
-                      ) : s.summary ? (
-                        <div>
-                          {sectionHeader('Session Summary')}
-                          <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.7, padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                            {s.summary}
-                          </div>
-                        </div>
-                      ) : null;
-                    })()}
+                    {isSystemTest && (
+                      <div style={{ padding: '10px 14px', borderRadius: 8, marginBottom: 16, background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.78rem', color: '#92400e', lineHeight: 1.5 }}>
+                        System evaluation detected — this session tested the coaching system. Scores are not included in personal growth metrics.
+                      </div>
+                    )}
 
-                    {/* Takeaways */}
-                    {s.takeaways && Array.isArray(s.takeaways) && s.takeaways.length > 0 && (
-                      <div>
-                        {sectionHeader('Key Takeaways')}
-                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                          {s.takeaways.map((t, i) => (
-                            <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text)', padding: '3px 0', display: 'flex', gap: 8 }}>
-                              <span style={{ color: 'var(--text-mid)' }}>&#8226;</span>
-                              <span>{typeof t === 'string' ? t : t.text || JSON.stringify(t)}</span>
-                            </div>
-                          ))}
+                    {/* THE SESSION */}
+                    {(report?.theme || s.summary) && (
+                      <div style={{ marginBottom: 16 }}>
+                        <SectionHead>The Session</SectionHead>
+                        <div style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>
+                          {report?.theme && <div style={{ fontWeight: 500, marginBottom: 6 }}>{report.theme}</div>}
+                          {report?.what_emerged || s.summary}
+                          {report?.patterns_observed && <div style={{ marginTop: 8, color: 'var(--text-mid)', fontSize: '0.82rem' }}><strong>Patterns:</strong> {report.patterns_observed}</div>}
                         </div>
                       </div>
                     )}
 
-                    {/* Quality grades breakdown */}
-                    {grades && (grades.gpt || grades.claude || grades.gemini) && (
-                      <div>
-                        {sectionHeader('Coaching Session Assessment v3.0')}
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          {/* Overall scores by grader */}
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-                            {grades.gpt?.overall != null && (
-                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gpt?.requested_model || 'GPT'}</div>
-                                {renderGradeBar(grades.gpt.overall, 100)}
-                              </div>
-                            )}
-                            {grades.claude?.overall != null && (
-                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.claude?.requested_model || 'Claude'}</div>
-                                {renderGradeBar(grades.claude.overall, 100)}
-                              </div>
-                            )}
-                            {grades.gemini?.overall != null && (
-                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 }}>{grades.gemini?.requested_model || 'Gemini'}</div>
-                                {renderGradeBar(grades.gemini.overall, 100)}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Dimension breakdown — Coach Excellence */}
-                          {(() => {
-                            // Try v3 structure first, then legacy
-                            const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
-                            const dims = ce?.dimensions || grades.gpt?.dimensions || grades.claude?.dimensions || {};
-                            const max = ce ? 100 : 10;
-                            return Object.keys(dims).length > 0 ? (
-                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 10 }}>
-                                  {ce ? 'Coach Excellence Dimensions' : 'Dimension Breakdown'}
-                                </div>
-                                <div style={{ display: 'grid', gap: 10 }}>
-                                  {Object.entries(dims).map(([key, val]) => {
-                                    const score = typeof val === "object" && val !== null ? val.score : val;
-                                    if (score == null) return null;
-                                    const pct = (score / max) * 100;
-                                    const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
-                                    return (
-                                      <div key={key} style={{ marginBottom: 8 }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '0.72rem', marginBottom: 6, gap: 8 }}>
-                                          <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
-                                          <span style={{ color, fontWeight: 500, minWidth: 44, textAlign: 'right', flexShrink: 0 }}>{score}/{max}</span>
-                                        </div>
-                                        <div style={{ height: 5, background: 'var(--border)', borderRadius: 3 }}>
-                                          <div style={{ height: '100%', width: `${Math.min(pct, 100)}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ) : null;
-                          })()}
-
-                          {/* Disagreement indicator */}
-                          {grades.disagreement != null && grades.disagreement > 20 && (
-                            <div style={{ fontSize: '0.75rem', color: '#d97706', padding: '8px 12px', background: '#fffbeb', borderRadius: 6 }}>
-                              ⚠ High grader disagreement ({grades.disagreement} pts) — coaching quality may vary by evaluation criteria
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Participant Engagement */}
-                    {grades && (() => {
-                      const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
-                      if (!pe) return null;
-                      return (
-                        <div>
-                          {sectionHeader('Participant Engagement')}
-                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>Overall</span>
-                              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{pe.overall}/10</span>
-                            </div>
-                            {pe.interaction_stats && (
-                              <div style={{ display: 'flex', gap: 16, marginBottom: 12, fontSize: '0.72rem', color: 'var(--text-mid)' }}>
-                                {pe.interaction_stats.avg_response_words != null && <span>Avg words: {pe.interaction_stats.avg_response_words}</span>}
-                                {pe.interaction_stats.short_response_pct != null && <span>Short responses: {pe.interaction_stats.short_response_pct}%</span>}
-                                {pe.interaction_stats.noncommittal_count != null && <span>Noncommittal: {pe.interaction_stats.noncommittal_count}</span>}
-                              </div>
-                            )}
-                            {pe.dimensions && (
-                              <div style={{ display: 'grid', gap: 10 }}>
-                                {Object.entries(pe.dimensions).map(([key, dim]) => {
-                                  if (dim?.score == null) return null;
-                                  const pct = (dim.score / 10) * 100;
-                                  const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
-                                  return (
-                                    <div key={key}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 4, gap: 8 }}>
-                                        <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
-                                        <span style={{ color, fontWeight: 500, minWidth: 36, textAlign: 'right', flexShrink: 0 }}>{dim.score}/10</span>
-                                      </div>
-                                      <div style={{ height: 5, background: 'var(--border)', borderRadius: 3 }}>
-                                        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                            {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{pe.observations}</p>}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Session Effectiveness */}
-                    {grades && (() => {
-                      const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
-                      if (!se) return null;
-                      return (
-                        <div>
-                          {sectionHeader('Session Effectiveness')}
-                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>Overall</span>
-                              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300 }}>{se.overall}/10</span>
-                            </div>
-                            {se.dimensions && (
-                              <div style={{ display: 'grid', gap: 10 }}>
-                                {Object.entries(se.dimensions).map(([key, dim]) => {
-                                  if (dim?.score == null) return null;
-                                  const pct = (dim.score / 10) * 100;
-                                  const color = pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626';
-                                  return (
-                                    <div key={key}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 4, gap: 8 }}>
-                                        <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{dimLabel(key)}</span>
-                                        <span style={{ color, fontWeight: 500, minWidth: 36, textAlign: 'right', flexShrink: 0 }}>{dim.score}/10</span>
-                                      </div>
-                                      <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
-                                        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.3s ease' }} />
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                            {se.observations && <p style={{ fontSize: '0.75rem', color: 'var(--text-mid)', marginTop: 8, margin: '8px 0 0' }}>{se.observations}</p>}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Expert Methodologies Applied */}
-                    {grades && (() => {
-                      const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
-                      const methodologies = ce?.expert_methodologies_applied;
-                      if (!methodologies?.length) return null;
-                      return (
-                        <div>
-                          {sectionHeader('Expert Methodologies Applied')}
-                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                            {methodologies.map((m, i) => (
-                              <div key={i} style={{ fontSize: '0.78rem', marginBottom: i < methodologies.length - 1 ? 8 : 0, padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)' }}>
-                                {typeof m === 'string' ? m : m.name || m.methodology || m.expert || JSON.stringify(m)}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Alternative coaching responses */}
-                    {grades && (() => {
-                      const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
-                      const alternatives = ce?.alternative_coaching_responses;
-                      if (!alternatives?.length) return null;
-                      return (
-                        <div>
-                          {sectionHeader('Alternative Coaching Responses')}
-                          <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}>
-                            {alternatives.map((a, i) => (
-                              <div key={i} style={{ fontSize: '0.78rem', marginBottom: i < alternatives.length - 1 ? 8 : 0, padding: '8px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border)', lineHeight: 1.5 }}>
-                                {typeof a === 'string' ? a : a.suggestion || a.response || JSON.stringify(a)}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* User feedback */}
-                    {s.session_helpful != null && (
-                      <div>
-                        {sectionHeader('Your Feedback')}
-                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem' }}>
-                          {s.session_helpful === true ? '👍 Helpful' : s.session_helpful === false ? '👎 Not helpful' : s.session_helpful}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Commitment */}
-                    {s.commitment_made && (
-                      <div>
-                        {sectionHeader('Commitment Made')}
-                        <div style={{ padding: '12px 16px', background: '#f0fdf4', borderRadius: 8, fontSize: '0.85rem', color: '#065f46', border: '1px solid #bbf7d0' }}>
-                          ✓ {s.commitment_made}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Discovery insight */}
+                    {/* YOUR DISCOVERY */}
                     {s.discovery_insight && (
-                      <div>
-                        {sectionHeader('Discovery Insight')}
-                        <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6 }}>
+                      <div style={{ marginBottom: 16 }}>
+                        <SectionHead>Your Discovery</SectionHead>
+                        <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.7, background: 'var(--accent)', borderLeft: '3px solid var(--text)' }}>
                           {(() => {
                             try {
                               const di = typeof s.discovery_insight === 'string' && s.discovery_insight.startsWith('{') ? JSON.parse(s.discovery_insight) : null;
                               if (di?.extracted_insights) {
                                 return di.extracted_insights.map((ins, i) => (
-                                  <div key={i} style={{ marginBottom: 8 }}>
+                                  <div key={i} style={{ marginBottom: i < di.extracted_insights.length - 1 ? 8 : 0 }}>
                                     <div>{ins.content}</div>
-                                    {ins.evidence && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontStyle: 'italic', marginTop: 4 }}>{ins.evidence}</div>}
+                                    {ins.evidence && <div style={{ fontSize: '0.75rem', color: 'var(--text-mid)', fontStyle: 'italic', marginTop: 4 }}>"{ins.evidence}"</div>}
                                   </div>
                                 ));
                               }
@@ -525,26 +310,178 @@ export default function CoachingHistory() {
                       </div>
                     )}
 
-                    {/* Transcript */}
-                    {sectionHeader('Transcript')}
-                    {loadingTranscript ? (
-                      <div style={{ textAlign: 'center', padding: 16 }}><div className="loading-spinner" style={{ width: 20, height: 20 }} /></div>
-                    ) : transcript.length === 0 ? (
-                      <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>No transcript available for this session.</p>
-                    ) : (
-                      <div style={{ display: 'grid', gap: 8, maxHeight: 600, overflowY: 'auto', padding: '4px 0' }}>
-                        {transcript.map((msg, i) => (
-                          <div key={i} style={{
-                            padding: '10px 14px', borderRadius: 10,
-                            background: msg.role === 'assistant' || msg.role === 'coach' ? 'var(--accent)' : 'transparent',
-                            border: msg.role === 'user' ? '1px solid var(--border)' : 'none',
-                          }}>
-                            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 4 }}>
-                              {msg.role === 'assistant' || msg.role === 'coach' ? '🎯 Coach' : '💬 You'}
-                            </div>
-                            <div style={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text)' }}>{msg.content}</div>
+                    {/* YOUR NEXT MOVE */}
+                    {(s.commitment_made || report?.suggested_practice) && (
+                      <div style={{ marginBottom: 16 }}>
+                        <SectionHead>Your Next Move</SectionHead>
+                        <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46' }}>
+                          {s.commitment_made || report?.suggested_practice}
+                          {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {report.coaching_moments}</div>}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* THE WISDOM BEHIND THE COACHING */}
+                    {grades && (() => {
+                      const allMethods = [];
+                      ['gpt', 'claude', 'gemini'].forEach(g => {
+                        const ce = grades[g]?.coach_excellence;
+                        if (ce?.expert_methodologies_applied?.length) {
+                          ce.expert_methodologies_applied.forEach(m => {
+                            const text = typeof m === 'string' ? m : m.name || m.methodology || '';
+                            if (text && !allMethods.some(e => e.toLowerCase().includes(text.substring(0, 20).toLowerCase()))) allMethods.push(text);
+                          });
+                        }
+                      });
+                      if (!allMethods.length) return null;
+                      return (
+                        <div style={{ marginBottom: 16 }}>
+                          <SectionHead>The Wisdom Behind the Coaching</SectionHead>
+                          <div style={{ display: 'grid', gap: 6 }}>
+                            {allMethods.slice(0, 3).map((m, i) => (
+                              <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
+                                {m}
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        </div>
+                      );
+                    })()}
+
+                    {/* COLLAPSIBLE: Assessment */}
+                    {grades && (grades.gpt || grades.claude || grades.gemini) && (
+                      <Collapsible sectionKey="assessment" label="Coaching Excellence Assessment">
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 12 }}>
+                          {['gpt', 'claude', 'gemini'].map(g => {
+                            const data = grades[g];
+                            const label = g === 'gpt' ? 'OpenAI' : g === 'claude' ? 'Anthropic' : 'Google';
+                            const status = grades.grader_status?.[g];
+                            return (
+                              <div key={g} style={{ padding: '10px 14px', background: 'var(--accent)', borderRadius: 8, textAlign: 'center' }}>
+                                <div style={{ fontSize: '0.6rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4, textTransform: 'uppercase' }}>{label}</div>
+                                {data?.overall != null ? (
+                                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', fontWeight: 300, color: sColor(data.overall, 100) }}>{data.overall}</div>
+                                ) : (
+                                  <div style={{ fontSize: '0.72rem', color: '#d97706', fontStyle: 'italic' }}>{status === 'failed' ? 'Failed' : 'Unavailable'}</div>
+                                )}
+                                {data?.requested_model && <div style={{ fontSize: '0.55rem', color: 'var(--text-mid)', marginTop: 2 }}>{data.requested_model}</div>}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* CE dimensions */}
+                        {(() => {
+                          const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                          if (!ce?.dimensions) return null;
+                          return <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={ce.dimensions} max={100} /></div>;
+                        })()}
+
+                        {/* PE */}
+                        {(() => {
+                          const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
+                          if (!pe?.dimensions) return null;
+                          return (
+                            <div style={{ marginTop: 12 }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{pe.overall != null ? ` — ${pe.overall}/10` : ''}</div>
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={pe.dimensions} max={10} /></div>
+                              {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{pe.observations}</p>}
+                            </div>
+                          );
+                        })()}
+
+                        {/* SE */}
+                        {(() => {
+                          const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
+                          if (!se?.dimensions) return null;
+                          return (
+                            <div style={{ marginTop: 12 }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{se.overall != null ? ` — ${se.overall}/10` : ''}</div>
+                              <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={se.dimensions} max={10} /></div>
+                              {se.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{se.observations}</p>}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Alternatives */}
+                        {(() => {
+                          const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                          if (!ce?.alternative_coaching_responses?.length) return null;
+                          return (
+                            <div style={{ marginTop: 12 }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Alternative Approaches</div>
+                              {ce.alternative_coaching_responses.map((a, i) => (
+                                <div key={i} style={{ padding: '8px 12px', background: 'var(--accent)', borderRadius: 6, fontSize: '0.78rem', lineHeight: 1.5, marginBottom: 4 }}>
+                                  {typeof a === 'string' ? a : a.suggestion || a.response || JSON.stringify(a)}
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+
+                        {grades.disagreement > 20 && (
+                          <div style={{ marginTop: 10, fontSize: '0.72rem', color: '#d97706', padding: '8px 12px', background: '#fffbeb', borderRadius: 6 }}>
+                            High grader disagreement ({Math.round(grades.disagreement)} pts)
+                          </div>
+                        )}
+                      </Collapsible>
+                    )}
+
+                    {/* COLLAPSIBLE: Transcript */}
+                    <Collapsible sectionKey="transcript" label={`Conversation Transcript${transcript.length ? ` (${transcript.length})` : ''}`}>
+                      {loadingTranscript ? (
+                        <div style={{ textAlign: 'center', padding: 16 }}><div className="loading-spinner" style={{ width: 20, height: 20 }} /></div>
+                      ) : transcript.length === 0 ? (
+                        <p style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>No transcript available.</p>
+                      ) : (
+                        <div style={{ display: 'grid', gap: 6, maxHeight: 500, overflowY: 'auto' }}>
+                          {transcript.map((msg, i) => (
+                            <div key={i} style={{
+                              padding: '10px 14px', borderRadius: 10,
+                              background: msg.role === 'assistant' || msg.role === 'coach' ? 'var(--accent)' : 'transparent',
+                              border: msg.role === 'user' ? '1px solid var(--border)' : 'none',
+                            }}>
+                              <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 3 }}>
+                                {msg.role === 'assistant' || msg.role === 'coach' ? 'Coach' : 'You'}
+                              </div>
+                              <div style={{ fontSize: '0.82rem', lineHeight: 1.6 }}>{msg.content}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Collapsible>
+
+                    {/* COLLAPSIBLE: Technical */}
+                    <Collapsible sectionKey="technical" label="Technical Details & Cost">
+                      <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8, fontSize: '0.72rem', color: 'var(--text-mid)', lineHeight: 1.8 }}>
+                        {grades?.rubric_version && <div>Rubric: v{grades.rubric_version}</div>}
+                        {grades?.session_classification && <div>Classification: {classLabel(grades.session_classification)}</div>}
+                        {grades?.rating && <div>Rating: {grades.rating}</div>}
+                        {grades?.grader_status && (
+                          <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
+                            {Object.entries(grades.grader_status).map(([g, status]) => (
+                              <span key={g} style={{ display: 'flex', alignItems: 'center', gap: 3, textTransform: 'capitalize' }}>
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: status === 'completed' ? '#059669' : '#dc2626', display: 'inline-block' }} />
+                                {g}: {status}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {['gpt', 'claude', 'gemini'].map(g => grades?.[g]?.requested_model ? <div key={g}>{g.toUpperCase()} model: {grades[g].requested_model}</div> : null)}
+                        {ctx?.provider && <div>Voice provider: {formatProvider(ctx)}</div>}
+                        {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
+                        {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
+                        {grades?.gate && grades.gate.status !== 'pass' && (
+                          <div style={{ marginTop: 6, color: grades.gate.status === 'critical_fail' ? '#dc2626' : '#d97706' }}>
+                            Gate: {grades.gate.status} {grades.gate.issues?.length ? `— ${grades.gate.issues.join(', ')}` : ''}
+                          </div>
+                        )}
+                      </div>
+                    </Collapsible>
+
+                    {s.session_helpful != null && (
+                      <div style={{ marginTop: 12, fontSize: '0.78rem', color: 'var(--text-mid)' }}>
+                        Your feedback: {s.session_helpful === true ? 'Helpful' : s.session_helpful === false ? 'Not helpful' : s.session_helpful}
                       </div>
                     )}
                   </div>

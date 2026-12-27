@@ -141,12 +141,14 @@ export default function VoiceCoaching() {
         .limit(5);
       if (commitData) setCommitments(commitData);
 
-      // Load approved operating model insights for coaching context
+      // Load ONLY approved operating model insights for coaching context
+      // Unapproved/rejected insights must NOT reach the coaching prompt
       try {
         const { data: omData, error: omErr } = await supabase
           .from('coaching_operating_model')
           .select('*')
-          .eq('user_id', user.id);
+          .eq('user_id', user.id)
+          .eq('approved', true);
         if (omData && !omErr) setOperatingModel(omData);
       } catch (e) {
         console.log('Operating model load skipped:', e.message);
