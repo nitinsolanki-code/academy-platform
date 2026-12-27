@@ -95,10 +95,28 @@ export default function CoachUnderstanding() {
       <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 8 }}>
         My Coach's Understanding
       </h1>
-      <p className="page-subtitle" style={{ marginBottom: 32, lineHeight: 1.6 }}>
+      <p className="page-subtitle" style={{ marginBottom: 16, lineHeight: 1.6 }}>
         What your coach has learned about you through conversations.
         Everything here is a working understanding — correct anything that doesn't fit.
       </p>
+
+      <div
+        onClick={() => navigate('/coaching/memory-review')}
+        style={{
+          padding: '12px 16px', marginBottom: 24, borderRadius: 8,
+          border: '1px solid var(--border)', background: 'var(--surface)',
+          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12,
+        }}
+      >
+        <span style={{ fontSize: 20 }}>◎</span>
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>Review Historical Memory</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            Reconcile coaching insights from previous sessions — retain what's real, exclude testing artifacts
+          </div>
+        </div>
+        <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>→</span>
+      </div>
 
       {/* Profile snapshot */}
       {coachingProfile && (coachingProfile.vision || coachingProfile.values?.length > 0) && (

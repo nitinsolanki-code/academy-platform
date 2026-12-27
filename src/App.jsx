@@ -43,6 +43,7 @@ import CoachingProfile from './pages/CoachingProfile';
 import VoiceCoaching from './pages/VoiceCoaching';
 import CoachingHistory from './pages/CoachingHistory';
 import CoachUnderstanding from './pages/CoachUnderstanding';
+import MemoryReview from './pages/MemoryReview';
 import ProgramPreview from './pages/ProgramPreview';
 import KnowledgeLibrary from './pages/KnowledgeLibrary';
 import CoachingLab from './pages/CoachingLab';
@@ -202,6 +203,7 @@ function AuthenticatedApp() {
       <Route path="/coaching/costs" element={<CoachingGuard><CoachingCosts /></CoachingGuard>} />
       <Route path="/coaching/program/:slug" element={<CoachingGuard><ProgramPreview /></CoachingGuard>} />
       <Route path="/coaching/understanding" element={<CoachingGuard><CoachUnderstanding /></CoachingGuard>} />
+      <Route path="/coaching/memory-review" element={<CoachingGuard><MemoryReview /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
       <Route path="/coaching/my-life" element={<CoachingGuard><MyLife /></CoachingGuard>} />
       <Route path="/coaching/my-coach" element={<CoachingGuard><MyCoach /></CoachingGuard>} />
