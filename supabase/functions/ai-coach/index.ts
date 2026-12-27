@@ -534,6 +534,9 @@ These exercises exist in your repertoire. Do not introduce them until you have u
 // API PROVIDERS
 // ═══════════════════════════════════════════════════════════════
 
+// Track actual API-reported token usage from the last call
+let lastUsage: { input_tokens?: number, output_tokens?: number, cached_tokens?: number } = {}
+
 async function callAnthropic(systemPrompt: string, messages: any[], model: string) {
   const key = Deno.env.get('ANTHROPIC_API_KEY')
   if (!key) throw new Error('Anthropic API key not configured')
@@ -563,6 +566,10 @@ async function callAnthropic(systemPrompt: string, messages: any[], model: strin
   if (!text) {
     console.error('Anthropic returned empty content. Response:', JSON.stringify(data).substring(0, 300))
     throw new Error('Anthropic returned empty response')
+  }
+  // Capture actual token usage from API response
+  if (data.usage) {
+    lastUsage = { input_tokens: data.usage.input_tokens, output_tokens: data.usage.output_tokens, cached_tokens: data.usage.cache_read_input_tokens || 0 }
   }
   return text
 }
@@ -844,9 +851,12 @@ serve(async (req) => {
       aiText = await callAnthropic(fullSystem, conversationMessages, model)
     }
 
-    // Track usage and cost
-    const promptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
-    const responseTokens = Math.ceil(aiText.length / 4)
+    // Track usage and cost — prefer actual API-reported tokens, fall back to estimates
+    const estimatedPromptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
+    const estimatedResponseTokens = Math.ceil(aiText.length / 4)
+    const promptTokens = lastUsage.input_tokens || estimatedPromptTokens
+    const responseTokens = lastUsage.output_tokens || estimatedResponseTokens
+    const isActualUsage = !!lastUsage.input_tokens
     const costPerInputToken = provider === 'openai' ? 0.000005 : provider === 'google' ? 0.00000075 : 0.000003
     const costPerOutputToken = provider === 'openai' ? 0.000015 : provider === 'google' ? 0.00000375 : 0.000015
     const estimatedCost = (promptTokens * costPerInputToken) + (responseTokens * costPerOutputToken)
@@ -864,8 +874,11 @@ serve(async (req) => {
           output_tokens: responseTokens,
           estimated_cost_usd: estimatedCost,
           call_type: 'coaching',
+          is_estimate: !isActualUsage,
+          cached_tokens: lastUsage.cached_tokens || 0,
         }),
       }).catch(() => {})
+      lastUsage = {} // Reset for next call
     }
 
     // Parse drafts from response if present (text mode)

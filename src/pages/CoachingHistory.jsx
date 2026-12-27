@@ -297,12 +297,16 @@ export default function CoachingHistory() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 2 }}>{s.focus || 'Coaching session'}</div>
-                      {s.program_slug && <div style={{ fontSize: '0.62rem', color: 'var(--text-mid)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 1 }}>{labels.program || s.program_slug.replace(/-/g, ' ')}</div>}
+                      <div style={{ display: 'flex', gap: 8, fontSize: '0.62rem', color: 'var(--text-mid)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 1 }}>
+                        {s.program_slug && <span>{labels.program || s.program_slug.replace(/-/g, ' ')}</span>}
+                        {ctx?.coach_name && <span style={{ fontWeight: 400, fontStyle: 'italic', textTransform: 'none' }}>with {ctx.coach_name}</span>}
+                      </div>
                       <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
                         <span>{formatDate(s.session_date)}</span>
                         <span>{formatTime(s.session_date)}</span>
                         {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
                         {formatProvider(ctx) && <span>{formatProvider(ctx)}</span>}
+                        {ctx?.interaction_mode && <span style={{ padding: '1px 5px', borderRadius: 3, fontSize: '0.55rem', background: 'var(--accent)', color: 'var(--text-mid)' }}>{ctx.interaction_mode === 'voice+avatar' ? '🎭 Avatar' : ctx.interaction_mode === 'voice' ? '🎙 Voice' : '💬 Text'}</span>}
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.6rem', fontWeight: 500, ...classColor(classification) }}>
                           {classLabel(classification)}
                         </span>

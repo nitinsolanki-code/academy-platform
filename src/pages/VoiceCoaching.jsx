@@ -873,6 +873,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           style: coachConfig?.coaching_style || 'adaptive',
           discovery_num: discoveryNum,
           exchanges: transcriptRef.current.length,
+          coach_name: coachConfig?.coach_name || 'Janet',
+          coach_title: coachConfig?.coach_title || 'Personal Mastery Coach',
+          interaction_mode: provider === 'elevenlabs' ? 'voice' : (provider === 'hybrid' ? 'voice+avatar' : 'text'),
+          avatar_provider: provider === 'hybrid' ? 'simli' : null,
         },
       });
     if (sessionError) console.error('Failed to save session:', JSON.stringify(sessionError));
@@ -989,12 +993,42 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           messages: [
             {
               role: 'system',
-              content: `You are a coaching session analyst. Analyze this transcript and produce a structured session report.
+              content: (() => {
+                // Detect system evaluation from transcript content
+                const tLower = transcript.toLowerCase();
+                const isEval = tLower.includes('testing') || tLower.includes('evaluate') || tLower.includes('what concepts') || 
+                  tLower.includes('system check') || tLower.includes('trying to figure') || tLower.includes('can you hear me') ||
+                  (transcriptRef.current.filter(t => t.role === 'user').length <= 3 && transcriptRef.current.every(t => (t.content || '').length < 50));
+                
+                if (isEval) {
+                  return `You are a coaching system evaluator. This session was used to test or evaluate the coaching system, not for genuine personal development.
+
+Analyze the transcript and produce a SYSTEM EVALUATION report — do NOT generate personal development insights, commitments, or behavioral experiments.
+
+Return a JSON object with these fields:
+{
+  "session_purpose": "system_evaluation",
+  "theme": "One sentence: what aspect of the coaching system was being evaluated",
+  "what_emerged": "2-3 sentences: what coaching capabilities were demonstrated during this evaluation",
+  "patterns_observed": "2-3 sentences: how the coach handled the evaluation context — did it adapt appropriately?",
+  "coaching_moments": "1-2 sentences: the strongest coaching technique demonstrated, even in the evaluation context",
+  "quality_observations": "2-3 sentences: strengths and weaknesses of the coaching system observed during this test",
+  "improvement_areas": ["list of specific improvements the coaching system could make based on this evaluation"],
+  "commitments": [],
+  "beliefs_to_examine": []
+}
+
+Do NOT suggest personal development practices, commitments, or behavioral experiments. This was a system test.
+Return valid JSON only.`;
+                }
+
+                return `You are a coaching session analyst. Analyze this transcript and produce a structured session report.
 
 Write in second person ("you"), addressing the participant directly. Be specific — quote the transcript where relevant. Keep each section concise (2-4 sentences).
 
 Return a JSON object with these fields:
 {
+  "session_purpose": "development",
   "theme": "One sentence: the central theme of this session",
   "what_emerged": "2-3 sentences: the most important thing that surfaced — what did the participant discover or reveal?",
   "patterns_observed": "2-3 sentences: any behavioral or thinking patterns the coach identified",
@@ -1005,7 +1039,8 @@ Return a JSON object with these fields:
   "beliefs_to_examine": ["list of any limiting beliefs or assumptions that surfaced, using the participant's own words"]
 }
 
-Return valid JSON only.`,
+Return valid JSON only.`;
+              })(),
             },
             { role: 'user', content: `Analyze this coaching session:\n\n${transcript}` },
           ],
@@ -1030,8 +1065,14 @@ Return valid JSON only.`,
               await supabase.from('coaching_sessions')
                 .update({
                   coaching_context: { ...ctx, report: { ...report, source: 'ai_report' } },
-                  takeaways: report.commitments || [],
-                  discovery_insight: report.what_emerged || null,
+                  // Don't contaminate personal coaching data with system evaluation content
+                  ...(report.session_purpose !== 'system_evaluation' ? {
+                    takeaways: report.commitments || [],
+                    discovery_insight: report.what_emerged || null,
+                  } : {
+                    takeaways: [],
+                    discovery_insight: null,
+                  }),
                 })
                 .eq('id', sessionId).eq('user_id', user.id);
 
