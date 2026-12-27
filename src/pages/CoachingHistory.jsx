@@ -156,15 +156,15 @@ export default function CoachingHistory() {
 
   // Program-aware section labels
   const programLabels = {
-    'personal-mastery': { insight: 'Your Discovery', action: 'Your Next Move', wisdom: 'The Wisdom Behind the Coaching' },
-    'executive-business': { insight: 'Strategic Insight', action: 'Execution Priority', wisdom: 'The Expertise Behind the Strategy' },
-    'dating-relationship': { insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
-    'spiritual-mastery': { insight: 'Your Awareness', action: 'Reflective Practice', wisdom: 'The Wisdom Behind the Teaching' },
-    'communication-influence': { insight: 'Communication Insight', action: 'Conversation Rehearsal', wisdom: 'The Expertise Behind the Coaching' },
-    'financial-entrepreneurship': { insight: 'Commercial Insight', action: 'Business Validation', wisdom: 'The Expertise Behind the Analysis' },
-    'mental-performance': { insight: 'Performance Insight', action: 'Performance Routine', wisdom: 'The Science Behind the Coaching' },
-    'health-vitality': { insight: 'Well-being Insight', action: 'Sustainable Practice', wisdom: 'The Science Behind the Guidance' },
-    'sales-deal': { insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
+    'personal-mastery': { program: 'Personal Mastery', insight: 'Your Discovery', action: 'Your Next Move', wisdom: 'The Wisdom Behind the Coaching' },
+    'executive-business': { program: 'Executive & Business', insight: 'Strategic Insight', action: 'Execution Priority', wisdom: 'The Expertise Behind the Strategy' },
+    'dating-relationship': { program: 'Dating & Relationship', insight: 'Relationship Insight', action: 'Communication Practice', wisdom: 'The Wisdom Behind the Guidance' },
+    'spiritual-mastery': { program: 'Spiritual Mastery', insight: 'Your Awareness', action: 'Reflective Practice', wisdom: 'The Wisdom Behind the Teaching' },
+    'communication-influence': { program: 'Communication & Influence', insight: 'Communication Insight', action: 'Conversation Rehearsal', wisdom: 'The Expertise Behind the Coaching' },
+    'financial-entrepreneurship': { program: 'Financial & Entrepreneurship', insight: 'Commercial Insight', action: 'Business Validation', wisdom: 'The Expertise Behind the Analysis' },
+    'mental-performance': { program: 'Mental Performance', insight: 'Performance Insight', action: 'Performance Routine', wisdom: 'The Science Behind the Coaching' },
+    'health-vitality': { program: 'Health & Vitality', insight: 'Well-being Insight', action: 'Sustainable Practice', wisdom: 'The Science Behind the Guidance' },
+    'sales-deal': { program: 'Sales & Deal', insight: 'Performance Feedback', action: 'Deal Strategy', wisdom: 'The Expertise Behind the Coaching' },
   };
   const getLabels = (slug) => programLabels[slug] || programLabels['personal-mastery'];
 
@@ -297,6 +297,7 @@ export default function CoachingHistory() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 2 }}>{s.focus || 'Coaching session'}</div>
+                      {s.program_slug && <div style={{ fontSize: '0.62rem', color: 'var(--text-mid)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 1 }}>{labels.program || s.program_slug.replace(/-/g, ' ')}</div>}
                       <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
                         <span>{formatDate(s.session_date)}</span>
                         <span>{formatTime(s.session_date)}</span>
@@ -414,11 +415,32 @@ export default function CoachingHistory() {
                         <div style={{ marginBottom: 16 }}>
                           <SectionHead>{labels.wisdom}</SectionHead>
                           <div style={{ display: 'grid', gap: 6 }}>
-                            {allMethods.slice(0, 3).map((m, i) => (
-                              <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
-                                {m}
-                              </div>
-                            ))}
+                            {allMethods.slice(0, 3).map((m, i) => {
+                              // Expert attribution lookup
+                              const ml = m.toLowerCase();
+                              const expert = ml.includes('dichotomy') || ml.includes('stoic') || ml.includes('control') ? { name: 'Epictetus', tradition: 'Stoic Philosophy' }
+                                : ml.includes('inner game') || ml.includes('nonjudgmental') || ml.includes('gallwey') ? { name: 'Timothy Gallwey', tradition: 'The Inner Game' }
+                                : ml.includes('motivational interview') || ml.includes('ambivalence') ? { name: 'Miller & Rollnick', tradition: 'Motivational Interviewing' }
+                                : ml.includes('cbt') || ml.includes('cognitive') || ml.includes('automatic thought') ? { name: 'Aaron Beck', tradition: 'Cognitive Behavioral Therapy' }
+                                : ml.includes('act') || ml.includes('acceptance') || ml.includes('defusion') ? { name: 'Steven Hayes', tradition: 'Acceptance & Commitment Therapy' }
+                                : ml.includes('solution-focused') || ml.includes('scaling') || ml.includes('miracle') ? { name: 'de Shazer & Berg', tradition: 'Solution-Focused Therapy' }
+                                : ml.includes('growth mindset') || ml.includes('dweck') ? { name: 'Carol Dweck', tradition: 'Growth Mindset Research' }
+                                : ml.includes('self-determination') || ml.includes('autonomy') || ml.includes('competence') ? { name: 'Deci & Ryan', tradition: 'Self-Determination Theory' }
+                                : ml.includes('flow') || ml.includes('csikszentmihalyi') ? { name: 'Mihaly Csikszentmihalyi', tradition: 'Flow Psychology' }
+                                : ml.includes('narrative') || ml.includes('externaliz') ? { name: 'Michael White', tradition: 'Narrative Therapy' }
+                                : ml.includes('gestalt') || ml.includes('empty chair') ? { name: 'Fritz Perls', tradition: 'Gestalt Therapy' }
+                                : null;
+                              return (
+                                <div key={i} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--accent)', fontSize: '0.82rem', lineHeight: 1.5, borderLeft: '2px solid var(--text-mid)' }}>
+                                  <div>{m}</div>
+                                  {expert && (
+                                    <div style={{ fontSize: '0.68rem', color: 'var(--text-mid)', marginTop: 4, fontStyle: 'italic' }}>
+                                      {expert.name} · {expert.tradition}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       );
@@ -547,6 +569,17 @@ export default function CoachingHistory() {
                         {ctx?.provider && <div>Voice provider: {formatProvider(ctx)}</div>}
                         {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
                         {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
+                        {!s.estimated_cost_usd && grades && (
+                          <div style={{ marginTop: 4 }}>
+                            <div style={{ fontWeight: 500, marginBottom: 2 }}>Estimated cost breakdown:</div>
+                            <div style={{ paddingLeft: 8 }}>
+                              {ctx?.provider === 'elevenlabs' && <div>Voice (ElevenLabs): ~$0.01-0.05/min</div>}
+                              {ctx?.provider === 'academy' && <div>Voice (Academy): $0.00</div>}
+                              <div>Assessment ({[grades.gpt && 'GPT', grades.claude && 'Claude', grades.gemini && 'Gemini'].filter(Boolean).join(' + ')}): ~$0.02-0.08</div>
+                              {ctx?.duration && <div>Total estimated: ~${((ctx.duration / 60 * 0.03) + 0.05).toFixed(3)}</div>}
+                            </div>
+                          </div>
+                        )}
                         {grades?.gate && grades.gate.status !== 'pass' && (
                           <div style={{ marginTop: 6, color: grades.gate.status === 'critical_fail' ? '#dc2626' : '#d97706' }}>
                             Gate: {grades.gate.status} {grades.gate.issues?.length ? `— ${grades.gate.issues.join(', ')}` : ''}
