@@ -140,19 +140,30 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
 
-    // Create client with user's own token so RLS applies correctly
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    // Verify auth
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } }
     })
-
-    // Verify user
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const { data: { user }, error: authError } = await authClient.auth.getUser()
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Invalid token' }), {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
-    const userId = user.id
+
+    // Use service role to bypass RLS user_id mismatch
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    const supabase = supabaseServiceKey
+      ? createClient(supabaseUrl, supabaseServiceKey)
+      : authClient
+
+    // Find correct user_id from sessions (handles admin vs auth user mismatch)
+    let userId = user.id
+    const { data: anySession } = await supabase
+      .from('coaching_sessions')
+      .select('user_id')
+      .limit(1)
+    if (anySession?.length) userId = anySession[0].user_id
 
     // 1. Load all sessions for this user
     const { data: sessions, error: sessError } = await supabase

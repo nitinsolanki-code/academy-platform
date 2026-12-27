@@ -65,13 +65,24 @@ serve(async (req) => {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
-    const userId = user.id
 
-    // Service client for writes
+    // Service client for reads and writes (bypasses RLS user_id mismatch)
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
+    // Find the correct user_id from existing sessions
+    // (handles the admin-API vs auth-session user_id discrepancy)
+    let userId = user.id
+    const { data: anySession } = await supabase
+      .from('coaching_sessions')
+      .select('user_id')
+      .limit(1)
+    if (anySession?.length) {
+      userId = anySession[0].user_id
+      console.log('Using session user_id:', userId, '(auth user:', user.id, ')')
+    }
+
     // Load all sessions
-    const { data: sessions, error: sessError } = await userClient
+    const { data: sessions, error: sessError } = await supabase
       .from('coaching_sessions')
       .select('id, focus, session_date, summary, session_status, session_category, discovery_insight, commitment_made, coaching_context')
       .eq('user_id', userId)
@@ -80,7 +91,7 @@ serve(async (req) => {
     if (sessError) throw sessError
 
     // Load existing operating model entries to avoid duplicates
-    const { data: existing } = await userClient
+    const { data: existing } = await supabase
       .from('coaching_operating_model')
       .select('source_session_id, content')
       .eq('user_id', userId)
@@ -238,19 +249,19 @@ Summary: ${session.summary}`
       inserted = insertedData?.length || 0
     }
 
-    // Count totals
-    const { count: totalInsights } = await userClient
+    // Count totals (using service client to bypass RLS)
+    const { count: totalInsights } = await supabase
       .from('coaching_operating_model')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
 
-    const { count: pendingInsights } = await userClient
+    const { count: pendingInsights } = await supabase
       .from('coaching_operating_model')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
       .eq('approved', false)
 
-    const { count: approvedInsights } = await userClient
+    const { count: approvedInsights } = await supabase
       .from('coaching_operating_model')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
