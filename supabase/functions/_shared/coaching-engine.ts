@@ -611,6 +611,7 @@ export interface SessionConfig {
   operatingModel?: any
   knowledgePrinciples?: any[]
   knowledgeInterventions?: any[]
+  journalEntries?: any[]
 }
 
 export function composePrompt(config: SessionConfig): string {
@@ -670,20 +671,33 @@ export function composePrompt(config: SessionConfig): string {
     if (config.profile.northStar || config.profile.north_star) ctx += `\nNorth Star: ${config.profile.northStar || config.profile.north_star}`
     if (config.profile.values?.length) ctx += `\nValues: ${Array.isArray(config.profile.values) ? config.profile.values.join(', ') : config.profile.values}`
     if (config.profile.strengths?.length) ctx += `\nStrengths: ${Array.isArray(config.profile.strengths) ? config.profile.strengths.join(', ') : config.profile.strengths}`
-    if (config.profile.growth_edges?.length) ctx += `\nGrowth edges: ${Array.isArray(config.profile.growth_edges) ? config.profile.growth_edges.join(', ') : config.profile.growth_edges}`
+    if (config.profile.purpose) ctx += `\nPurpose: ${config.profile.purpose}`
     layers.push(ctx)
   }
 
   // Operating model
   if (config.operatingModel) {
     let om = `BACKGROUND — PARTICIPANT UNDERSTANDING (reference selectively when it genuinely informs the current conversation):
-These are approved observations about the participant. Use them to deepen your understanding, not as topics to raise. Only reference a dimension when the participant's current concern connects to it naturally.`
+These are approved observations about the participant. Use them to deepen your understanding, not as topics to raise. Only reference a dimension when the participant's current concern connects to it naturally.
+
+CLASSIFICATION GUIDE — how to use each type:
+- [confirmed_fact] or [self_reported_tendency]: Established context. Reference as known.
+- [stated_aspiration]: The participant's stated goal. Support progress toward it.
+- [hypothesis]: An UNCONFIRMED pattern to investigate. Present it as a question ("I wonder if..."), not as an established fact. Look for evidence on both sides. Never treat a hypothesis as an established fact or assert it as true.
+- [confirmed_insight]: A validated discovery from coaching. Reference naturally.
+- [effective_intervention]: A technique that has worked for this participant. Consider using it again when appropriate.
+- [observed_behavior]: A pattern observed in sessions. Reference when relevant.`
     if (typeof config.operatingModel === 'string') {
       om += `\n${config.operatingModel}`
     } else if (Array.isArray(config.operatingModel)) {
       for (const entry of config.operatingModel) {
-        const cls = entry.classification_type || entry.classification || 'observation'
+        const cls = entry.classification || 'observation'
         om += `\n- ${entry.dimension}: ${entry.content} [${cls}]`
+        // For hypotheses with alternative explanations, surface them
+        if (cls === 'hypothesis' && entry.supporting_context) {
+          const altMatch = entry.supporting_context.match(/Alternative explanation:\s*(.+)/i)
+          if (altMatch) om += ` (consider also: ${altMatch[1].trim()})`
+        }
       }
     }
     layers.push(om)
@@ -713,6 +727,31 @@ These exercises exist in your repertoire. Do not introduce them until you have u
       if (i.do_not_use_when) ki += `\n  Contraindication: ${i.do_not_use_when}`
     }
     layers.push(ki)
+  }
+
+  // Journal entries — recent experiences
+  if (config.journalEntries?.length) {
+    let jl = `BACKGROUND — RECENT EXPERIENCES (the participant's own reflections from their journal):`
+    for (const entry of config.journalEntries) {
+      try {
+        const parsed = typeof entry.content === 'string' ? JSON.parse(entry.content) : entry.content
+        const event = parsed.event || parsed.experience || ''
+        const feeling = parsed.feeling || ''
+        const interpretation = parsed.interpretation || ''
+        const alternative = parsed.alternative || ''
+        if (event) {
+          jl += `\n• ${event}`
+          if (feeling) jl += ` (felt: ${feeling})`
+          if (interpretation) jl += ` — interpreted as: ${interpretation}`
+          if (alternative) jl += ` — alternative view: ${alternative}`
+        }
+      } catch {
+        if (typeof entry.content === 'string' && entry.content.length > 0) {
+          jl += `\n• ${entry.content.substring(0, 200)}`
+        }
+      }
+    }
+    layers.push(jl)
   }
 
   // Past context
@@ -762,13 +801,13 @@ export async function loadCoachingContext(
   try {
     const programs = [programSlug]
 
-    const [configResp, profileResp, omResp, commitResp, insightResp, pResp, iResp, sessResp] = await Promise.all([
+    const [configResp, profileResp, omResp, commitResp, journalResp, pResp, iResp, sessResp] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/coach_config?user_id=eq.${userId}&select=*&limit=1`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/coaching_profiles?user_id=eq.${userId}&select=vision,identity_statement,north_star,values,strengths,growth_edges&limit=1`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/coaching_operating_model?user_id=eq.${userId}&status=eq.approved&select=dimension,content,classification_type&order=updated_at.desc&limit=20`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/coaching_commitments?user_id=eq.${userId}&status=in.(active,pending)&select=action,title,content,life_area,due_date&order=created_at.desc&limit=5`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/coaching_insights?user_id=eq.${userId}&status=eq.approved&select=content,insight_type,life_area&order=created_at.desc&limit=10`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/coaching_profiles?user_id=eq.${userId}&select=vision,identity_statement,north_star,purpose,values,strengths&limit=1`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/coaching_operating_model?user_id=eq.${userId}&approved=eq.true&select=dimension,content,classification,supporting_context,program_slug&order=updated_at.desc&limit=50`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/commitments?user_id=eq.${userId}&status=in.(planned,in_progress)&select=title,description,life_area,due_date,status&order=created_at.desc&limit=5`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/journal_entries?user_id=eq.${userId}&select=content,life_area,program_slug,created_at&order=created_at.desc&limit=5`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/knowledge_principles?programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=stable_id,name,description,barrier_type,use_when,steps,do_not_use_when,reinforcement_strategy&limit=8`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/coaching_sessions?user_id=eq.${userId}&select=focus,summary,session_date,coaching_context&order=session_date.desc&limit=3`, { headers }),
     ])
@@ -778,11 +817,11 @@ export async function loadCoachingContext(
     if (omResp.ok) { context.operatingModel = await omResp.json() }
     if (commitResp.ok) { context.commitments = await commitResp.json() }
 
-    if (insightResp.ok) {
-      const insights = await insightResp.json()
-      if (insights.length > 0) {
-        context.pastContext = `APPROVED INSIGHTS FROM PREVIOUS SESSIONS:\n` +
-          insights.map((i: any) => `- [${i.insight_type || 'insight'}] ${i.content}`).join('\n')
+    // Journal entries — recent experiences for coaching context
+    if (journalResp.ok) {
+      const entries = await journalResp.json()
+      if (entries.length > 0) {
+        context.journalEntries = entries
       }
     }
 

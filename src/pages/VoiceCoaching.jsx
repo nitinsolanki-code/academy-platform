@@ -137,7 +137,7 @@ export default function VoiceCoaching() {
       // Load active commitments
       const { data: commitData } = await supabase
         .from('commitments').select('title, life_area, status')
-        .eq('user_id', user.id).eq('status', 'active')
+        .eq('user_id', user.id).in('status', ['planned', 'in_progress'])
         .limit(5);
       if (commitData) setCommitments(commitData);
 
@@ -264,6 +264,33 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     return prompt;
   };
 
+  // Get the full coaching prompt from the shared engine (server-side)
+  // This ensures voice sessions get the same intelligence as text sessions:
+  // approved memory, classification guide, knowledge library, commitments, journal
+  const getServerPrompt = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-coach', {
+        body: {
+          message: '__BUILD_PROMPT_ONLY__',
+          programSlug,
+          sessionType,
+          discoveryNum,
+          duration,
+          interactionMode: 'voice',
+        },
+      });
+      if (!error && data?.prompt) {
+        console.log('Server prompt loaded:', data.prompt.length, 'chars');
+        return data.prompt;
+      }
+      console.warn('Server prompt failed, using client fallback:', error?.message || 'no prompt returned');
+    } catch (err) {
+      console.warn('Server prompt error, using client fallback:', err.message);
+    }
+    // Fallback to the client-built prompt (profile + past context only)
+    return buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+  };
+
   const peerConnectionRef = useRef(null);
   const audioElementRef = useRef(null);
   const dataChannelRef = useRef(null);
@@ -274,17 +301,15 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     // Face-to-face mode: avatar renderer (Anam or Simli) manages the ElevenLabs connection
     // Don't start the separate ElevenLabs widget — the renderer handles everything
     if (sessionMode === 'face-to-face' && activeCoach?.avatar_id) {
-      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      // Get full coaching prompt from the shared engine (server-side)
+      // This ensures face-to-face sessions get the same intelligence as text
+      const sessionPrompt = await getServerPrompt();
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
 
-      try {
-        await supabase.functions.invoke('elevenlabs-agent', {
-          body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
-        });
-        console.log('Agent prompt updated for face-to-face');
-      } catch (err) {
-        console.warn('Failed to update agent prompt for face-to-face:', err);
-      }
+      // NOTE: Face-to-face uses AvatarRenderer which connects to ElevenLabs directly.
+      // If the agent is in Custom LLM mode, ai-coach-stream handles the prompt.
+      // The PATCH is no longer needed — per-session overrides or Custom LLM handle personalization.
+      console.log('Face-to-face: server prompt loaded,', sessionPrompt.length, 'chars (Custom LLM handles delivery)');
 
       try {
         await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -464,20 +489,23 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      // Use the published persistent agent - override prompt per session
+      // Use the published persistent agent with per-session overrides
+      // No PATCH needed — overrides are scoped to this conversation only
       const PERSISTENT_AGENT_ID = 'agent_3101majy0az7evc8dw6h2vcr497d';
-      const sessionPrompt = buildPrompt() + '\n\nYou are in a voice conversation. Keep responses concise and natural.';
+      const sessionPrompt = await getServerPrompt();
       const sessionFirstMessage = opening || "Welcome. I'm your Personal Mastery coach. Let's begin today's session. What's on your mind?";
 
-      // Update agent prompt via edge function
-      console.log('ElevenLabs: updating agent prompt, length:', sessionPrompt.length);
-      const updateResp = await supabase.functions.invoke('elevenlabs-agent', {
-        body: { systemPrompt: sessionPrompt, firstMessage: sessionFirstMessage, voiceId: coachConfig?.voice_id || '' },
-      });
-      console.log('ElevenLabs: prompt updated, connecting...');
+      console.log('ElevenLabs: using per-session override, prompt length:', sessionPrompt.length);
 
       const conv = await Conversation.startSession({
         agentId: PERSISTENT_AGENT_ID,
+        overrides: {
+          agent: {
+            prompt: { prompt: sessionPrompt },
+            firstMessage: sessionFirstMessage,
+          },
+          ...(coachConfig?.voice_id ? { tts: { voiceId: coachConfig.voice_id } } : {}),
+        },
         onConnect: (props) => {
           console.log('ElevenLabs CONNECTED', props?.conversationId || '');
           if (props?.conversationId) conversationIdRef.current = props.conversationId;
