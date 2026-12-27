@@ -4,15 +4,30 @@ import Layout from '../components/Layout';
 import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
+const PROGRAM_LABELS = {
+  'personal-mastery': 'Personal Mastery',
+  'executive-business': 'Executive & Business',
+  'dating-relationships': 'Dating & Relationships',
+  'spiritual-mastery': 'Spiritual Mastery',
+  'communication-influence': 'Communication & Influence',
+  'financial-entrepreneurship': 'Financial & Entrepreneurship',
+  'mental-performance': 'Mental Performance',
+  'health-vitality': 'Health & Vitality',
+  'sales-deals': 'Sales & Deals',
+};
+
 export default function MyLife() {
   const navigate = useNavigate();
-  const { profile, user } = useUser();
+  const { profile: userProfile, user } = useUser();
   const [loading, setLoading] = useState(true);
-  const [philosophy, setPhilosophy] = useState(null);
-  const [priorities, setPriorities] = useState([]);
-  const [patterns, setPatterns] = useState([]);
-  const [beliefCount, setBeliefCount] = useState(0);
+  const [foundation, setFoundation] = useState(null);
+  const [aspirations, setAspirations] = useState([]);
+  const [strengths, setStrengths] = useState([]);
+  const [approvedCount, setApprovedCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [excludedCount, setExcludedCount] = useState(0);
   const [commitmentCount, setCommitmentCount] = useState(0);
+  const [journalCount, setJournalCount] = useState(0);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -22,195 +37,214 @@ export default function MyLife() {
   const loadData = async () => {
     setLoading(true);
     const results = await Promise.allSettled([
-      supabase
-        .from('coaching_profiles')
-        .select('vision, identity, north_star')
-        .eq('user_id', user.id)
-        .single(),
-      supabase
-        .from('coaching_operating_model')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('approved', true),
-      supabase
-        .from('coaching_operating_model')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('approved', false)
+      supabase.from('coaching_profiles')
+        .select('vision, identity_statement, north_star, purpose, values')
+        .eq('user_id', user.id).maybeSingle(),
+      supabase.from('coaching_operating_model')
+        .select('id, dimension, content, classification, program_slug')
+        .eq('user_id', user.id).eq('approved', true)
         .neq('classification', 'rejected_hypothesis'),
-      supabase
-        .from('belief_register')
+      supabase.from('coaching_operating_model')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('status', 'active'),
-      supabase
-        .from('commitments')
+        .eq('user_id', user.id).eq('approved', false)
+        .neq('classification', 'rejected_hypothesis'),
+      supabase.from('coaching_operating_model')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('status', 'active'),
+        .eq('user_id', user.id).eq('classification', 'rejected_hypothesis'),
+      supabase.from('commitments')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id).in('status', ['planned', 'in_progress']),
+      supabase.from('journal_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id),
     ]);
 
     if (results[0].status === 'fulfilled' && results[0].value.data) {
-      setPhilosophy(results[0].value.data);
+      setFoundation(results[0].value.data);
     }
     if (results[1].status === 'fulfilled' && results[1].value.data) {
-      setPriorities(results[1].value.data);
+      const approved = results[1].value.data;
+      setApprovedCount(approved.length);
+      setAspirations(approved.filter(a => a.classification === 'stated_aspiration'));
+      setStrengths(approved.filter(a => a.dimension === 'strengths'));
     }
-    if (results[2].status === 'fulfilled' && results[2].value.data) {
-      setPatterns(results[2].value.data);
-    }
-    if (results[3].status === 'fulfilled') {
-      setBeliefCount(results[3].value.count || 0);
-    }
-    if (results[4].status === 'fulfilled') {
-      setCommitmentCount(results[4].value.count || 0);
-    }
+    if (results[2].status === 'fulfilled') setPendingCount(results[2].value.count || 0);
+    if (results[3].status === 'fulfilled') setExcludedCount(results[3].value.count || 0);
+    if (results[4].status === 'fulfilled') setCommitmentCount(results[4].value.count || 0);
+    if (results[5].status === 'fulfilled') setJournalCount(results[5].value.count || 0);
 
     setLoading(false);
   };
 
-  if (loading) {
-    return (
-      <Layout userName={profile?.display_name} backTo="/coaching" backLabel="Coaching">
-        <div className="loading"><div className="loading-spinner" /></div>
-      </Layout>
-    );
-  }
-
-  const hasData = philosophy || priorities.length > 0 || patterns.length > 0 || beliefCount > 0 || commitmentCount > 0;
+  if (loading) return (
+    <Layout userName={userProfile?.display_name} backTo="/coaching" backLabel="Coaching">
+      <div className="loading"><div className="loading-spinner" /></div>
+    </Layout>
+  );
 
   return (
-    <Layout userName={profile?.display_name} backTo="/coaching" backLabel="Coaching">
-      <h1 className="page-title" style={{ fontSize: '1.6rem', fontWeight: 300 }}>My Life</h1>
-      <p className="page-subtitle" style={{ marginBottom: 16, fontWeight: 300 }}>
-        What your coaches understand about you
-      </p>
+    <Layout userName={userProfile?.display_name} backTo="/coaching" backLabel="Coaching">
+      {/* North Star Hero */}
+      {foundation?.north_star && (
+        <div style={{ textAlign: 'center', marginBottom: 32, padding: '24px 16px' }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+            My North Star · 2027
+          </div>
+          <h1 style={{ fontFamily: 'var(--font-serif, Georgia, serif)', fontWeight: 300, fontSize: '1.5rem', lineHeight: 1.4, margin: '0 0 8px' }}>
+            {foundation.north_star.split('.')[0]}.
+          </h1>
+          <p style={{ fontSize: 14, color: 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6, maxWidth: 500, margin: '0 auto' }}>
+            {foundation.north_star.split('.').slice(1).join('.').trim()}
+          </p>
+        </div>
+      )}
 
-      {/* Links to memory management */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
-        <span onClick={() => navigate('/coaching/understanding')}
-          style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', textDecoration: 'underline' }}>
-          Coach's Understanding
-        </span>
-        <span style={{ color: 'var(--text-secondary)' }}>·</span>
-        <span onClick={() => navigate('/coaching/memory-review')}
-          style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', textDecoration: 'underline' }}>
-          Memory Review
-        </span>
+      {/* Foundation */}
+      {foundation && (foundation.vision || foundation.identity_statement) && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+            My Foundation
+          </div>
+          {foundation.vision && (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Vision</div>
+              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.vision}</div>
+            </div>
+          )}
+          {foundation.identity_statement && (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Identity</div>
+              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.identity_statement}</div>
+            </div>
+          )}
+          {foundation.purpose && (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Purpose</div>
+              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.purpose}</div>
+            </div>
+          )}
+          {foundation.values?.length > 0 && (
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 8 }}>Values</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {foundation.values.map((v, i) => (
+                  <span key={i} style={{ padding: '4px 14px', borderRadius: 20, fontSize: 13, fontWeight: 300,
+                    border: '1px solid var(--border)', color: 'var(--text)' }}>{v}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Development Objectives */}
+      {aspirations.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+            My 2027 Development Objectives
+          </div>
+          {aspirations.map((a, i) => (
+            <div key={a.id} style={{
+              padding: '12px 0',
+              borderBottom: i < aspirations.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12,
+            }}>
+              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6, flex: 1 }}>{a.content}</div>
+              {a.program_slug && PROGRAM_LABELS[a.program_slug] && (
+                <span style={{ fontSize: 11, color: 'var(--text-mid)', whiteSpace: 'nowrap', marginTop: 2 }}>
+                  {PROGRAM_LABELS[a.program_slug]}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Strengths */}
+      {strengths.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+            My Strengths
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            {strengths.map((s) => {
+              // Extract the strength name from "Potential strength: X. ..."
+              const match = s.content.match(/(?:Potential strength:|strength:)\s*([^.]+)/i);
+              const label = match ? match[1].trim() : s.content.substring(0, 30);
+              return (
+                <span key={s.id} style={{ padding: '6px 14px', borderRadius: 20, fontSize: 13, fontWeight: 400,
+                  background: '#f0fdf4', border: '1px solid #86efac', color: '#166534' }}>
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-mid)', fontWeight: 300 }}>
+            Drawn from your approved profile, including candidates to explore through coaching.
+          </div>
+        </div>
+      )}
+
+      {/* Personal Intelligence Summary */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+          My Personal Intelligence
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 24, fontWeight: 300 }}>{approvedCount}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-mid)' }}>Approved</div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 24, fontWeight: 300, color: pendingCount > 0 ? '#92400e' : 'var(--text)' }}>{pendingCount}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-mid)' }}>Pending</div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 24, fontWeight: 300 }}>{excludedCount}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-mid)' }}>Excluded</div>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gap: 1 }}>
+          <NavLink label="Coach's Understanding" subtitle="What your coaches know about you" onClick={() => navigate('/coaching/understanding')} />
+          <NavLink label="Memory Review" subtitle="Approve, correct or exclude insights" onClick={() => navigate('/coaching/memory-review')} />
+        </div>
       </div>
 
-      {!hasData ? (
-        <div className="card" style={{ textAlign: 'center', padding: '48px 32px' }}>
-          <h3 style={{ fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.2rem', marginBottom: 8 }}>
-            No data yet
-          </h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-            Start a coaching session to build your personal model.
-          </p>
-          <button className="btn-primary" onClick={() => navigate('/coaching')}
-            style={{ marginTop: 20, padding: '10px 24px', fontSize: '0.7rem' }}>
-            Begin coaching
-          </button>
+      {/* Commitments & Journal */}
+      <div className="card" style={{ marginBottom: 16, padding: 0 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', padding: '16px 20px 8px' }}>
+          My Journey
         </div>
-      ) : (
-        <>
-          {/* Personal Philosophy */}
-          {philosophy && (philosophy.vision || philosophy.identity || philosophy.north_star) && (
-            <div className="card" style={{ marginBottom: 16 }}>
-              <div className="eyebrow" style={{ marginBottom: 16 }}>Personal Philosophy</div>
-              {philosophy.vision && (
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>Vision</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 300, lineHeight: 1.6 }}>{philosophy.vision}</div>
-                </div>
-              )}
-              {philosophy.identity && (
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>Identity</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 300, lineHeight: 1.6 }}>{philosophy.identity}</div>
-                </div>
-              )}
-              {philosophy.north_star && (
-                <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 6 }}>North Star</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 300, lineHeight: 1.6 }}>{philosophy.north_star}</div>
-                </div>
-              )}
-            </div>
-          )}
+        <NavLink label="Commitments" subtitle={commitmentCount > 0 ? `${commitmentCount} active` : 'No active commitments'}
+          onClick={() => navigate('/coaching/commitments')} border />
+        <NavLink label="Experience Journal" subtitle={journalCount > 0 ? `${journalCount} entries` : 'Reflect on real-world experiences'}
+          onClick={() => navigate('/coaching/journal')} border />
+        <NavLink label="Belief Register" subtitle="Examine and test personal beliefs"
+          onClick={() => navigate('/coaching/beliefs')} />
+      </div>
 
-          {/* Development Priorities */}
-          {priorities.length > 0 && (
-            <div className="card" style={{ marginBottom: 16 }}>
-              <div className="eyebrow" style={{ marginBottom: 16 }}>Development Priorities</div>
-              {priorities.map((item, i) => (
-                <div key={item.id || i} style={{
-                  padding: '12px 0',
-                  borderBottom: i < priorities.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
-                  fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6,
-                }}>
-                  {item.insight || item.title || item.content || JSON.stringify(item)}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Patterns to Explore */}
-          {patterns.length > 0 && (
-            <div className="card" style={{ marginBottom: 16 }}>
-              <div className="eyebrow" style={{ marginBottom: 16 }}>Patterns to Explore</div>
-              {patterns.map((item, i) => (
-                <div key={item.id || i} style={{
-                  padding: '12px 0',
-                  borderBottom: i < patterns.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
-                  fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.6, color: 'var(--text-mid)',
-                }}>
-                  {item.insight || item.title || item.content || JSON.stringify(item)}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Quick Access */}
-          <div className="card" style={{ marginBottom: 16, padding: 0 }}>
-            <div className="eyebrow" style={{ padding: '16px 32px 8px' }}>Quick Access</div>
-            {[
-              { label: 'Coaching Profile', path: '/coaching/profile' },
-              { label: `Belief Register`, count: beliefCount, path: '/coaching/beliefs' },
-              { label: `Commitments`, count: commitmentCount, path: '/coaching/commitments' },
-              { label: 'Coaching Journal', path: '/coaching/journal' },
-            ].map((item, i) => (
-              <div key={i}
-                className="doc-item"
-                style={{
-                  padding: '14px 32px', cursor: 'pointer',
-                  borderBottom: i < 3 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                }}
-                onClick={() => navigate(item.path)}
-              >
-                <span className="doc-name" style={{ fontSize: '0.88rem', fontWeight: 300 }}>
-                  {item.label}
-                  {item.count !== undefined && (
-                    <span style={{ color: 'var(--text-mid)', marginLeft: 8 }}>({item.count} active)</span>
-                  )}
-                </span>
-                <span className="doc-action" style={{ color: 'var(--text-mid)' }}>&rarr;</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Stats Footer */}
-          <div style={{
-            textAlign: 'center', padding: '16px 0', fontSize: '0.78rem',
-            color: 'var(--text-mid)', fontWeight: 300, letterSpacing: '0.3px',
-          }}>
-            {priorities.length} approved insight{priorities.length !== 1 ? 's' : ''} &middot;{' '}
-            {beliefCount} active belief{beliefCount !== 1 ? 's' : ''} &middot;{' '}
-            {commitmentCount} commitment{commitmentCount !== 1 ? 's' : ''}
-          </div>
-        </>
-      )}
+      {/* Edit Foundation link */}
+      <div style={{ textAlign: 'center', padding: '8px 0 24px' }}>
+        <span onClick={() => navigate('/coaching/profile')}
+          style={{ fontSize: 12, color: 'var(--text-mid)', cursor: 'pointer', textDecoration: 'underline' }}>
+          Edit my foundation
+        </span>
+      </div>
     </Layout>
+  );
+}
+
+function NavLink({ label, subtitle, onClick, border }) {
+  return (
+    <div onClick={onClick} style={{
+      padding: '14px 20px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      borderBottom: border ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+    }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 400 }}>{label}</div>
+        {subtitle && <div style={{ fontSize: 12, color: 'var(--text-mid)', fontWeight: 300, marginTop: 2 }}>{subtitle}</div>}
+      </div>
+      <span style={{ color: 'var(--text-mid)' }}>→</span>
+    </div>
   );
 }
