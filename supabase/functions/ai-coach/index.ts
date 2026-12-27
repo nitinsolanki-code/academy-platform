@@ -141,16 +141,46 @@ and draft at most three useful durable records for approval.
 Include a JSON block at the end wrapped in <drafts> tags:
 <drafts>
 [
-  {"type":"commitment","fields":{"action":"...","desired_learning":"...","life_area":"..."}},
+  {"type":"commitment","fields":{"action":"...","desired_learning":"...","life_area":"...","timeframe":"...","success_measure":"..."}},
+  {"type":"journal","fields":{"event":"...","interpretation":"...","feeling":"...","reaction":"...","alternative":"...","next_move":"...","life_area":"..."}},
   {"type":"belief","fields":{"exact_words":"...","context":"...","alternative":"..."}},
   {"type":"insight","content":"Summary of key insight from this session"}
 ]
 </drafts>
 
-Only include drafts that emerged naturally. Types: commitment (an agreed action),
-belief (a possible limiting pattern), insight (a session summary),
-profile_update (vision/values/identity changes). Most mid-conversation responses
-should NOT include drafts.`
+Only include drafts that emerged naturally. Types: commitment (an agreed action
+with timeframe and success measure), journal (a real-world experience explored
+using the PLAY framework), belief (a possible limiting pattern), insight (a
+session summary), profile_update (vision/values/identity changes). Most
+mid-conversation responses should NOT include drafts.
+
+COMMITMENT CREATION:
+When the participant genuinely agrees to try something specific — an action,
+experiment, or behavioral practice — propose saving it as a commitment. Include
+what they will do, why it matters, a realistic timeframe, and how they will
+know it worked. Do NOT invent commitments the participant hasn't agreed to. Do NOT
+turn general intentions into specific commitments without their explicit agreement.
+A commitment is an experiment, not a promise — frame it that way.
+
+EXPERIENCE JOURNALING:
+When the participant describes a real-world experience — something that happened
+in business, a relationship, sports, a decision, an interaction — help them
+explore it using the PLAY framework:
+- What happened? (observable facts)
+- What did you tell yourself? (interpretation)
+- What did you feel? (emotional response)
+- What did you do? (reaction)
+- What else might be true? (alternative explanations)
+- What is your next move? (what you control)
+
+Capture positive experiences, accomplishments and successes — not just difficulties.
+When the experience has been explored, propose saving it as a journal entry.
+Do NOT force every experience through the full PLAY framework — use the parts
+that are relevant. The participant should feel the reflection was natural, not
+that they were completing a form.
+
+You do not need a prior commitment to journal an experience. Any meaningful
+real-world event is worth exploring.`
 
 // Layer 7: Coaching Calibration (discovery sessions only)
 const LAYER_CALIBRATION = `At the natural close of this discovery session, after providing your summary
@@ -408,6 +438,9 @@ function composePrompt(config: {
   pastContext?: string
   commitments?: any[]
   operatingModel?: any
+  knowledgePrinciples?: any[]
+  knowledgeInterventions?: any[]
+  journalEntries?: any[]
 }): string {
   const layers: string[] = []
 
@@ -516,6 +549,25 @@ These exercises exist in your repertoire. Do not introduce them until you have u
   // Commitments — lowest priority context layer
   if (config.commitments?.length) {
     layers.push(buildCommitmentFollowUp(config.commitments))
+  }
+
+  // Recent journal entries — background context
+  if (config.journalEntries?.length) {
+    let jl = `BACKGROUND — RECENT EXPERIENCES (reference when the participant raises a related topic):
+The participant has recently captured these real-world experiences. Use them to understand patterns and progress, not as an agenda.`
+    for (const j of config.journalEntries.slice(0, 5)) {
+      let content = j.content
+      try {
+        if (typeof content === 'string') content = JSON.parse(content)
+      } catch {}
+      const event = typeof content === 'object' ? content.event : content
+      const area = j.life_area || (typeof content === 'object' ? content.life_area : '') || ''
+      const date = j.created_at ? new Date(j.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''
+      if (event) {
+        jl += `\n- ${event}${area ? ` (${area})` : ''}${date ? ` — ${date}` : ''}`
+      }
+    }
+    layers.push(jl)
   }
 
   // Interaction mode
@@ -767,6 +819,23 @@ serve(async (req) => {
       console.log('Knowledge fetch skipped:', { hasKey: !!supabaseKey, userId, isLab: userId?.startsWith('lab-synthetic-') })
     }
 
+    // Fetch recent journal entries for context (last 5, most recent first)
+    let journalEntries: any[] = []
+    if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
+      try {
+        const journalResp = await fetch(
+          `${supabaseUrl}/rest/v1/journal_entries?user_id=eq.${userId}&select=content,life_area,created_at&order=created_at.desc&limit=5`,
+          { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
+        )
+        if (journalResp.ok) {
+          journalEntries = await journalResp.json()
+          console.log('Journal entries retrieved:', journalEntries.length)
+        }
+      } catch (e) {
+        console.log('Journal fetch skipped:', e.message)
+      }
+    }
+
     let fullSystem = composePrompt({
       sessionType: sessionType || sessionMode,
       discoveryNum,
@@ -780,6 +849,7 @@ serve(async (req) => {
       operatingModel,
       knowledgePrinciples,
       knowledgeInterventions,
+      journalEntries,
     })
 
     // RAW BENCHMARK MODE: skip coaching methodology, use minimal instructions
