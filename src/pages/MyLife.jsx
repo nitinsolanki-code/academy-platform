@@ -31,12 +31,13 @@ export default function MyLife() {
         .from('coaching_operating_model')
         .select('*')
         .eq('user_id', user.id)
-        .eq('status', 'approved'),
+        .eq('approved', true),
       supabase
         .from('coaching_operating_model')
         .select('*')
         .eq('user_id', user.id)
-        .eq('status', 'hypothesis'),
+        .eq('approved', false)
+        .neq('classification', 'rejected_hypothesis'),
       supabase
         .from('belief_register')
         .select('id', { count: 'exact', head: true })
@@ -81,9 +82,22 @@ export default function MyLife() {
   return (
     <Layout userName={profile?.display_name} backTo="/coaching" backLabel="Coaching">
       <h1 className="page-title" style={{ fontSize: '1.6rem', fontWeight: 300 }}>My Life</h1>
-      <p className="page-subtitle" style={{ marginBottom: 32, fontWeight: 300 }}>
+      <p className="page-subtitle" style={{ marginBottom: 16, fontWeight: 300 }}>
         What your coaches understand about you
       </p>
+
+      {/* Links to memory management */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
+        <span onClick={() => navigate('/coaching/understanding')}
+          style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', textDecoration: 'underline' }}>
+          Coach's Understanding
+        </span>
+        <span style={{ color: 'var(--text-secondary)' }}>·</span>
+        <span onClick={() => navigate('/coaching/memory-review')}
+          style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', textDecoration: 'underline' }}>
+          Memory Review
+        </span>
+      </div>
 
       {!hasData ? (
         <div className="card" style={{ textAlign: 'center', padding: '48px 32px' }}>

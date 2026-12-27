@@ -341,6 +341,7 @@ export default function CoachingToday() {
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [pendingDuration, setPendingDuration] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
+  const [pendingInsights, setPendingInsights] = useState(0);
 
   useEffect(() => {
     const load = async () => {
@@ -348,6 +349,15 @@ export default function CoachingToday() {
       if (!user) return;
       const recommendation = await getRecommendation(user.id);
       setRec(recommendation);
+
+      // Check for pending memory insights awaiting review (exclude rejected)
+      const { count: pending } = await supabase
+        .from('coaching_operating_model')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('approved', false)
+        .neq('classification', 'rejected_hypothesis');
+      setPendingInsights(pending || 0);
 
       // Load active coach from DB
       const { data: activeProgram } = await supabase
@@ -434,6 +444,36 @@ export default function CoachingToday() {
       }}>
         {greeting}, <em>{firstName}.</em>
       </h1>
+
+      {/* Pending insights banner */}
+      {pendingInsights > 0 && (
+        <div
+          onClick={() => navigate('/coaching/memory-review')}
+          style={{
+            padding: '14px 16px', marginBottom: 24, borderRadius: 8,
+            background: 'linear-gradient(135deg, #f8f6f3 0%, #f0ede8 100%)',
+            border: '1px solid var(--border)',
+            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14,
+          }}
+        >
+          <div style={{
+            width: 36, height: 36, borderRadius: '50%', display: 'flex',
+            alignItems: 'center', justifyContent: 'center',
+            background: '#1a1c1e', color: 'white', fontSize: 14, fontWeight: 600,
+          }}>
+            {pendingInsights}
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 2 }}>
+              Your coach is getting to know you
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              {pendingInsights} insight{pendingInsights !== 1 ? 's' : ''} awaiting your review — retain what's accurate, exclude what came from testing
+            </div>
+          </div>
+          <span style={{ color: 'var(--text-secondary)', fontSize: 18 }}>→</span>
+        </div>
+      )}
 
       {/* Quick stats */}
       {stats.totalSessions > 0 && (

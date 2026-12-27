@@ -34,11 +34,12 @@ export default function CoachUnderstanding() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Load operating model dimensions
+      // Load operating model dimensions (exclude rejected)
       const { data: dims } = await supabase
         .from('coaching_operating_model')
         .select('*')
         .eq('user_id', user.id)
+        .neq('classification', 'rejected_hypothesis')
         .order('dimension');
       setDimensions(dims || []);
 
@@ -73,7 +74,9 @@ export default function CoachUnderstanding() {
   };
 
   const rejectInsight = async (id) => {
-    await supabase.from('coaching_operating_model').delete().eq('id', id);
+    await supabase.from('coaching_operating_model')
+      .update({ classification: 'rejected_hypothesis', approved: false })
+      .eq('id', id);
     setDimensions(prev => prev.filter(d => d.id !== id));
   };
 
@@ -95,10 +98,28 @@ export default function CoachUnderstanding() {
       <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 8 }}>
         My Coach's Understanding
       </h1>
-      <p className="page-subtitle" style={{ marginBottom: 32, lineHeight: 1.6 }}>
+      <p className="page-subtitle" style={{ marginBottom: 16, lineHeight: 1.6 }}>
         What your coach has learned about you through conversations.
         Everything here is a working understanding — correct anything that doesn't fit.
       </p>
+
+      <div
+        onClick={() => navigate('/coaching/memory-review')}
+        style={{
+          padding: '12px 16px', marginBottom: 24, borderRadius: 8,
+          border: '1px solid var(--border)', background: 'var(--surface)',
+          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12,
+        }}
+      >
+        <span style={{ fontSize: 20 }}>◎</span>
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>Review Historical Memory</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            Reconcile coaching insights from previous sessions — retain what's real, exclude testing artifacts
+          </div>
+        </div>
+        <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>→</span>
+      </div>
 
       {/* Profile snapshot */}
       {coachingProfile && (coachingProfile.vision || coachingProfile.values?.length > 0) && (
@@ -144,7 +165,7 @@ export default function CoachUnderstanding() {
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
             textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
-            What the coach has observed
+            Your Coach's Understanding
           </div>
           <div style={{ display: 'grid', gap: 12 }}>
             {Object.entries(grouped).sort(([a], [b]) => {
@@ -158,7 +179,7 @@ export default function CoachUnderstanding() {
                   {dimension.replace(/_/g, ' ')}
                 </div>
                 {items.map((item, i) => {
-                  const typeInfo = TYPE_LABELS[item.classification_type] || TYPE_LABELS.hypothesis;
+                  const typeInfo = TYPE_LABELS[item.classification] || TYPE_LABELS.hypothesis;
                   return (
                     <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
                       <span style={{
@@ -171,6 +192,12 @@ export default function CoachUnderstanding() {
                       <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text)', flex: 1 }}>
                         {item.content || item.observation}
                       </span>
+                      {item.approved && (
+                        <span style={{ fontSize: '0.6rem', padding: '2px 6px', borderRadius: 4,
+                          background: '#dcfce7', color: '#166534', fontWeight: 500, whiteSpace: 'nowrap', marginTop: 2 }}>
+                          Approved
+                        </span>
+                      )}
                       {!item.approved && (
                         <span style={{ display: 'flex', gap: 4, marginLeft: 8, flexShrink: 0 }}>
                           <button onClick={() => approveInsight(item.id)}

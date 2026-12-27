@@ -534,9 +534,6 @@ These exercises exist in your repertoire. Do not introduce them until you have u
 // API PROVIDERS
 // ═══════════════════════════════════════════════════════════════
 
-// Track actual API-reported token usage from the last call
-let lastUsage: { input_tokens?: number, output_tokens?: number, cached_tokens?: number } = {}
-
 async function callAnthropic(systemPrompt: string, messages: any[], model: string) {
   const key = Deno.env.get('ANTHROPIC_API_KEY')
   if (!key) throw new Error('Anthropic API key not configured')
@@ -550,28 +547,15 @@ async function callAnthropic(systemPrompt: string, messages: any[], model: strin
     },
     body: JSON.stringify({
       model: model || 'claude-sonnet-4-6',
-      max_tokens: 4096,
+      max_tokens: 1024,
       system: systemPrompt,
       messages,
     }),
   })
 
   const data = await response.json()
-  if (!response.ok || data.error) {
-    const errMsg = data.error?.message || `Anthropic API ${response.status}: ${JSON.stringify(data).substring(0, 200)}`
-    console.error('Anthropic API error:', errMsg, 'model:', model)
-    throw new Error(errMsg)
-  }
-  const text = data.content?.[0]?.text
-  if (!text) {
-    console.error('Anthropic returned empty content. Response:', JSON.stringify(data).substring(0, 300))
-    throw new Error('Anthropic returned empty response')
-  }
-  // Capture actual token usage from API response
-  if (data.usage) {
-    lastUsage = { input_tokens: data.usage.input_tokens, output_tokens: data.usage.output_tokens, cached_tokens: data.usage.cache_read_input_tokens || 0 }
-  }
-  return text
+  if (data.error) throw new Error(data.error.message || 'Anthropic API error')
+  return data.content?.[0]?.text || "I'm here. Tell me more."
 }
 
 async function callOpenAI(systemPrompt: string, messages: any[], model: string) {
@@ -591,7 +575,7 @@ async function callOpenAI(systemPrompt: string, messages: any[], model: string) 
     },
     body: JSON.stringify({
       model: model || 'gpt-5.5',
-      max_completion_tokens: 4096,
+      max_completion_tokens: 1024,
       messages: openaiMessages,
     }),
   })
@@ -623,7 +607,7 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
     body: JSON.stringify({
       system_instruction: { parts: [{ text: systemPrompt }] },
       contents: geminiMessages,
-      generationConfig: { maxOutputTokens: 4096, temperature: 0.7 },
+      generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
     }),
   })
 
@@ -641,7 +625,7 @@ async function callGemini(systemPrompt: string, messages: any[], model: string) 
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: geminiMessages,
-          generationConfig: { maxOutputTokens: 4096, temperature: 0.7 },
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
         }),
       }
     )
@@ -702,6 +686,7 @@ serve(async (req) => {
       pastContext,
       commitments,
       operatingModel,
+      programSlug,
     } = await req.json()
 
     const clientSystem = messages.find((m: any) => m.role === 'system')?.content || ''
@@ -720,10 +705,16 @@ serve(async (req) => {
     if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
       try {
         // Determine which programs are relevant based on session context
-        const programs = sessionType === 'discovery' ? ['personal-mastery'] :
-          sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'executive-business', 'dating-mastery'] :
-          sessionMode === 'business' || (profile?.program === 'executive-business') ? ['executive-business', 'business-mastery', 'personal-mastery'] :
-          ['personal-mastery']
+        // Primary program comes from the frontend's programSlug parameter
+        const primaryProgram = programSlug || 'personal-mastery'
+        // Always include personal-mastery as foundation; add related programs for cross-pollination
+        const programSet = new Set([primaryProgram, 'personal-mastery'])
+        // For situational sessions, include broader cross-program knowledge
+        if (sessionMode === 'situational') {
+          programSet.add('executive-business')
+          programSet.add('communication-influence')
+        }
+        const programs = Array.from(programSet)
 
         const principlesUrl = `${supabaseUrl}/rest/v1/knowledge_principles?status=in.(approved,proposed)&programs=ov.{${programs.join(',')}}&select=stable_id,principle,use_when,coaching_question,tags,limitations&limit=12`
         console.log('Knowledge fetch URL:', principlesUrl)
@@ -851,12 +842,9 @@ serve(async (req) => {
       aiText = await callAnthropic(fullSystem, conversationMessages, model)
     }
 
-    // Track usage and cost — prefer actual API-reported tokens, fall back to estimates
-    const estimatedPromptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
-    const estimatedResponseTokens = Math.ceil(aiText.length / 4)
-    const promptTokens = lastUsage.input_tokens || estimatedPromptTokens
-    const responseTokens = lastUsage.output_tokens || estimatedResponseTokens
-    const isActualUsage = !!lastUsage.input_tokens
+    // Track usage and cost
+    const promptTokens = Math.ceil(fullSystem.length / 4) + conversationMessages.reduce((s: number, m: any) => s + Math.ceil((m.content?.length || 0) / 4), 0)
+    const responseTokens = Math.ceil(aiText.length / 4)
     const costPerInputToken = provider === 'openai' ? 0.000005 : provider === 'google' ? 0.00000075 : 0.000003
     const costPerOutputToken = provider === 'openai' ? 0.000015 : provider === 'google' ? 0.00000375 : 0.000015
     const estimatedCost = (promptTokens * costPerInputToken) + (responseTokens * costPerOutputToken)
@@ -874,11 +862,8 @@ serve(async (req) => {
           output_tokens: responseTokens,
           estimated_cost_usd: estimatedCost,
           call_type: 'coaching',
-          is_estimate: !isActualUsage,
-          cached_tokens: lastUsage.cached_tokens || 0,
         }),
       }).catch(() => {})
-      lastUsage = {} // Reset for next call
     }
 
     // Parse drafts from response if present (text mode)
@@ -902,9 +887,7 @@ serve(async (req) => {
         _debug: {
           principles_retrieved: knowledgePrinciples.map((p: any) => ({ id: p.stable_id, principle: p.principle?.substring(0, 80), tags: p.tags })),
           interventions_retrieved: knowledgeInterventions.map((iv: any) => ({ id: iv.stable_id, name: iv.name, barrier: iv.barrier_type })),
-          programs_queried: sessionType === 'discovery' ? ['personal-mastery'] :
-            sessionMode === 'situational' ? ['personal-mastery', 'business-mastery', 'executive-business', 'dating-mastery'] :
-            ['personal-mastery'],
+          programs_queried: programs || [programSlug || 'personal-mastery'],
           prompt_chars: fullSystem.length,
           knowledge_fetch_status: knowledgeFetchStatus,
           utility_task: false,
