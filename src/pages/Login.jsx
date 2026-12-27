@@ -122,7 +122,7 @@ export default function Login() {
           fontSize: '0.82rem', fontWeight: 300, color: 'var(--text-mid)',
           marginTop: 4, marginBottom: 20, letterSpacing: 0.3,
         }}>
-          Winter break learning, made by Dad
+          Personal development, guided by intelligence
         </p>
 
         <p style={{

@@ -329,12 +329,13 @@ export default function MemoryReview() {
 function StatCard({ label, value, color, onClick, active }) {
   return (
     <div onClick={onClick} style={{
-      padding: 12, borderRadius: 8, textAlign: 'center', cursor: 'pointer',
+      padding: '14px 12px', textAlign: 'center', cursor: 'pointer',
       border: active ? `2px solid ${color || 'var(--text)'}` : '1px solid var(--border)',
-      background: active ? (color ? `${color}08` : 'var(--surface-alt)') : 'var(--surface)',
+      background: active ? (color ? `${color}08` : 'var(--bg-card-light)') : 'transparent',
+      transition: 'all 0.2s ease',
     }}>
-      <div style={{ fontSize: 24, fontWeight: 300, color: color || 'var(--text)' }}>{value}</div>
-      <div style={{ fontSize: 12, fontWeight: 500, marginTop: 2 }}>{label}</div>
+      <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)', color: color || 'var(--text)' }}>{value}</div>
+      <div style={{ fontSize: '0.62rem', fontWeight: 500, letterSpacing: '1px', textTransform: 'uppercase', marginTop: 4, color: 'var(--text-mid)' }}>{label}</div>
     </div>
   );
 }
@@ -342,8 +343,9 @@ function StatCard({ label, value, color, onClick, active }) {
 function Btn({ label, color, onClick }) {
   return (
     <button onClick={onClick} style={{
-      padding: '4px 12px', borderRadius: 6, border: `1px solid ${color}`,
-      background: 'transparent', color, cursor: 'pointer', fontSize: 12, fontWeight: 500,
+      padding: '5px 14px', border: `1px solid ${color}`,
+      background: 'transparent', color, cursor: 'pointer', fontSize: '0.72rem', fontWeight: 500,
+      letterSpacing: '0.5px', transition: 'opacity 0.2s',
     }}>
       {label}
     </button>

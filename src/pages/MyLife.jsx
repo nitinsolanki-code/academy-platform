@@ -97,14 +97,14 @@ export default function MyLife() {
     <Layout userName={userProfile?.display_name} backTo="/coaching" backLabel="Coaching">
       {/* North Star Hero */}
       {foundation?.north_star && (
-        <div style={{ textAlign: 'center', marginBottom: 32, padding: '24px 16px' }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 12 }}>
+        <div style={{ textAlign: 'center', marginBottom: 40, padding: '32px 16px' }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>
             My North Star · 2027
           </div>
-          <h1 style={{ fontFamily: 'var(--font-serif, Georgia, serif)', fontWeight: 300, fontSize: '1.5rem', lineHeight: 1.4, margin: '0 0 8px' }}>
+          <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.6rem', lineHeight: 1.4, margin: '0 0 10px' }}>
             {foundation.north_star.split('.')[0]}.
           </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-mid)', fontWeight: 300, lineHeight: 1.6, maxWidth: 500, margin: '0 auto' }}>
+          <p style={{ fontSize: '0.88rem', color: 'var(--text-mid)', fontWeight: 300, lineHeight: 1.7, maxWidth: 480, margin: '0 auto' }}>
             {foundation.north_star.split('.').slice(1).join('.').trim()}
           </p>
         </div>
@@ -113,25 +113,25 @@ export default function MyLife() {
       {/* Foundation */}
       {foundation && (foundation.vision || foundation.identity_statement) && (
         <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>
             My Foundation
           </div>
           {foundation.vision && (
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Vision</div>
-              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.vision}</div>
+            <div style={{ marginBottom: 20, paddingLeft: 16, borderLeft: '2px solid var(--accent)' }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 500, color: 'var(--text-mid)', marginBottom: 6, letterSpacing: '0.5px' }}>Vision</div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7 }}>{foundation.vision}</div>
             </div>
           )}
           {foundation.identity_statement && (
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Identity</div>
-              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.identity_statement}</div>
+            <div style={{ marginBottom: 20, paddingLeft: 16, borderLeft: '2px solid var(--accent)' }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 500, color: 'var(--text-mid)', marginBottom: 6, letterSpacing: '0.5px' }}>Identity</div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7 }}>{foundation.identity_statement}</div>
             </div>
           )}
           {foundation.purpose && (
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-mid)', marginBottom: 4 }}>Purpose</div>
-              <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6 }}>{foundation.purpose}</div>
+            <div style={{ marginBottom: 20, paddingLeft: 16, borderLeft: '2px solid var(--accent)' }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 500, color: 'var(--text-mid)', marginBottom: 6, letterSpacing: '0.5px' }}>Purpose</div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7 }}>{foundation.purpose}</div>
             </div>
           )}
           {foundation.values?.length > 0 && (
@@ -151,27 +151,59 @@ export default function MyLife() {
       {/* Development Objectives */}
       {aspirations.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>
             My 2027 Development Objectives
           </div>
           {(() => {
             // Only show program labels when objectives span multiple programs
             const uniquePrograms = new Set(aspirations.map(a => a.program_slug).filter(Boolean));
             const showProgram = uniquePrograms.size > 1;
-            return aspirations.map((a, i) => (
-              <div key={a.id} style={{
-                padding: '12px 0',
-                borderBottom: i < aspirations.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12,
-              }}>
-                <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6, flex: 1 }}>{a.content}</div>
-                {showProgram && a.program_slug && PROGRAM_LABELS[a.program_slug] && (
-                  <span style={{ fontSize: 11, color: 'var(--text-mid)', whiteSpace: 'nowrap', marginTop: 2 }}>
-                    {PROGRAM_LABELS[a.program_slug]}
-                  </span>
-                )}
-              </div>
-            ));
+            // Detect records that look like raw coaching notes rather than personal statements
+            const isRawNote = (content) => {
+              if (!content) return false;
+              const lower = content.toLowerCase().trim();
+              // Third-person references to "the participant" are coaching artifacts
+              if (lower.startsWith('the participant')) return true;
+              // Very short fragments without a verb are likely incomplete
+              if (content.length < 25 && !content.includes(' wants') && !content.includes(' to ')) return true;
+              return false;
+            };
+            // Sort: personal statements first, raw notes last
+            const sorted = [...aspirations].sort((a, b) => {
+              const aRaw = isRawNote(a.content);
+              const bRaw = isRawNote(b.content);
+              if (aRaw && !bRaw) return 1;
+              if (!aRaw && bRaw) return -1;
+              return 0;
+            });
+            return sorted.map((a, i) => {
+              const raw = isRawNote(a.content);
+              return (
+                <div key={a.id} style={{
+                  padding: '12px 0',
+                  borderBottom: i < sorted.length - 1 ? '1px solid rgba(26, 28, 30, 0.06)' : 'none',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12,
+                  opacity: raw ? 0.55 : 1,
+                }}>
+                  <div style={{ fontSize: 14, fontWeight: 300, lineHeight: 1.6, flex: 1 }}>
+                    {a.content}
+                    {raw && (
+                      <span style={{
+                        fontSize: 10, color: 'var(--text-light)', marginLeft: 8,
+                        fontStyle: 'italic',
+                      }}>
+                        — review in Memory
+                      </span>
+                    )}
+                  </div>
+                  {showProgram && a.program_slug && PROGRAM_LABELS[a.program_slug] && (
+                    <span style={{ fontSize: 11, color: 'var(--text-mid)', whiteSpace: 'nowrap', marginTop: 2 }}>
+                      {PROGRAM_LABELS[a.program_slug]}
+                    </span>
+                  )}
+                </div>
+              );
+            });
           })()}
         </div>
       )}
@@ -179,7 +211,7 @@ export default function MyLife() {
       {/* Strengths */}
       {strengths.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>
             My Strengths
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -188,8 +220,14 @@ export default function MyLife() {
               // Formats: "Potential strength: X. ...", "strength: X", or plain text
               const match = s.content.match(/(?:Potential strength:|strength:)\s*([^.]+)/i);
               let label;
+              const isThirdPerson = s.content.toLowerCase().startsWith('the participant');
               if (match) {
                 label = match[1].trim();
+              } else if (isThirdPerson) {
+                // Extract the action/quality from "The participant [verb] ..."
+                const actionMatch = s.content.match(/The participant (?:has |demonstrates? |shows? |built |displays? )?(.+?)(?:\.|,|$)/i);
+                label = actionMatch ? actionMatch[1].trim().substring(0, 35) : s.content.substring(16, 50);
+                if (label.length > 35) label = label.substring(0, 32) + '…';
               } else {
                 // For plain text, take the first meaningful clause (up to 40 chars, break at comma or period)
                 const firstClause = s.content.split(/[.,;—]/)[0].trim();
@@ -211,7 +249,7 @@ export default function MyLife() {
 
       {/* Personal Intelligence Summary */}
       <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 16 }}>
           My Personal Intelligence
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
@@ -236,7 +274,7 @@ export default function MyLife() {
 
       {/* Commitments & Journal */}
       <div className="card" style={{ marginBottom: 16, padding: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', padding: '16px 20px 8px' }}>
+        <div className="eyebrow" style={{ padding: '16px 20px 8px' }}>
           My Journey
         </div>
         <NavLink label="Commitments" subtitle={commitmentCount > 0 ? `${commitmentCount} active` : 'No active commitments'}

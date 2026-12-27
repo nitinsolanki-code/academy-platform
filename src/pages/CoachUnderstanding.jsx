@@ -106,26 +106,27 @@ export default function CoachUnderstanding() {
       <div
         onClick={() => navigate('/coaching/memory-review')}
         style={{
-          padding: '12px 16px', marginBottom: 24, borderRadius: 8,
-          border: '1px solid var(--border)', background: 'var(--surface)',
-          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12,
+          padding: '14px 20px', marginBottom: 24,
+          border: '1px solid var(--border)',
+          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14,
+          transition: 'border-color 0.2s',
         }}
+        onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-warm)'}
+        onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
       >
-        <span style={{ fontSize: 20 }}>◎</span>
-        <div>
-          <div style={{ fontSize: 14, fontWeight: 500 }}>Review Historical Memory</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-            Reconcile coaching insights from previous sessions — retain what's real, exclude testing artifacts
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: '0.85rem', fontWeight: 400 }}>Memory Review</div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)', fontWeight: 300, marginTop: 2 }}>
+            Approve, correct or exclude what your coach has learned
           </div>
         </div>
-        <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>→</span>
+        <span style={{ color: 'var(--text-mid)', fontSize: '0.85rem' }}>→</span>
       </div>
 
       {/* Profile snapshot */}
       {coachingProfile && (coachingProfile.vision || coachingProfile.values?.length > 0) && (
         <div className="card" style={{ marginBottom: 24 }}>
-          <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 16 }}>
             Foundation
           </div>
           {coachingProfile.vision && (

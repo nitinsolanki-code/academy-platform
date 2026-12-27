@@ -440,10 +440,21 @@ export default function CoachingToday() {
       {/* Greeting */}
       <h1 style={{
         fontFamily: 'var(--font-serif)', fontWeight: 300, fontSize: '1.8rem',
-        margin: '0 0 32px', color: 'var(--text)'
+        margin: '0 0 12px', color: 'var(--text)'
       }}>
         {greeting}, <em>{firstName}.</em>
       </h1>
+
+      {/* Last session reflection — a brief thread of continuity */}
+      {rec?.continuityContext && (
+        <p style={{
+          fontSize: '0.88rem', fontWeight: 300, lineHeight: 1.7,
+          color: 'var(--text-mid)', margin: '0 0 28px', maxWidth: 540,
+          fontStyle: 'italic',
+        }}>
+          Last session: {cleanSummary(rec.continuityContext).split('.').filter(s => s.trim().length > 10).slice(0, 1).join('.')}.
+        </p>
+      )}
 
       {/* Pending insights banner */}
       {pendingInsights > 0 && (
@@ -478,42 +489,50 @@ export default function CoachingToday() {
       {/* Quick stats */}
       {stats.totalSessions > 0 && (
         <div style={{
-          display: 'flex', gap: 16, marginBottom: 24,
-          padding: '12px 0', borderBottom: '1px solid var(--border)',
+          display: 'flex', gap: 0, marginBottom: 24,
+          background: 'var(--bg-card-light)',
+          border: '1px solid var(--border)',
         }}>
-          <div style={{ flex: 1, textAlign: 'center' }}>
-            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.totalSessions}</div>
-            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>Sessions</div>
-          </div>
-          <div style={{ flex: 1, textAlign: 'center' }}>
-            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.thisWeek}</div>
-            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>This Week</div>
-          </div>
-          <div style={{ flex: 1, textAlign: 'center' }}>
-            <div style={{ fontSize: '1.4rem', fontWeight: 300, fontFamily: 'var(--font-serif)' }}>{stats.totalMinutes}</div>
-            <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>Minutes</div>
-          </div>
+          {[
+            { value: stats.totalSessions, label: 'Sessions' },
+            { value: stats.thisWeek, label: 'This Week' },
+            { value: stats.totalMinutes, label: 'Minutes' },
+          ].map((s, i) => (
+            <div key={s.label} style={{
+              flex: 1, textAlign: 'center', padding: '18px 8px',
+              borderRight: i < 2 ? '1px solid var(--border)' : 'none',
+            }}>
+              <div style={{ fontSize: '1.6rem', fontWeight: 300, fontFamily: 'var(--font-serif)', lineHeight: 1 }}>{s.value}</div>
+              <div style={{ fontSize: '0.58rem', fontWeight: 500, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginTop: 6 }}>{s.label}</div>
+            </div>
+          ))}
         </div>
       )}
 
       {/* Weekly rhythm */}
       <div style={{
-        display: 'flex', gap: 8, marginBottom: 16,
+        display: 'flex', gap: 0, marginBottom: 20,
+        border: '1px solid var(--border)',
+        overflow: 'hidden',
       }}>
         {[
           { day: 'Mon', label: 'Deep development', active: new Date().getDay() === 1 },
           { day: 'Wed', label: 'Application', active: new Date().getDay() === 3 },
           { day: 'Fri', label: 'Weekly review', active: new Date().getDay() === 5 },
-        ].map(d => (
+        ].map((d, i) => (
           <div key={d.day} style={{
-            flex: 1, textAlign: 'center', padding: '8px 4px',
-            borderRadius: 6, fontSize: '0.65rem',
-            border: d.active ? '1px solid var(--text)' : '1px solid var(--border)',
-            color: d.active ? 'var(--text)' : 'var(--text-mid)',
-            fontWeight: d.active ? 500 : 400,
+            flex: 1, textAlign: 'center', padding: '14px 8px',
+            fontSize: '0.65rem',
+            borderRight: i < 2 ? '1px solid var(--border)' : 'none',
+            background: d.active ? 'var(--text)' : 'transparent',
+            color: d.active ? 'var(--bg)' : 'var(--text-mid)',
+            transition: 'all 0.3s ease',
           }}>
-            <div style={{ fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>{d.day}</div>
-            <div>{d.label}</div>
+            <div style={{
+              fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 4,
+              fontSize: '0.6rem',
+            }}>{d.day}</div>
+            <div style={{ fontWeight: 300, fontSize: '0.68rem' }}>{d.label}</div>
           </div>
         ))}
       </div>
@@ -687,28 +706,38 @@ export default function CoachingToday() {
         </button>
       </div>
 
-      {/* Discreet records link */}
-      <div style={{ textAlign: 'center', paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)' }}>
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/my-life')}>My Life</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/understanding')}>Coach's understanding</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/knowledge')}>Knowledge</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/history')}>History</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/commitments')}>Commitments</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/journal')}>Journal</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/programs')}>Programs</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/coaching/costs')}>Costs</span>
-          {' · '}
-          <span style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')}>Settings</span>
+      {/* Navigation */}
+      <div style={{ paddingTop: 20, borderTop: '1px solid var(--border)' }}>
+        <div style={{
+          display: 'flex', flexWrap: 'wrap', gap: '0px', justifyContent: 'center',
+          fontSize: '0.7rem', color: 'var(--text-mid)', lineHeight: 2.2,
+        }}>
+          {[
+            { label: 'My Life', path: '/coaching/my-life' },
+            { label: "Coach's Understanding", path: '/coaching/understanding' },
+            { label: 'Knowledge', path: '/coaching/knowledge' },
+            { label: 'History', path: '/coaching/history' },
+            { label: 'Commitments', path: '/coaching/commitments' },
+            { label: 'Journal', path: '/coaching/journal' },
+            { label: 'Programs', path: '/coaching/programs' },
+            { label: 'Costs', path: '/coaching/costs' },
+            { label: 'Settings', path: '/settings' },
+          ].map((item, i) => (
+            <span key={item.path}>
+              <span
+                style={{ cursor: 'pointer', transition: 'color 0.2s' }}
+                onMouseEnter={e => e.target.style.color = 'var(--text)'}
+                onMouseLeave={e => e.target.style.color = 'var(--text-mid)'}
+                onClick={() => navigate(item.path)}
+              >{item.label}</span>
+              {i < 8 && <span style={{ margin: '0 8px', opacity: 0.3 }}>·</span>}
+            </span>
+          ))}
         </div>
-        <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: 8 }}>
+        <div style={{
+          fontSize: '0.62rem', color: 'var(--text-light)', marginTop: 12, textAlign: 'center',
+          letterSpacing: '0.3px', lineHeight: 1.6,
+        }}>
           Your coach is AI. You decide what to explore and what is remembered. This is not therapy.
         </div>
       </div>

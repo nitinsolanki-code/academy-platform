@@ -78,42 +78,60 @@ export default function CoachingJournal() {
           <div className="eyebrow" style={{ marginBottom: 16 }}>New incident — PLAY loop</div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">P — What happened? (facts only)</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', color: 'var(--accent-warm)', fontWeight: 400 }}>P</span>
+              <span>Pause — What happened? (facts only)</span>
+            </label>
             <textarea className="form-textarea" rows={2}
               placeholder="Describe the event without interpretation..."
               value={form.event} onChange={e => setForm(f => ({ ...f, event: e.target.value }))} />
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">L — What did I tell myself? (interpretation)</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', color: 'var(--accent-warm)', fontWeight: 400 }}>L</span>
+              <span>Look — What story did I tell myself?</span>
+            </label>
             <textarea className="form-textarea" rows={2}
-              placeholder="What story did I attach to the event?"
+              placeholder="The interpretation I attached to the event..."
               value={form.interpretation} onChange={e => setForm(f => ({ ...f, interpretation: e.target.value }))} />
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">L — What did I feel?</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ opacity: 0.3, width: 14 }}></span>
+              <span>What did I feel?</span>
+            </label>
             <textarea className="form-textarea" rows={1}
               placeholder="Frustration, fear, doubt, excitement..."
               value={form.feeling} onChange={e => setForm(f => ({ ...f, feeling: e.target.value }))} />
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">L — What did I do? (reaction)</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ opacity: 0.3, width: 14 }}></span>
+              <span>What did I actually do?</span>
+            </label>
             <textarea className="form-textarea" rows={2}
-              placeholder="How did I actually respond?"
+              placeholder="How I responded in the moment..."
               value={form.reaction} onChange={e => setForm(f => ({ ...f, reaction: e.target.value }))} />
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">L — What else might be true? (alternative)</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', color: 'var(--accent-warm)', fontWeight: 400 }}>A</span>
+              <span>Act — What else might be true?</span>
+            </label>
             <textarea className="form-textarea" rows={2}
-              placeholder="A different way to interpret this..."
+              placeholder="A different interpretation, an alternative explanation..."
               value={form.alternative} onChange={e => setForm(f => ({ ...f, alternative: e.target.value }))} />
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">A — Next move (what is in my control)</label>
+            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', color: 'var(--accent-warm)', fontWeight: 400 }}>Y</span>
+              <span>Yield — Next move (what is in my control)</span>
+            </label>
             <textarea className="form-textarea" rows={2}
               placeholder="One concrete action I can take..."
               value={form.next_move} onChange={e => setForm(f => ({ ...f, next_move: e.target.value }))} />
@@ -152,20 +170,39 @@ export default function CoachingJournal() {
         entries.map(entry => {
           const c = parseContent(entry);
           return (
-            <div key={entry.id} className="card" style={{ marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-mid)' }}>
+            <div key={entry.id} className="card" style={{ marginBottom: 12, borderLeft: '3px solid var(--accent)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-mid)', fontWeight: 300 }}>
                   {new Date(entry.created_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                 </span>
                 {c.life_area && (
-                  <span style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>
+                  <span className="eyebrow" style={{ fontSize: '0.58rem' }}>
                     {c.life_area}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 400, marginBottom: 4 }}>{c.event}</div>
-              {c.interpretation && <div style={{ fontSize: '0.82rem', color: 'var(--text-mid)', fontStyle: 'italic' }}>"{c.interpretation}"</div>}
-              {c.next_move && <div style={{ fontSize: '0.82rem', marginTop: 8, color: 'var(--text)' }}>→ {c.next_move}</div>}
+              <div style={{ fontSize: '0.92rem', fontWeight: 400, lineHeight: 1.6, marginBottom: 8 }}>{c.event}</div>
+              {c.interpretation && (
+                <div style={{ fontSize: '0.84rem', color: 'var(--text-mid)', fontStyle: 'italic', lineHeight: 1.6, marginBottom: 6, paddingLeft: 12, borderLeft: '2px solid var(--border)' }}>
+                  {c.interpretation}
+                </div>
+              )}
+              {c.feeling && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginBottom: 4 }}>
+                  Felt: {c.feeling}
+                </div>
+              )}
+              {c.alternative && (
+                <div style={{ fontSize: '0.84rem', color: 'var(--success)', marginTop: 8, lineHeight: 1.6 }}>
+                  Alternative: {c.alternative}
+                </div>
+              )}
+              {c.next_move && (
+                <div style={{ fontSize: '0.84rem', marginTop: 8, color: 'var(--text)', fontWeight: 400, display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                  <span style={{ color: 'var(--accent-warm)', fontFamily: 'var(--font-serif)', fontSize: '0.9rem' }}>→</span>
+                  {c.next_move}
+                </div>
+              )}
             </div>
           );
         })

@@ -2035,20 +2035,12 @@ Rules:
 
         {/* Coach identity */}
         {!isSessionActive && activeCoach && (
-          <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <div style={{
-              width: 80, height: 80, borderRadius: '50%', margin: '0 auto 12px',
-              background: 'linear-gradient(135deg, var(--accent) 0%, rgba(201,169,110,0.6) 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.8rem', fontFamily: 'var(--font-serif)', color: 'white', fontWeight: 300,
-            }}>
-              {(activeCoach.coach_name || 'J')[0]}
-            </div>
-            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontWeight: 400, marginBottom: 4 }}>
+          <div style={{ textAlign: 'center', marginBottom: 32 }}>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', fontWeight: 300, marginBottom: 6, color: 'var(--text)' }}>
               {activeCoach.coach_name || 'Your Coach'}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-mid)', textTransform: 'capitalize' }}>
-              {activeCoach.coach_style || 'Adaptive'} · {activeCoach.coach_intensity || 'Challenging'}
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-mid)', textTransform: 'capitalize', letterSpacing: '0.5px' }}>
+              {activeCoach.coach_style || 'Transformational'} · {activeCoach.coach_intensity || 'Challenging'}
             </div>
           </div>
         )}
@@ -2107,49 +2099,113 @@ Rules:
             />
           )
         ) : (
-          <div style={{
-            width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120, borderRadius: '50%',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            marginBottom: 40, transition: 'all 0.3s ease',
-            background: isSessionActive
-              ? isSpeaking
-                ? 'radial-gradient(circle, rgba(26,28,30,0.15) 0%, rgba(26,28,30,0.05) 70%)'
-                : 'radial-gradient(circle, rgba(74,124,89,0.15) 0%, rgba(74,124,89,0.05) 70%)'
-              : 'radial-gradient(circle, rgba(26,28,30,0.06) 0%, rgba(26,28,30,0.02) 70%)',
-            border: `2px solid ${isSpeaking ? 'var(--text)' : isSessionActive ? 'var(--success)' : 'var(--border)'}`,
-            animation: isSpeaking ? 'pulse 1.5s ease-in-out infinite' : isSessionActive ? 'pulse 2s ease-in-out infinite' : 'none',
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              {!isSessionActive && status !== 'connecting' && (
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                  Ready
-                </div>
-              )}
-              {status === 'connecting' && (
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-mid)', fontWeight: 300 }}>
-                  Connecting...
-                </div>
-              )}
-              {isSessionActive && isSpeaking && (
-                <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 400 }}>
-                  {activeCoach?.coach_name || 'Coach'} speaking
-                </div>
-              )}
-              {isSessionActive && elStatus === 'thinking' && (
-                <div style={{ fontSize: '0.85rem', color: '#d97706', fontWeight: 400 }}>
-                  Thinking...
-                </div>
-              )}
-              {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
-                <div style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 400 }}>
-                  Listening
-                </div>
-              )}
-              {isSessionActive && sessionMode === 'face-to-face' && !activeCoach?.avatar_id && (
-                <div style={{ fontSize: '0.6rem', color: 'var(--text-light)', marginTop: 6 }}>
-                  Face-to-face · Voice only
-                </div>
-              )}
+          <div style={{ position: 'relative', marginBottom: 40 }}>
+            {/* Outer ripple ring — visible when speaking */}
+            {isSessionActive && isSpeaking && (
+              <div style={{
+                position: 'absolute',
+                top: '50%', left: '50%',
+                width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120,
+                borderRadius: '50%',
+                border: '1px solid var(--accent-warm)',
+                transform: 'translate(-50%, -50%)',
+                animation: 'ripple 1.8s ease-out infinite',
+                pointerEvents: 'none',
+              }} />
+            )}
+            {/* Second ripple — offset timing */}
+            {isSessionActive && isSpeaking && (
+              <div style={{
+                position: 'absolute',
+                top: '50%', left: '50%',
+                width: isSessionActive ? 200 : 120, height: isSessionActive ? 200 : 120,
+                borderRadius: '50%',
+                border: '1px solid var(--accent-warm)',
+                transform: 'translate(-50%, -50%)',
+                animation: 'ripple 1.8s ease-out 0.6s infinite',
+                pointerEvents: 'none',
+              }} />
+            )}
+            {/* Core orb */}
+            <div style={{
+              width: isSessionActive ? 180 : 120, height: isSessionActive ? 180 : 120, borderRadius: '50%',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+              background: isSessionActive
+                ? isSpeaking
+                  ? 'radial-gradient(circle at 40% 40%, rgba(201,169,110,0.25) 0%, rgba(201,169,110,0.08) 50%, rgba(201,169,110,0.02) 100%)'
+                  : elStatus === 'thinking'
+                    ? 'radial-gradient(circle at 40% 40%, rgba(184,134,11,0.15) 0%, rgba(184,134,11,0.05) 100%)'
+                    : 'radial-gradient(circle at 40% 40%, rgba(74,124,89,0.18) 0%, rgba(74,124,89,0.05) 50%, rgba(74,124,89,0.01) 100%)'
+                : 'radial-gradient(circle at 40% 40%, rgba(212,196,176,0.15) 0%, rgba(212,196,176,0.04) 100%)',
+              border: `1.5px solid ${
+                isSpeaking ? 'rgba(201,169,110,0.5)'
+                : isSessionActive ? (elStatus === 'thinking' ? 'rgba(184,134,11,0.3)' : 'rgba(74,124,89,0.35)')
+                : 'var(--border)'
+              }`,
+              animation: isSpeaking
+                ? 'speakingPulse 1.5s ease-in-out infinite'
+                : isSessionActive
+                  ? (elStatus === 'thinking' ? 'pulse 1s ease-in-out infinite' : 'breathe 3s ease-in-out infinite')
+                  : 'none',
+              boxShadow: isSessionActive
+                ? isSpeaking
+                  ? '0 0 40px rgba(201,169,110,0.12), inset 0 0 30px rgba(201,169,110,0.06)'
+                  : '0 0 30px rgba(74,124,89,0.08), inset 0 0 20px rgba(74,124,89,0.04)'
+                : '0 0 20px rgba(212,196,176,0.06)',
+            }}>
+              <div style={{ textAlign: 'center' }}>
+                {!isSessionActive && status !== 'connecting' && (
+                  <>
+                    <div style={{
+                      fontFamily: 'var(--font-serif)', fontSize: '2rem', fontWeight: 300,
+                      color: 'var(--accent-warm)', opacity: 0.8, marginBottom: 4,
+                      animation: 'gentleFloat 4s ease-in-out infinite',
+                    }}>
+                      {(activeCoach?.coach_name || 'J')[0]}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-mid)', fontWeight: 300, letterSpacing: '1px' }}>
+                      Ready
+                    </div>
+                  </>
+                )}
+                {status === 'connecting' && (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', fontWeight: 300, letterSpacing: '0.5px' }}>
+                    Connecting…
+                  </div>
+                )}
+                {isSessionActive && isSpeaking && (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{
+                      fontFamily: 'var(--font-serif)', fontSize: '1.6rem', fontWeight: 300,
+                      color: 'var(--accent-warm)', marginBottom: 4,
+                    }}>
+                      {(activeCoach?.coach_name || 'J')[0]}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text)', fontWeight: 400, letterSpacing: '0.5px' }}>
+                      Speaking
+                    </div>
+                  </div>
+                )}
+                {isSessionActive && elStatus === 'thinking' && (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--warning)', fontWeight: 400, letterSpacing: '0.5px' }}>
+                    Thinking…
+                  </div>
+                )}
+                {isSessionActive && !isSpeaking && elStatus !== 'thinking' && (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{
+                      fontFamily: 'var(--font-serif)', fontSize: '1.6rem', fontWeight: 300,
+                      color: 'var(--success)', opacity: 0.7, marginBottom: 4,
+                    }}>
+                      {(activeCoach?.coach_name || 'J')[0]}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--success)', fontWeight: 400, letterSpacing: '0.5px' }}>
+                      Listening
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
