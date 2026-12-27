@@ -326,7 +326,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           intensity: coachConfig?.coaching_intensity || 'challenging',
           coachingStyle: coachConfig?.coaching_style || 'adaptive',
           pastContext: pastContext || null,
-          commitments: (sessionType === 'accountability' || sessionType === 'review') ? (commitments || []) : [],
+          commitments: commitments || [],
           operatingModel: operatingModel || [],
           profile: coachingProfile ? {
             vision: coachingProfile.vision,
@@ -1490,7 +1490,8 @@ Only extract genuinely new, specific insights. Skip generic observations. If not
 
 Return ONLY valid JSON with this structure:
 {
-  "commitments": [{"action": "specific action agreed", "desired_learning": "what participant aims to learn", "life_area": "area", "due_description": "when"}],
+  "commitments": [{"action": "specific action agreed", "desired_learning": "what participant aims to learn", "life_area": "area", "due_description": "when", "success_measure": "how they will know it worked"}],
+  "journal_entries": [{"event": "what happened", "interpretation": "what the participant told themselves", "feeling": "emotional response", "reaction": "what they did", "alternative": "what else might be true", "next_move": "what they will do next", "life_area": "area"}],
   "beliefs": [{"exact_words": "participant quote showing possible limiting belief", "context": "situation", "alternative": "reframe explored in session"}],
   "insights": [{"content": "key insight from session", "evidence": "supporting quote from transcript"}]
 }
@@ -1498,6 +1499,7 @@ Return ONLY valid JSON with this structure:
 Rules:
 - Extract only what actually emerged in the conversation — do not invent or extrapolate.
 - Commitments must be actions the participant explicitly agreed to.
+- Journal entries capture real-world experiences the participant described and explored. Include positive experiences and successes, not just difficulties.
 - Beliefs must use the participant's exact words.
 - Insights should capture the session's most important discoveries.
 - If nothing of a category emerged, use an empty array.
@@ -1530,6 +1532,28 @@ Rules:
                 });
               }
               console.log(`Extracted ${extracted.commitments.length} commitments for approval`);
+            }
+
+            // Save journal entries
+            if (extracted.journal_entries?.length) {
+              for (const j of extracted.journal_entries) {
+                await supabase.from('journal_entries').insert({
+                  user_id: user.id,
+                  content: JSON.stringify({
+                    event: j.event || '',
+                    interpretation: j.interpretation || '',
+                    feeling: j.feeling || '',
+                    reaction: j.reaction || '',
+                    alternative: j.alternative || '',
+                    next_move: j.next_move || '',
+                    life_area: j.life_area || 'personal',
+                  }),
+                  life_area: j.life_area || 'personal',
+                  source_session_id: sessionId,
+                  program_slug: programSlug || 'personal-mastery',
+                });
+              }
+              console.log(`Extracted ${extracted.journal_entries.length} journal entries`);
             }
 
             // Save insights as session metadata
