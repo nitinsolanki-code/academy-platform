@@ -101,21 +101,20 @@ serve(async (req) => {
     const token = authHeader.replace('Bearer ', '')
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+    // Create client with user's own token so RLS applies correctly
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } }
+    })
 
     // Verify user
-    const authResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { 'Authorization': `Bearer ${token}`, 'apikey': supabaseAnonKey }
-    })
-    if (!authResp.ok) {
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Invalid token' }), {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
-    const userData = await authResp.json()
-    const userId = userData.id
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const userId = user.id
 
     // 1. Load all sessions for this user
     const { data: sessions, error: sessError } = await supabase
