@@ -61,7 +61,7 @@ export default function CoachingHistory() {
     if (val == null) return '';
     if (typeof val === 'string') return val;
     if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-    if (Array.isArray(val)) return val.map(v => typeof v === 'string' ? v : (v?.name || v?.text || v?.content || JSON.stringify(v))).join('; ');
+    if (Array.isArray(val)) return val.map(v => typeof v === 'string' ? v : (v?.name || v?.text || v?.content || v?.moment || v?.suggestion || JSON.stringify(v))).join('; ');
     if (typeof val === 'object') return val.name || val.text || val.content || val.description || val.summary || val.moment || JSON.stringify(val);
     return String(val);
   };
