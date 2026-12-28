@@ -341,6 +341,7 @@ export default function CoachingToday() {
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [pendingDuration, setPendingDuration] = useState(null);
   const [activeCoach, setActiveCoach] = useState(null);
+  const [activeSlugState, setActiveSlugState] = useState('personal-mastery');
   const [pendingInsights, setPendingInsights] = useState(0);
 
   useEffect(() => {
@@ -356,6 +357,7 @@ export default function CoachingToday() {
         .limit(1)
         .maybeSingle();
       const activeSlug = activeProg?.slug || 'personal-mastery';
+      setActiveSlugState(activeSlug);
 
       const recommendation = await getRecommendation(user.id, activeSlug);
       // Enrich recommendation with curriculum context
@@ -439,6 +441,7 @@ export default function CoachingToday() {
       opening: rec.opening || '',
       title: rec.title || '',
       duration: duration || 'standard',
+      program: activeSlugState,
     });
     if (rec.session) params.set('discovery', rec.session);
     if (rec.commitmentId) params.set('commitmentId', rec.commitmentId);

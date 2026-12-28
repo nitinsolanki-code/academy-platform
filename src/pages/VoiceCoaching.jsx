@@ -1197,11 +1197,19 @@ Return valid JSON only.`,
   const [dualScores, setDualScores] = useState(null);
 
   const evaluateSession = async () => {
-    if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
+    if (!transcriptRef.current.length || transcriptRef.current.length < 3) {
+      console.warn('Skipping grading — transcript too short:', transcriptRef.current.length, 'exchanges');
+      return;
+    }
+
+    // Brief delay to ensure all transcript entries are captured
+    await new Promise(r => setTimeout(r, 2000));
 
     const transcript = transcriptRef.current
       .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
+
+    console.log('Starting triple grading — transcript:', transcriptRef.current.length, 'exchanges,', transcript.length, 'chars');
 
     const evalPrompt = `Academy Coaching Session Assessment v3.0.0
 
