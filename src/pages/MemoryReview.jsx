@@ -69,7 +69,7 @@ export default function MemoryReview() {
       .from('coaching_progress')
       .select('discovery_completed, discovery_sessions_done')
       .eq('user_id', user.id)
-      .eq('program_slug', 'personal-mastery')
+      .eq('program_slug', insights?.[0]?.program_slug || 'personal-mastery')
       .maybeSingle();
     setDiscoveryProgress(prog);
 

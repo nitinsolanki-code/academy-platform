@@ -5,7 +5,7 @@ import { supabase } from '../services/supabase';
 import { useUser } from '../hooks/useUser';
 
 // Deterministic recommendation engine (spec section 1.5)
-async function getRecommendation(userId) {
+async function getRecommendation(userId, programSlug = 'personal-mastery') {
   // 1. Check for unfinished session
   const { data: lastMessages } = await supabase
     .from('coaching_messages')
@@ -19,7 +19,7 @@ async function getRecommendation(userId) {
     .from('coaching_progress')
     .select('discovery_completed, discovery_sessions_done')
     .eq('user_id', userId)
-    .eq('program_slug', 'personal-mastery')
+    .eq('program_slug', programSlug)
     .maybeSingle();
 
   // 3. Check discovery completion
@@ -52,7 +52,7 @@ async function getRecommendation(userId) {
     .from('coaching_modules')
     .select('*')
     .eq('user_id', userId)
-    .eq('program_slug', 'personal-mastery')
+    .eq('program_slug', programSlug)
     .eq('week_number', Math.max(1, Math.min(12, currentWeek)))
     .maybeSingle();
 
@@ -347,13 +347,23 @@ export default function CoachingToday() {
     const load = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const recommendation = await getRecommendation(user.id);
+      // Determine active program slug — don't hardcode
+      const { data: activeProg } = await supabase
+        .from('coaching_programs')
+        .select('slug')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle();
+      const activeSlug = activeProg?.slug || 'personal-mastery';
+
+      const recommendation = await getRecommendation(user.id, activeSlug);
       // Enrich recommendation with curriculum context
       const { data: currProgress } = await supabase
         .from('coaching_progress')
         .select('current_week, discovery_completed, program_activated_at')
         .eq('user_id', user.id)
-        .eq('program_slug', 'personal-mastery')
+        .eq('program_slug', activeSlug)
         .maybeSingle();
       const currWeek = currProgress?.current_week || 1;
       const discComplete = currProgress?.discovery_completed || 0;
@@ -362,7 +372,7 @@ export default function CoachingToday() {
         .from('coaching_modules')
         .select('week_number, title, subtitle, objectives, daily_cards')
         .eq('user_id', user.id)
-        .eq('program_slug', 'personal-mastery')
+        .eq('program_slug', activeSlug)
         .eq('week_number', Math.max(1, Math.min(12, currWeek)))
         .maybeSingle();
       const dayIdx = (new Date().getDay() + 6) % 7;
@@ -403,7 +413,8 @@ export default function CoachingToday() {
       // Load coaching stats
       const { data: allSessions } = await supabase
         .from('coaching_sessions').select('id, session_date, coaching_context, session_status')
-        .eq('user_id', user.id).neq('session_status', 'test')
+        .eq('user_id', user.id)
+        .not('session_status', 'in', '("test","system","cancelled")')
         .order('session_date', { ascending: false });
       if (allSessions) {
         const now = new Date();
