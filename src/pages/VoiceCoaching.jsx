@@ -532,7 +532,14 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         onDisconnect: () => {
           console.log('ElevenLabs DISCONNECTED');
           connectingRef.current = false;
-          setIsSessionActive(false);
+          // If endSession hasn't been called yet, trigger it now
+          // This handles unexpected disconnects (network drop, agent timeout)
+          if (!endingRef.current && transcriptRef.current.length > 0) {
+            console.warn('ElevenLabs disconnected unexpectedly — triggering endSession');
+            endSession();
+          } else {
+            setIsSessionActive(false);
+          }
         },
         onError: (err) => console.error('ElevenLabs error:', err),
         onMessage: onElMessage,
@@ -996,7 +1003,7 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         },
       });
 
-      const summaryText = response.data?.response || 'Session completed.';
+      const summaryText = response.data?.response || 'Thank you for this session. Take a moment to reflect on what came up for you.';
       setSummary(summaryText);
 
       // Save summary to session record
