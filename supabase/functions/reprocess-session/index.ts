@@ -195,45 +195,44 @@ Set gate.status to "pass", "needs_review", or "critical_fail".
 
 Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dimensions":{...}},"participant_engagement":{"overall":null,"dimensions":{...}},"session_effectiveness":{"overall":null,"dimensions":{...}},"gate":{"status":"pass","issues":[]}}`
 
-      // Use Anthropic for grading (reliable, direct API call)
-      const graders = ['anthropic_1', 'anthropic_2', 'anthropic_3']
+      // Run 3 independent grading passes
+      const graderKeys = ['grader_a', 'grader_b', 'grader_c']
       const graderResults: Record<string, any> = {}
 
-      for (const graderId of graders) {
+      for (const gk of graderKeys) {
         try {
           const text = await callLLM(evalPrompt, `Evaluate this coaching session:\n\n${transcript}`)
           if (text) {
             const jsonMatch = text.match(/\{[\s\S]*\}/)
             if (jsonMatch) {
               const parsed = JSON.parse(jsonMatch[0])
-              // Compute overalls
               if (parsed.coach_excellence?.dimensions) {
                 const dims = Object.values(parsed.coach_excellence.dimensions) as any[]
-                const scores = dims.map(d => d?.score).filter(s => typeof s === 'number')
-                if (scores.length > 0) parsed.coach_excellence.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length)
+                const sc = dims.map(d => d?.score).filter(s => typeof s === 'number')
+                if (sc.length > 0) parsed.coach_excellence.overall = Math.round(sc.reduce((a: number, b: number) => a + b, 0) / sc.length)
               }
               if (parsed.participant_engagement?.dimensions) {
                 const dims = Object.values(parsed.participant_engagement.dimensions) as any[]
-                const scores = dims.map(d => d?.score).filter(s => typeof s === 'number')
-                if (scores.length > 0) parsed.participant_engagement.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10
+                const sc = dims.map(d => d?.score).filter(s => typeof s === 'number')
+                if (sc.length > 0) parsed.participant_engagement.overall = Math.round(sc.reduce((a: number, b: number) => a + b, 0) / sc.length * 10) / 10
               }
               if (parsed.session_effectiveness?.dimensions) {
                 const dims = Object.values(parsed.session_effectiveness.dimensions) as any[]
-                const scores = dims.map(d => d?.score).filter(s => typeof s === 'number')
-                if (scores.length > 0) parsed.session_effectiveness.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10
+                const sc = dims.map(d => d?.score).filter(s => typeof s === 'number')
+                if (sc.length > 0) parsed.session_effectiveness.overall = Math.round(sc.reduce((a: number, b: number) => a + b, 0) / sc.length * 10) / 10
               }
               parsed.overall = parsed.coach_excellence?.overall || null
-              parsed.grader = graderId
-              parsed.requested_model = 'claude-sonnet-4-5'
-              graderResults[graderId] = parsed
+              parsed.grader = gk
+              parsed.requested_model = 'claude-sonnet-4-6'
+              graderResults[gk] = parsed
             } else {
-              graderResults[graderId] = { failed: true, failure_reason: 'no_valid_json' }
+              graderResults[gk] = { failed: true, failure_reason: 'no_valid_json' }
             }
           } else {
-            graderResults[graderId] = { failed: true, failure_reason: 'empty_response' }
+            graderResults[gk] = { failed: true, failure_reason: 'empty_response' }
           }
         } catch (e) {
-          graderResults[graderId] = { failed: true, failure_reason: `exception: ${e.message}` }
+          graderResults[gk] = { failed: true, failure_reason: `exception: ${e.message}` }
         }
       }
 
@@ -245,9 +244,9 @@ Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dime
         reprocessed_at: new Date().toISOString(),
         ...graderResults,
         grader_status: {
-          grader_1: graderResults.anthropic_1?.failed ? 'failed' : 'completed',
-          grader_2: graderResults.anthropic_2?.failed ? 'failed' : 'completed',
-          grader_3: graderResults.anthropic_3?.failed ? 'failed' : 'completed',
+          grader_a: graderResults.grader_a?.failed ? 'failed' : 'completed',
+          grader_b: graderResults.grader_b?.failed ? 'failed' : 'completed',
+          grader_c: graderResults.grader_c?.failed ? 'failed' : 'completed',
         },
         graders_completed: successful.length,
         graders_total: 3,

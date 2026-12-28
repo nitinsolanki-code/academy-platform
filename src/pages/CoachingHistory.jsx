@@ -95,6 +95,23 @@ export default function CoachingHistory() {
     try { return typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; } catch { return null; }
   };
 
+  // Find grader results regardless of key format (gpt/claude/gemini or grader_a/grader_b/grader_c)
+  const getGraderKeys = (grades) => {
+    if (!grades) return [];
+    const standard = ['gpt', 'claude', 'gemini'].filter(k => grades[k] && typeof grades[k] === 'object');
+    if (standard.length > 0) return standard;
+    return ['grader_a', 'grader_b', 'grader_c'].filter(k => grades[k] && typeof grades[k] === 'object');
+  };
+  const getGraderLabel = (key) => {
+    const labels = { gpt: 'OpenAI', claude: 'Anthropic', gemini: 'Google', grader_a: 'Grader A', grader_b: 'Grader B', grader_c: 'Grader C' };
+    return labels[key] || key;
+  };
+  const getBestGrader = (grades) => {
+    const keys = getGraderKeys(grades);
+    for (const k of keys) { if (grades[k] && !grades[k].failed) return grades[k]; }
+    return null;
+  };
+
   const getClassification = (grades, s) => {
     if (grades?.session_classification) return grades.session_classification;
     if (s.session_category) return s.session_category;
@@ -328,7 +345,7 @@ export default function CoachingHistory() {
                     {/* THE WISDOM BEHIND THE COACHING */}
                     {grades && (() => {
                       const allMethods = [];
-                      ['gpt', 'claude', 'gemini'].forEach(g => {
+                      getGraderKeys(grades).forEach(g => {
                         const ce = grades[g]?.coach_excellence;
                         if (ce?.expert_methodologies_applied?.length) {
                           ce.expert_methodologies_applied.forEach(m => {
@@ -353,12 +370,12 @@ export default function CoachingHistory() {
                     })()}
 
                     {/* COLLAPSIBLE: Assessment */}
-                    {grades && (grades.gpt || grades.claude || grades.gemini) && (
+                    {grades && getGraderKeys(grades).length > 0 && (
                       <Collapsible sectionKey="assessment" label="Coaching Excellence Assessment">
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 12 }}>
-                          {['gpt', 'claude', 'gemini'].map(g => {
+                          {getGraderKeys(grades).map(g => {
                             const data = grades[g];
-                            const label = g === 'gpt' ? 'OpenAI' : g === 'claude' ? 'Anthropic' : 'Google';
+                            const label = getGraderLabel(g);
                             const status = grades.grader_status?.[g];
                             return (
                               <div key={g} style={{ padding: '10px 14px', background: 'var(--accent)', borderRadius: 8, textAlign: 'center' }}>
@@ -376,14 +393,14 @@ export default function CoachingHistory() {
 
                         {/* CE dimensions */}
                         {(() => {
-                          const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                          const ce = getBestGrader(grades)?.coach_excellence;
                           if (!ce?.dimensions) return null;
                           return <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={ce.dimensions} max={100} /></div>;
                         })()}
 
                         {/* PE */}
                         {(() => {
-                          const pe = grades.gpt?.participant_engagement || grades.claude?.participant_engagement || grades.gemini?.participant_engagement;
+                          const pe = getBestGrader(grades)?.participant_engagement;
                           if (!pe?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
@@ -396,7 +413,7 @@ export default function CoachingHistory() {
 
                         {/* SE */}
                         {(() => {
-                          const se = grades.gpt?.session_effectiveness || grades.claude?.session_effectiveness || grades.gemini?.session_effectiveness;
+                          const se = getBestGrader(grades)?.session_effectiveness;
                           if (!se?.dimensions) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
@@ -409,7 +426,7 @@ export default function CoachingHistory() {
 
                         {/* Alternatives */}
                         {(() => {
-                          const ce = grades.gpt?.coach_excellence || grades.claude?.coach_excellence || grades.gemini?.coach_excellence;
+                          const ce = getBestGrader(grades)?.coach_excellence;
                           if (!ce?.alternative_coaching_responses?.length) return null;
                           return (
                             <div style={{ marginTop: 12 }}>
@@ -471,7 +488,7 @@ export default function CoachingHistory() {
                             ))}
                           </div>
                         )}
-                        {['gpt', 'claude', 'gemini'].map(g => grades?.[g]?.requested_model ? <div key={g}>{g.toUpperCase()} model: {grades[g].requested_model}</div> : null)}
+                        {getGraderKeys(grades).map(g => grades?.[g]?.requested_model ? <div key={g}>{getGraderLabel(g)} model: {grades[g].requested_model}</div> : null)}
                         {ctx?.provider && <div>Voice provider: {formatProvider(ctx)}</div>}
                         {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
                         {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
