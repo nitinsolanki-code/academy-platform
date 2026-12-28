@@ -51,7 +51,7 @@ async function getRecommendation(userId, programSlug = 'personal-mastery') {
   const { data: currentModule } = await supabase
     .from('coaching_modules')
     .select('*')
-    .eq('user_id', userId)
+    .or(`user_id.is.null,user_id.eq.${userId}`)
     .eq('program_slug', programSlug)
     .eq('week_number', Math.max(1, Math.min(12, currentWeek)))
     .maybeSingle();
@@ -373,7 +373,7 @@ export default function CoachingToday() {
       const { data: currModule } = await supabase
         .from('coaching_modules')
         .select('week_number, title, subtitle, objectives, daily_cards')
-        .eq('user_id', user.id)
+        .or(`user_id.is.null,user_id.eq.${user.id}`)
         .eq('program_slug', activeSlug)
         .eq('week_number', Math.max(1, Math.min(12, currWeek)))
         .maybeSingle();

@@ -870,7 +870,7 @@ export async function loadCoachingContext(
       fetch(`${supabaseUrl}/rest/v1/knowledge_interventions?programs=ov.{${programs.join(',')}}&select=stable_id,name,description,barrier_type,use_when,steps,do_not_use_when,reinforcement_strategy&limit=8`, { headers }),
       fetch(`${supabaseUrl}/rest/v1/coaching_sessions?user_id=eq.${userId}&session_status=neq.test&select=focus,summary,session_date,coaching_context&order=session_date.desc&limit=3`, { headers }),
       // Curriculum module for current week
-      fetch(`${supabaseUrl}/rest/v1/coaching_modules?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,real_world_application,reinforcement,success_indicators,completion_criteria,source_experts&order=week_number`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/coaching_modules?or=(user_id.is.null,user_id.eq.${userId})&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,real_world_application,reinforcement,success_indicators,completion_criteria,source_experts&order=week_number`, { headers }),
       // Program progress (current week, phase)
       fetch(`${supabaseUrl}/rest/v1/coaching_progress?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=current_week,discovery_completed,program_activated_at&limit=1`, { headers }),
     ])

@@ -294,11 +294,11 @@ export default function ProgramPreview() {
       }
       setExperts(allExps);
 
-      // Load curriculum from coaching_modules table (primary source — seeded by seed-curriculum function)
+      // Load curriculum — shared (user_id IS NULL) or user-specific
       const { data: mods } = await supabase
         .from('coaching_modules')
         .select('week_number, title, subtitle, description, coaching_playbook, exercises, key_principles, source_experts')
-        .eq('user_id', user.id)
+        .or(`user_id.is.null,user_id.eq.${user.id}`)
         .eq('program_slug', slug)
         .order('week_number');
       setModules(mods || []);

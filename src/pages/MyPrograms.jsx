@@ -92,7 +92,7 @@ export default function MyPrograms() {
     const { data: curriculumSlugs } = await supabase
       .from('coaching_modules')
       .select('program_slug')
-      .eq('user_id', user.id);
+      .or(`user_id.is.null,user_id.eq.${user.id}`);
     const slugsWithCurriculum = new Set((curriculumSlugs || []).map(c => c.program_slug));
 
     const enriched = dbPrograms.map(p => {

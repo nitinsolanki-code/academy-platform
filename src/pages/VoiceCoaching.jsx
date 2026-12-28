@@ -934,8 +934,10 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
           conversation_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'elevenlabs-agent-llm'),
           prompt_model: 'claude-sonnet-5-6',
           // Session purpose and progression
-          session_purpose: sessionType, // discovery, coaching, situational, review
+          session_purpose: sessionType,
           progression_eligible: elapsedTime >= 120 && sessionType !== 'situational',
+          // ElevenLabs conversation ID for transcript recovery
+          elevenlabs_conversation_id: conversationIdRef.current || null,
           ...(serverDiagnosticsRef.current ? { retrieval: serverDiagnosticsRef.current } : {}),
         },
       });

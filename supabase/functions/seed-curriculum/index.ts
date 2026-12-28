@@ -14,18 +14,15 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Get Nitin's user ID
-    const { data: users } = await supabase.auth.admin.listUsers();
-    const nitin = users?.users?.find(u => u.email === 'nitin.k.solanki@gmail.com' || u.email === 'nitin@solanki.co');
-    if (!nitin) return new Response(JSON.stringify({ error: 'User not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    // Shared curriculum uses NULL user_id — accessible to all authorized participants
+    // This avoids the ownership problem where curriculum requires a specific user_id
+    const userId = null; // Shared Academy resource
 
-    const userId = nitin.id;
-
-    // Check current state
+    // Check current state — look for shared curriculum (user_id IS NULL)
     const { data: existing, error: checkErr } = await supabase
       .from('coaching_modules')
       .select('week_number, title')
-      .eq('user_id', userId)
+      .is('user_id', null)
       .eq('program_slug', 'personal-mastery')
       .order('week_number');
 
@@ -221,7 +218,7 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase
         .from('coaching_modules')
         .upsert({
-          user_id: userId,
+          user_id: null, // Shared Academy resource
           program_slug: 'personal-mastery',
           ...week,
         }, { onConflict: 'user_id,program_slug,week_number', ignoreDuplicates: true })
@@ -238,7 +235,7 @@ Deno.serve(async (req) => {
     const { data: final } = await supabase
       .from('coaching_modules')
       .select('week_number, title')
-      .eq('user_id', userId)
+      .is('user_id', null)
       .eq('program_slug', 'personal-mastery')
       .order('week_number');
 

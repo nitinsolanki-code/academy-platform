@@ -894,7 +894,7 @@ serve(async (req) => {
     if (supabaseKey && userId && !userId.startsWith('lab-synthetic-')) {
       try {
         const [currResp, progResp] = await Promise.all([
-          fetch(`${supabaseUrl}/rest/v1/coaching_modules?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,success_indicators,completion_criteria,source_experts&order=week_number`,
+          fetch(`${supabaseUrl}/rest/v1/coaching_modules?or=(user_id.is.null,user_id.eq.${userId})&program_slug=eq.${programSlug}&select=week_number,title,subtitle,objectives,key_principles,coaching_playbook,exercises,daily_cards,success_indicators,completion_criteria,source_experts&order=week_number`,
             { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }),
           fetch(`${supabaseUrl}/rest/v1/coaching_progress?user_id=eq.${userId}&program_slug=eq.${programSlug}&select=current_week,discovery_completed,program_activated_at&limit=1`,
             { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }),
