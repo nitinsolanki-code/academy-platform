@@ -121,9 +121,13 @@ Deno.serve(async (req) => {
       const resp = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-6.2-sol', max_tokens: 4096, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        body: JSON.stringify({ model: 'gpt-6.2-sol', max_completion_tokens: 4096, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
       })
-      if (!resp.ok) { console.error('OpenAI error:', resp.status); return null }
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '')
+        console.error('OpenAI error:', resp.status, errText.substring(0, 200))
+        return null
+      }
       const data = await resp.json()
       return data.choices?.[0]?.message?.content || null
     }
@@ -156,38 +160,67 @@ Deno.serve(async (req) => {
     const clamp = (s: number | null, min: number, max: number): number | null =>
       s === null ? null : Math.max(min, Math.min(max, s))
 
+    // Known dimension keys for each assessment type
+    const CE_DIMS = ['expert_methodology', 'depth', 'challenge', 'barrier_matching', 'personalization', 'listening', 'behavioral_experiments', 'mode_compliance', 'continuity', 'independence']
+    const PE_DIMS = ['openness', 'depth_of_reflection', 'emotional_presence', 'initiative', 'commitment_quality', 'resistance_awareness', 'application_intent', 'session_investment']
+    const SE_DIMS = ['insight_generation', 'behavioral_impact', 'therapeutic_alliance', 'progress_momentum']
+
+    // Extract dimensions from an assessment object — handles both {dimensions: {...}} and flat {dim1: score, dim2: score}
+    const extractDims = (obj: any, knownDims: string[]): Record<string, any> | null => {
+      if (!obj || typeof obj !== 'object') return null
+      // If there's a dimensions sub-object, use it
+      if (obj.dimensions && typeof obj.dimensions === 'object') return obj.dimensions
+      // Otherwise check if dimension keys are directly on the object
+      const found: Record<string, any> = {}
+      for (const dk of knownDims) {
+        if (dk in obj && extractScore(obj[dk]) !== null) found[dk] = obj[dk]
+      }
+      return Object.keys(found).length > 0 ? found : null
+    }
+
+    const normalizeDims = (dims: Record<string, any>, min: number, max: number): { normalized: Record<string, number>, scores: number[] } => {
+      const scores: number[] = []
+      const normalized: Record<string, number> = {}
+      for (const [key, val] of Object.entries(dims)) {
+        const c = clamp(extractScore(val), min, max)
+        if (c !== null) { normalized[key] = c; scores.push(c) }
+      }
+      return { normalized, scores }
+    }
+
     const normalizeGrader = (parsed: any): any => {
       // Coach Excellence — 1-100
-      if (parsed.coach_excellence?.dimensions) {
-        const dims = parsed.coach_excellence.dimensions
-        const scores: number[] = []
-        for (const [key, val] of Object.entries(dims)) {
-          const c = clamp(extractScore(val), 1, 100)
-          if (c !== null) { dims[key] = c; scores.push(c) }
-        }
+      const ceDims = extractDims(parsed.coach_excellence, CE_DIMS)
+      if (ceDims) {
+        const { normalized, scores } = normalizeDims(ceDims, 1, 100)
+        if (!parsed.coach_excellence) parsed.coach_excellence = {}
+        parsed.coach_excellence.dimensions = normalized
         if (scores.length > 0) parsed.coach_excellence.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length)
       }
       // Participant Engagement — 1-10
-      if (parsed.participant_engagement?.dimensions) {
-        const dims = parsed.participant_engagement.dimensions
-        const scores: number[] = []
-        for (const [key, val] of Object.entries(dims)) {
-          const c = clamp(extractScore(val), 1, 10)
-          if (c !== null) { dims[key] = c; scores.push(c) }
-        }
+      const peDims = extractDims(parsed.participant_engagement, PE_DIMS)
+      if (peDims) {
+        const { normalized, scores } = normalizeDims(peDims, 1, 10)
+        if (!parsed.participant_engagement) parsed.participant_engagement = {}
+        parsed.participant_engagement.dimensions = normalized
         if (scores.length > 0) parsed.participant_engagement.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10
       }
       // Session Effectiveness — 1-10
-      if (parsed.session_effectiveness?.dimensions) {
-        const dims = parsed.session_effectiveness.dimensions
-        const scores: number[] = []
-        for (const [key, val] of Object.entries(dims)) {
-          const c = clamp(extractScore(val), 1, 10)
-          if (c !== null) { dims[key] = c; scores.push(c) }
-        }
+      const seDims = extractDims(parsed.session_effectiveness, SE_DIMS)
+      if (seDims) {
+        const { normalized, scores } = normalizeDims(seDims, 1, 10)
+        if (!parsed.session_effectiveness) parsed.session_effectiveness = {}
+        parsed.session_effectiveness.dimensions = normalized
         if (scores.length > 0) parsed.session_effectiveness.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10
       }
       parsed.overall = parsed.coach_excellence?.overall || null
+      console.log('Normalized grader:', JSON.stringify({
+        ce_overall: parsed.coach_excellence?.overall,
+        pe_overall: parsed.participant_engagement?.overall,
+        se_overall: parsed.session_effectiveness?.overall,
+        ce_dim_count: parsed.coach_excellence?.dimensions ? Object.keys(parsed.coach_excellence.dimensions).length : 0,
+        pe_dim_count: parsed.participant_engagement?.dimensions ? Object.keys(parsed.participant_engagement.dimensions).length : 0,
+      }))
       return parsed
     }
 
@@ -247,13 +280,19 @@ Return ONLY valid JSON.`
             const jsonMatch = text.match(/\{[\s\S]*\}/)
             if (jsonMatch) {
               let parsed = JSON.parse(jsonMatch[0])
+              console.log(`${g.key} top-level keys:`, Object.keys(parsed).join(', '))
+              console.log(`${g.key} CE:`, parsed.coach_excellence ? `keys=${Object.keys(parsed.coach_excellence).join(',')} dims=${parsed.coach_excellence.dimensions ? Object.keys(parsed.coach_excellence.dimensions).length : 'none'}` : 'MISSING')
+              console.log(`${g.key} PE:`, parsed.participant_engagement ? `keys=${Object.keys(parsed.participant_engagement).join(',')}` : 'MISSING')
+              console.log(`${g.key} SE:`, parsed.session_effectiveness ? `keys=${Object.keys(parsed.session_effectiveness).join(',')}` : 'MISSING')
               parsed = normalizeGrader(parsed)
               parsed.grader = g.key
               parsed.requested_model = g.model
               parsed.provider = g.label
               graderResults[g.key] = parsed
               modelsUsed[g.key] = g.model
+              console.log(`${g.key} completed: overall=${parsed.overall}, pe=${parsed.participant_engagement?.overall}, se=${parsed.session_effectiveness?.overall}`)
             } else {
+              console.error(`${g.key} no JSON found in response (first 200 chars):`, text.substring(0, 200))
               graderResults[g.key] = { failed: true, failure_reason: 'no_valid_json', requested_model: g.model, provider: g.label }
             }
           } else {
