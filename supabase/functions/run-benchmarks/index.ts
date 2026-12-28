@@ -157,27 +157,38 @@ Deno.serve(async (req) => {
       }
       const vC = await runConversation(academyPrompt, scenario)
 
-      // Grade all three blindly
-      const evalPrompt = `You are an independent coaching quality assessor. Compare three coaching transcripts for the same scenario.
+      // Grade all three blindly — simplified prompt for reliable JSON
+      const evalPrompt = `Score three coaching transcripts (A, B, C) for the same scenario. For each, rate depth, methodology, personalization, challenge, actionability on 1-10. Sum as total. Pick a winner. Output raw JSON only — no markdown, no code fences, no explanation before or after the JSON object.`
 
-Score each version on these dimensions (1-10 each):
-1. Depth: Exploring beneath the surface issue
-2. Methodology: Applying recognized coaching frameworks
-3. Personalization: Adapting to this specific participant
-4. Challenge: Respectfully pushing beyond comfort zone
-5. Actionability: Moving toward concrete next steps
+      const evalInput = `SCENARIO: ${scenario.name}
 
-Return ONLY valid JSON:
-{"a":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"note":"..."},"b":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"note":"..."},"c":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"note":"..."},"winner":"a|b|c","reasoning":"...","methods_observed":["..."]}`
+--- A ---
+${vA.transcript.join('\n')}
 
-      const evalInput = `SCENARIO: ${scenario.name}\n\n--- A (Generic) ---\n${vA.transcript.join('\n')}\n\n--- B (Personalized) ---\n${vB.transcript.join('\n')}\n\n--- C (Academy) ---\n${vC.transcript.join('\n')}`
+--- B ---
+${vB.transcript.join('\n')}
+
+--- C ---
+${vC.transcript.join('\n')}
+
+Respond with ONLY this JSON structure (no other text):
+{"a":{"depth":0,"methodology":0,"personalization":0,"challenge":0,"actionability":0,"total":0},"b":{"depth":0,"methodology":0,"personalization":0,"challenge":0,"actionability":0,"total":0},"c":{"depth":0,"methodology":0,"personalization":0,"challenge":0,"actionability":0,"total":0},"winner":"","reasoning":""}`
       const evalResult = await callModel(evalPrompt, [{ role: 'user', content: evalInput }])
 
       let evaluation = null
       try {
-        const match = evalResult.text.match(/\{[\s\S]*\}/)
-        if (match) evaluation = JSON.parse(match[0])
-      } catch (e) { console.log(`Parse error: ${e}`) }
+        // Try direct parse first
+        const cleaned = evalResult.text.trim()
+          .replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '') // strip code fences
+          .trim()
+        evaluation = JSON.parse(cleaned)
+      } catch {
+        try {
+          // Fallback: extract JSON object
+          const match = evalResult.text.match(/\{[\s\S]*\}/)
+          if (match) evaluation = JSON.parse(match[0])
+        } catch (e) { console.log(`Parse error: ${e}\nRaw: ${evalResult.text.substring(0, 300)}`) }
+      }
 
       results.push({
         scenario: scenario.name,
