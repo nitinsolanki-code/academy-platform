@@ -136,18 +136,39 @@ Deno.serve(async (req) => {
 
     results.transcript_messages = finalMessages.length
 
+    // Helper: call Anthropic API directly (avoids edge-function-to-edge-function auth issues)
+    const callLLM = async (systemPrompt: string, userPrompt: string): Promise<string | null> => {
+      const anthropicKey = Deno.env.get('ANTHROPIC_API_KEY')
+      if (!anthropicKey) return null
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'x-api-key': anthropicKey,
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-5-20250514',
+          max_tokens: 4096,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userPrompt }],
+        }),
+      })
+      if (!resp.ok) {
+        console.error('Anthropic API error:', resp.status, await resp.text())
+        return null
+      }
+      const data = await resp.json()
+      return data.content?.[0]?.text || null
+    }
+
     // 2. REGENERATE SUMMARY (idempotent — overwrites existing)
     if (requestedActions.includes('regenerate_summary')) {
       try {
-        const summaryResp = await supabase.functions.invoke('ai-coach', {
-          body: {
-            messages: [
-              { role: 'system', content: 'Summarize this coaching session in 2-3 sentences. What was the key topic? What insight emerged? What action was identified? Be specific, not generic.' },
-              { role: 'user', content: `Session transcript:\n${transcript}` },
-            ],
-          },
-        })
-        const summaryText = summaryResp.data?.response
+        const summaryText = await callLLM(
+          'Summarize this coaching session in 2-3 sentences. What was the key topic? What insight emerged? What action was identified? Be specific, not generic.',
+          `Session transcript:\n${transcript}`
+        )
         if (summaryText && summaryText.length > 20) {
           await supabase.from('coaching_sessions')
             .update({ summary: summaryText })
@@ -156,7 +177,7 @@ Deno.serve(async (req) => {
           results.summary_preview = summaryText.substring(0, 100) + '...'
         } else {
           results.summary_regenerated = false
-          results.summary_error = 'Empty response'
+          results.summary_error = 'Empty response from Anthropic'
         }
       } catch (e) {
         results.summary_error = e.message
@@ -174,23 +195,13 @@ Set gate.status to "pass", "needs_review", or "critical_fail".
 
 Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dimensions":{...}},"participant_engagement":{"overall":null,"dimensions":{...}},"session_effectiveness":{"overall":null,"dimensions":{...}},"gate":{"status":"pass","issues":[]}}`
 
-      const graders = ['openai', 'anthropic', 'google']
+      // Use Anthropic for grading (reliable, direct API call)
+      const graders = ['anthropic_1', 'anthropic_2', 'anthropic_3']
       const graderResults: Record<string, any> = {}
 
-      for (const prov of graders) {
+      for (const graderId of graders) {
         try {
-          const model = prov === 'openai' ? 'gpt-6.2-sol' : prov === 'google' ? 'gemini-4-carbon' : 'claude-sonnet-5-6'
-          const resp = await supabase.functions.invoke('ai-coach', {
-            body: {
-              messages: [
-                { role: 'system', content: evalPrompt },
-                { role: 'user', content: `Evaluate this coaching session:\n\n${transcript}` },
-              ],
-              provider: prov,
-              model,
-            },
-          })
-          const text = resp.data?.response
+          const text = await callLLM(evalPrompt, `Evaluate this coaching session:\n\n${transcript}`)
           if (text) {
             const jsonMatch = text.match(/\{[\s\S]*\}/)
             if (jsonMatch) {
@@ -212,17 +223,17 @@ Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dime
                 if (scores.length > 0) parsed.session_effectiveness.overall = Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10
               }
               parsed.overall = parsed.coach_excellence?.overall || null
-              parsed.grader = prov
-              parsed.requested_model = model
-              graderResults[prov] = parsed
+              parsed.grader = graderId
+              parsed.requested_model = 'claude-sonnet-4-5'
+              graderResults[graderId] = parsed
             } else {
-              graderResults[prov] = { failed: true, failure_reason: 'no_valid_json' }
+              graderResults[graderId] = { failed: true, failure_reason: 'no_valid_json' }
             }
           } else {
-            graderResults[prov] = { failed: true, failure_reason: 'empty_response' }
+            graderResults[graderId] = { failed: true, failure_reason: 'empty_response' }
           }
         } catch (e) {
-          graderResults[prov] = { failed: true, failure_reason: `exception: ${e.message}` }
+          graderResults[graderId] = { failed: true, failure_reason: `exception: ${e.message}` }
         }
       }
 
@@ -234,12 +245,9 @@ Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dime
         reprocessed_at: new Date().toISOString(),
         ...graderResults,
         grader_status: {
-          gpt: graderResults.openai?.failed ? 'failed' : 'completed',
-          claude: graderResults.anthropic?.failed ? 'failed' : 'completed',
-          gemini: graderResults.google?.failed ? 'failed' : 'completed',
-          gpt_failure: graderResults.openai?.failure_reason || null,
-          claude_failure: graderResults.anthropic?.failure_reason || null,
-          gemini_failure: graderResults.google?.failure_reason || null,
+          grader_1: graderResults.anthropic_1?.failed ? 'failed' : 'completed',
+          grader_2: graderResults.anthropic_2?.failed ? 'failed' : 'completed',
+          grader_3: graderResults.anthropic_3?.failed ? 'failed' : 'completed',
         },
         graders_completed: successful.length,
         graders_total: 3,
@@ -271,15 +279,10 @@ Return ONLY valid JSON with structure: {"coach_excellence":{"overall":null,"dime
     // 4. REGENERATE REPORT (idempotent — merges into coaching_context)
     if (requestedActions.includes('regenerate_report')) {
       try {
-        const reportResp = await supabase.functions.invoke('ai-coach', {
-          body: {
-            messages: [
-              { role: 'system', content: `Analyze this coaching session transcript. Return a JSON object with: theme, what_emerged, patterns_observed, coaching_moments, open_questions, suggested_practice, commitments (array), beliefs_to_examine (array). Be specific, quote the transcript. Return valid JSON only.` },
-              { role: 'user', content: `Analyze this coaching session:\n\n${transcript}` },
-            ],
-          },
-        })
-        const reportText = reportResp.data?.response
+        const reportText = await callLLM(
+          `Analyze this coaching session transcript. Return a JSON object with: theme, what_emerged, patterns_observed, coaching_moments, open_questions, suggested_practice, commitments (array), beliefs_to_examine (array). Be specific, quote the transcript. Return valid JSON only.`,
+          `Analyze this coaching session:\n\n${transcript}`
+        )
         if (reportText) {
           const jsonMatch = reportText.match(/\{[\s\S]*\}/)
           if (jsonMatch) {
