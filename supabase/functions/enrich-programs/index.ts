@@ -19,6 +19,16 @@ Deno.serve(async (req) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     )
 
+    // Get Nitin's user_id (knowledge tables require user_id)
+    const { data: userData } = await supabase.auth.admin.listUsers()
+    const nitin = userData?.users?.find((u: any) => u.email === 'nitin.k.solanki@gmail.com' || u.email === 'nitin@solanki.co')
+    const userId = nitin?.id
+    if (!userId) {
+      return new Response(JSON.stringify({ error: 'Could not find user' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     const newInterventions = [
       // === SPIRITUAL MASTERY (Maya) ===
       {
@@ -313,16 +323,17 @@ Deno.serve(async (req) => {
       const { error } = await supabase
         .from('knowledge_interventions')
         .insert({
+          user_id: userId,
           name: intervention.name,
-          description: intervention.description,
+          description: `${intervention.description} (Source: ${intervention.source_expert})`,
           programs: intervention.programs,
-          source_expert: intervention.source_expert,
           barrier_type: intervention.barrier_type,
           use_when: intervention.use_when,
           do_not_use_when: intervention.do_not_use_when,
           steps: intervention.steps,
           reinforcement_strategy: intervention.reinforcement_strategy,
-          evidence_quality: 'practice-based',
+          content_origin: 'enrichment',
+          review_status: 'approved',
         })
 
       if (error) {
