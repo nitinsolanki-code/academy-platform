@@ -6,6 +6,7 @@ import { useUser } from '../hooks/useUser';
 export default function CoachingCosts() {
   const { profile } = useUser();
   const [usage, setUsage] = useState([]);
+  const [sessions, setSessions] = useState({});
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState('month');
 
@@ -14,13 +15,15 @@ export default function CoachingCosts() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data } = await supabase
-        .from('coaching_usage')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(500);
-      setUsage(data || []);
+      const [usageRes, sessionsRes] = await Promise.all([
+        supabase.from('coaching_usage').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
+        supabase.from('coaching_sessions').select('id, session_category, session_status, coaching_context, summary, quality_rating, focus').eq('user_id', user.id),
+      ]);
+      setUsage(usageRes.data || []);
+      // Index sessions by ID for quick lookup
+      const sessMap = {};
+      (sessionsRes.data || []).forEach(s => { sessMap[s.id] = s; });
+      setSessions(sessMap);
       setLoading(false);
     };
     load();
@@ -203,10 +206,22 @@ export default function CoachingCosts() {
 
       {/* Test vs Personal sessions */}
       {(() => {
-        // Group sessions by whether they look like test sessions (session_id contains 'test' or cost < $0.01 and few calls)
+        // Classify sessions using actual session metadata (consistent with Session History)
+        const isTestSession = (sid) => {
+          if (sid.startsWith('orphan_')) return true;
+          const s = sessions[sid];
+          if (!s) return false; // unknown session — treat as personal
+          if (s.session_category === 'system_evaluation') return true;
+          if (s.session_status === 'test') return true;
+          const ctx = s.coaching_context;
+          const dur = ctx && typeof ctx === 'object' ? ctx.duration : null;
+          if (dur === 0 && !s.summary) return true;
+          if (!s.quality_rating && !s.summary && dur != null) return true;
+          return false;
+        };
         const sessionEntries = Object.entries(bySession);
-        const testSessions = sessionEntries.filter(([sid]) => sid.startsWith('orphan_') || sid.includes('test'));
-        const personalSessions = sessionEntries.filter(([sid]) => !sid.startsWith('orphan_') && !sid.includes('test'));
+        const testSessions = sessionEntries.filter(([sid]) => isTestSession(sid));
+        const personalSessions = sessionEntries.filter(([sid]) => !isTestSession(sid));
         const testCost = testSessions.reduce((s, [, d]) => s + d.cost, 0);
         const personalCost = personalSessions.reduce((s, [, d]) => s + d.cost, 0);
         return (testSessions.length > 0 && personalSessions.length > 0) ? (

@@ -412,22 +412,31 @@ export default function CoachingToday() {
         .limit(1);
       if (commits?.length) setActiveCommitment(commits[0]);
 
-      // Load coaching stats
+      // Load coaching stats — exclude test/system sessions using same logic as Session History
       const { data: allSessions } = await supabase
-        .from('coaching_sessions').select('id, session_date, coaching_context, session_status')
+        .from('coaching_sessions').select('id, session_date, coaching_context, session_status, session_category, summary, quality_rating')
         .eq('user_id', user.id)
-        .not('session_status', 'in', '("test","system","cancelled")')
         .order('session_date', { ascending: false });
       if (allSessions) {
+        const isTestSession = (s) => {
+          if (s.session_category === 'system_evaluation') return true;
+          if (s.session_status === 'test' || s.session_status === 'system' || s.session_status === 'cancelled') return true;
+          const ctx = s.coaching_context;
+          const dur = ctx && typeof ctx === 'object' ? ctx.duration : null;
+          if (dur === 0 && !s.summary) return true;
+          if (!s.quality_rating && !s.summary && dur != null) return true;
+          return false;
+        };
+        const realSessions = allSessions.filter(s => !isTestSession(s));
         const now = new Date();
         const weekAgo = new Date(now.getTime() - 7 * 86400000);
-        const thisWeek = allSessions.filter(s => new Date(s.session_date) > weekAgo).length;
+        const thisWeek = realSessions.filter(s => new Date(s.session_date) > weekAgo).length;
         let totalMins = 0;
-        allSessions.forEach(s => {
+        realSessions.forEach(s => {
           const ctx = s.coaching_context;
           if (ctx && typeof ctx === 'object' && ctx.duration) totalMins += Math.round(ctx.duration / 60);
         });
-        setStats({ totalSessions: allSessions.length, thisWeek, totalMinutes: totalMins, streak: 0 });
+        setStats({ totalSessions: realSessions.length, thisWeek, totalMinutes: totalMins, streak: 0 });
       }
 
       setLoading(false);
