@@ -125,30 +125,11 @@ export default function CoachingHistory() {
     return false;
   };
 
-  // Apply filters: test/system toggle + program + type
-  const filteredSessions = sessions.filter(s => {
-    if (hideTests && isTestSession(s)) return false;
-    if (filterProgram !== 'all') {
-      const slug = s.program_slug || s.coaching_context?.program_slug || 'personal-mastery';
-      if (slug !== filterProgram) return false;
-    }
-    if (filterType !== 'all') {
-      const grades = parseGrades(s);
-      const cls = getClassification(grades, s);
-      if (cls !== filterType) return false;
-    }
-    return true;
-  });
-  const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
-  const programSlugs = [...new Set(sessions.map(s => s.program_slug || s.coaching_context?.program_slug || 'personal-mastery'))];
-  const classTypes = [...new Set(sessions.map(s => { const g = parseGrades(s); return getClassification(g, s); }))];
-
   const parseGrades = (s) => {
     if (!s.quality_notes) return null;
     try { return typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; } catch { return null; }
   };
 
-  // Find grader results regardless of key format (gpt/claude/gemini or grader_a/grader_b/grader_c)
   const getGraderKeys = (grades) => {
     if (!grades) return [];
     const standard = ['gpt', 'claude', 'gemini'].filter(k => grades[k] && typeof grades[k] === 'object');
@@ -168,7 +149,6 @@ export default function CoachingHistory() {
   const getClassification = (grades, s) => {
     if (grades?.session_classification) return grades.session_classification;
     if (s.session_category) return s.session_category;
-    // Check report session_purpose for self-described system evaluations
     const ctx = s.coaching_context;
     const report = ctx?.report;
     if (report?.session_purpose === 'system_evaluation') return 'system_evaluation';
@@ -176,6 +156,24 @@ export default function CoachingHistory() {
     if (isTestSession(s)) return 'system_evaluation';
     return 'development';
   };
+
+  // Apply filters: test/system toggle + program + type
+  const filteredSessions = sessions.filter(s => {
+    if (hideTests && isTestSession(s)) return false;
+    if (filterProgram !== 'all') {
+      const slug = s.program_slug || s.coaching_context?.program_slug || 'personal-mastery';
+      if (slug !== filterProgram) return false;
+    }
+    if (filterType !== 'all') {
+      const grades = parseGrades(s);
+      const cls = getClassification(grades, s);
+      if (cls !== filterType) return false;
+    }
+    return true;
+  });
+  const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
+  const programSlugs = [...new Set(sessions.map(s => s.program_slug || s.coaching_context?.program_slug || 'personal-mastery'))];
+  const classTypes = [...new Set(sessions.map(s => { const g = parseGrades(s); return getClassification(g, s); }))];
 
   const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation', mixed: 'Mixed', discovery: 'Discovery', coaching: 'Coaching' }[t] || t);
   const classColor = (t) => {
