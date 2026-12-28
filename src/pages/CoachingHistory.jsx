@@ -8,12 +8,17 @@ export default function CoachingHistory() {
   const { profile } = useUser();
   const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
+  const [sessionCosts, setSessionCosts] = useState({});
+  const [coachMap, setCoachMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [transcript, setTranscript] = useState([]);
+  const [sessionUsage, setSessionUsage] = useState([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [hideTests, setHideTests] = useState(true);
+  const [filterProgram, setFilterProgram] = useState('all');
+  const [filterType, setFilterType] = useState('all');
   const [expandedSections, setExpandedSections] = useState({});
 
   useEffect(() => { fetchSessions(); }, []);
@@ -21,23 +26,46 @@ export default function CoachingHistory() {
   const fetchSessions = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data } = await supabase
-      .from('coaching_sessions').select('*').eq('user_id', user.id)
-      .order('session_date', { ascending: false })
-      .limit(50);
-    setSessions(data || []);
+
+    const [sessRes, usageRes, programsRes] = await Promise.all([
+      supabase.from('coaching_sessions').select('*').eq('user_id', user.id).order('session_date', { ascending: false }).limit(50),
+      supabase.from('coaching_usage').select('session_id, provider, model, estimated_cost_usd, purpose').eq('user_id', user.id),
+      supabase.from('coaching_programs').select('slug, coach_name').eq('user_id', user.id),
+    ]);
+
+    setSessions(sessRes.data || []);
+
+    // Build per-session cost totals from usage ledger
+    const costs = {};
+    (usageRes.data || []).forEach(u => {
+      const sid = u.session_id;
+      if (!sid) return;
+      if (!costs[sid]) costs[sid] = 0;
+      costs[sid] += parseFloat(u.estimated_cost_usd) || 0;
+    });
+    setSessionCosts(costs);
+
+    // Build coach name lookup by program slug
+    const coaches = {};
+    (programsRes.data || []).forEach(p => { if (p.coach_name) coaches[p.slug] = p.coach_name; });
+    setCoachMap(coaches);
+
     setLoading(false);
   };
 
   const loadTranscript = async (sessionId) => {
-    if (expandedId === sessionId) { setExpandedId(null); setTranscript([]); return; }
+    if (expandedId === sessionId) { setExpandedId(null); setTranscript([]); setSessionUsage([]); return; }
     setExpandedId(sessionId);
     setExpandedSections({});
     setLoadingTranscript(true);
-    const { data } = await supabase
-      .from('coaching_messages').select('role, content, created_at')
-      .eq('session_id', sessionId).order('created_at', { ascending: true });
-    setTranscript(data || []);
+
+    const [msgRes, usageRes] = await Promise.all([
+      supabase.from('coaching_messages').select('role, content, created_at').eq('session_id', sessionId).order('created_at', { ascending: true }),
+      supabase.from('coaching_usage').select('provider, model, estimated_cost_usd, purpose, input_tokens, output_tokens, is_estimate').eq('session_id', sessionId).order('created_at', { ascending: true }),
+    ]);
+
+    setTranscript(msgRes.data || []);
+    setSessionUsage(usageRes.data || []);
     setLoadingTranscript(false);
   };
 
@@ -97,8 +125,23 @@ export default function CoachingHistory() {
     return false;
   };
 
-  const filteredSessions = hideTests ? sessions.filter(s => !isTestSession(s)) : sessions;
+  // Apply filters: test/system toggle + program + type
+  const filteredSessions = sessions.filter(s => {
+    if (hideTests && isTestSession(s)) return false;
+    if (filterProgram !== 'all') {
+      const slug = s.program_slug || s.coaching_context?.program_slug || 'personal-mastery';
+      if (slug !== filterProgram) return false;
+    }
+    if (filterType !== 'all') {
+      const grades = parseGrades(s);
+      const cls = getClassification(grades, s);
+      if (cls !== filterType) return false;
+    }
+    return true;
+  });
   const testCount = sessions.length - sessions.filter(s => !isTestSession(s)).length;
+  const programSlugs = [...new Set(sessions.map(s => s.program_slug || s.coaching_context?.program_slug || 'personal-mastery'))];
+  const classTypes = [...new Set(sessions.map(s => { const g = parseGrades(s); return getClassification(g, s); }))];
 
   const parseGrades = (s) => {
     if (!s.quality_notes) return null;
@@ -125,15 +168,21 @@ export default function CoachingHistory() {
   const getClassification = (grades, s) => {
     if (grades?.session_classification) return grades.session_classification;
     if (s.session_category) return s.session_category;
+    // Check report session_purpose for self-described system evaluations
+    const ctx = s.coaching_context;
+    const report = ctx?.report;
+    if (report?.session_purpose === 'system_evaluation') return 'system_evaluation';
+    if (report?.session_purpose === 'mixed') return 'mixed';
     if (isTestSession(s)) return 'system_evaluation';
     return 'development';
   };
 
-  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation' }[t] || t);
+  const classLabel = (t) => ({ development: 'Development', situational: 'Situational', practice: 'Practice', system_evaluation: 'System evaluation', mixed: 'Mixed', discovery: 'Discovery', coaching: 'Coaching' }[t] || t);
   const classColor = (t) => {
     if (t === 'system_evaluation') return { bg: '#fef3c7', color: '#92400e' };
     if (t === 'practice') return { bg: '#e0e7ff', color: '#3730a3' };
     if (t === 'situational') return { bg: '#fce7f3', color: '#9d174d' };
+    if (t === 'mixed') return { bg: '#fff7ed', color: '#9a3412' };
     return { bg: '#d1fae5', color: '#065f46' };
   };
 
@@ -208,18 +257,41 @@ export default function CoachingHistory() {
 
   return (
     <Layout userName={profile?.display_name} backTo="/coaching" backLabel="Today">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24 }}>
-        <div>
-          <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>Session History</h1>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', margin: 0 }}>
-            {sessions.filter(s => !isTestSession(s)).length} coaching session{sessions.filter(s => !isTestSession(s)).length !== 1 ? 's' : ''}
-            {testCount > 0 && (
-              <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }}
-                onClick={() => setHideTests(!hideTests)}>
-                {hideTests ? `${testCount} test/system session${testCount !== 1 ? 's' : ''} hidden` : 'hide test sessions'}
-              </span></span>
+      <div style={{ marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 }}>
+          <div>
+            <h1 className="page-title" style={{ fontWeight: 300, marginBottom: 4 }}>Session History</h1>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-mid)', margin: 0 }}>
+              {filteredSessions.length} session{filteredSessions.length !== 1 ? 's' : ''}
+              {testCount > 0 && (
+                <span> · <span style={{ cursor: 'pointer', textDecoration: 'underline' }}
+                  onClick={() => setHideTests(!hideTests)}>
+                  {hideTests ? `${testCount} test/system hidden` : 'hide test sessions'}
+                </span></span>
             )}
           </p>
+          </div>
+        </div>
+        {/* Filters */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {programSlugs.length > 1 && (
+            <select value={filterProgram} onChange={e => setFilterProgram(e.target.value)}
+              style={{ fontSize: '0.72rem', padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer' }}>
+              <option value="all">All programs</option>
+              {programSlugs.map(slug => (
+                <option key={slug} value={slug}>{slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
+              ))}
+            </select>
+          )}
+          {classTypes.length > 1 && (
+            <select value={filterType} onChange={e => setFilterType(e.target.value)}
+              style={{ fontSize: '0.72rem', padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer' }}>
+              <option value="all">All types</option>
+              {classTypes.map(t => (
+                <option key={t} value={t}>{classLabel(t)}</option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -243,9 +315,10 @@ export default function CoachingHistory() {
             const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
             const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
             const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
-            const coachName = ctx?.coach_name || ctx?.coach_title || null;
-            const programName = ctx?.program_name || s.program_slug?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Personal Mastery';
-            const sessionCost = s.estimated_cost_usd;
+            const pSlug = s.program_slug || ctx?.program_slug || 'personal-mastery';
+            const coachName = ctx?.coach_name || ctx?.coach_title || coachMap[pSlug] || null;
+            const programName = ctx?.program_name || pSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const sessionCost = sessionCosts[s.id] || s.estimated_cost_usd || null;
 
             return (
               <div key={s.id} className="card" style={{ borderLeft: isExpanded ? '3px solid var(--text)' : '3px solid transparent', transition: 'border-color 0.2s' }}>
@@ -482,11 +555,36 @@ export default function CoachingHistory() {
                           );
                         })()}
 
-                        {grades.disagreement > 20 && (
-                          <div style={{ marginTop: 10, fontSize: '0.72rem', color: '#d97706', padding: '8px 12px', background: '#fffbeb', borderRadius: 6 }}>
-                            High grader disagreement ({Math.round(grades.disagreement)} pts)
-                          </div>
-                        )}
+                        {grades.disagreement > 15 && (() => {
+                          // Show dimension-level differences when disagreement is significant
+                          const keys = getGraderKeys(grades);
+                          const dimDiffs = [];
+                          const CE_DIMS = ['expert_methodology', 'depth', 'challenge', 'barrier_matching', 'personalization', 'listening', 'behavioral_experiments', 'mode_compliance', 'continuity', 'independence'];
+                          CE_DIMS.forEach(dim => {
+                            const scores = keys.map(k => {
+                              const d = grades[k]?.coach_excellence?.dimensions;
+                              return d ? (typeof d[dim] === 'object' ? d[dim]?.score : d[dim]) : null;
+                            }).filter(s => typeof s === 'number');
+                            if (scores.length >= 2) {
+                              const spread = Math.max(...scores) - Math.min(...scores);
+                              if (spread > 20) dimDiffs.push({ dim: dimLabel(dim), scores, spread });
+                            }
+                          });
+                          dimDiffs.sort((a, b) => b.spread - a.spread);
+                          return (
+                            <div style={{ marginTop: 10, fontSize: '0.72rem', color: '#d97706', padding: '8px 12px', background: '#fffbeb', borderRadius: 6 }}>
+                              <div style={{ fontWeight: 600, marginBottom: 4 }}>Grader disagreement: {Math.round(grades.disagreement)} pts overall</div>
+                              {dimDiffs.length > 0 && (
+                                <div style={{ marginTop: 4, fontSize: '0.68rem' }}>
+                                  <div style={{ fontWeight: 500, marginBottom: 2 }}>Largest dimension differences:</div>
+                                  {dimDiffs.slice(0, 4).map((d, i) => (
+                                    <div key={i}>{d.dim}: {d.scores.join(' / ')} (spread: {d.spread})</div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </Collapsible>
                     )}
 
@@ -544,12 +642,41 @@ export default function CoachingHistory() {
                         {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
                         {coachName && <div>Coach: {coachName}</div>}
                         {programName && <div>Program: {programName}</div>}
-                        {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
+                        {sessionCost != null && <div style={{ fontWeight: 500 }}>Estimated session cost: ${sessionCost.toFixed(3)}</div>}
                         {grades?.gate && grades.gate.status !== 'pass' && (
                           <div style={{ marginTop: 6, color: grades.gate.status === 'critical_fail' ? '#dc2626' : '#d97706' }}>
                             Gate: {grades.gate.status} {grades.gate.issues?.length ? `— ${grades.gate.issues.join(', ')}` : ''}
                           </div>
                         )}
+                        {/* Per-provider cost breakdown from usage ledger */}
+                        {isExpanded && sessionUsage.length > 0 && (() => {
+                          const byProvider = {};
+                          sessionUsage.forEach(u => {
+                            const key = `${u.provider || 'unknown'}|${u.model || ''}`;
+                            if (!byProvider[key]) byProvider[key] = { provider: u.provider, model: u.model, cost: 0, calls: 0, purpose: new Set() };
+                            byProvider[key].cost += parseFloat(u.estimated_cost_usd) || 0;
+                            byProvider[key].calls += 1;
+                            if (u.purpose) byProvider[key].purpose.add(u.purpose);
+                          });
+                          return (
+                            <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 4 }}>Cost Breakdown</div>
+                              {Object.values(byProvider).map((p, i) => (
+                                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                                  <span>{p.provider}{p.model ? ` (${p.model})` : ''}</span>
+                                  <span>${p.cost.toFixed(4)} · {p.calls} call{p.calls !== 1 ? 's' : ''}{p.purpose.size > 0 ? ` · ${[...p.purpose].join(', ')}` : ''}</span>
+                                </div>
+                              ))}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0 0', borderTop: '1px solid var(--border)', fontWeight: 500, marginTop: 4 }}>
+                                <span>Total</span>
+                                <span>${sessionUsage.reduce((s, u) => s + (parseFloat(u.estimated_cost_usd) || 0), 0).toFixed(4)}</span>
+                              </div>
+                              {sessionUsage.some(u => u.is_estimate) && (
+                                <div style={{ fontSize: '0.6rem', fontStyle: 'italic', marginTop: 2 }}>Some costs are estimates based on token usage</div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </Collapsible>
 
