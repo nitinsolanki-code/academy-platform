@@ -15,7 +15,8 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
     )
 
     const { session_id, actions } = await req.json()
@@ -91,25 +92,49 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Load transcript for summary/grading
-    const { data: messages } = await supabase
+    // Load transcript for summary/grading — try Supabase client first, fall back to direct REST
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+    let finalMessages: any[] = []
+    const { data: messages, error: msgErr } = await supabase
       .from('coaching_messages')
       .select('role, content')
       .eq('session_id', session_id)
       .order('created_at', { ascending: true })
 
-    const transcript = (messages || [])
+    if (messages && messages.length > 0) {
+      finalMessages = messages
+      results.transcript_source = 'supabase_client'
+    } else {
+      // Supabase client may be blocked by RLS — use direct REST with service role
+      console.log('Supabase client returned', messages?.length || 0, 'messages, error:', msgErr?.message, '— trying direct REST')
+      const restResp = await fetch(
+        `${supabaseUrl}/rest/v1/coaching_messages?session_id=eq.${session_id}&select=role,content&order=created_at.asc`,
+        { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` } }
+      )
+      if (restResp.ok) {
+        const restData = await restResp.json()
+        finalMessages = restData || []
+        results.transcript_source = 'direct_rest'
+      }
+    }
+
+    const transcript = finalMessages
       .map((m: any) => `${m.role === 'user' ? 'Participant' : 'Coach'}: ${m.content}`)
       .join('\n')
 
     if (!transcript || transcript.length < 50) {
       results.error = 'Insufficient transcript for reprocessing'
+      results.messages_found = finalMessages.length
+      results.transcript_length = transcript?.length || 0
+      results.query_error = msgErr?.message || null
       return new Response(JSON.stringify(results), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
 
-    results.transcript_messages = messages?.length || 0
+    results.transcript_messages = finalMessages.length
 
     // 2. REGENERATE SUMMARY (idempotent — overwrites existing)
     if (requestedActions.includes('regenerate_summary')) {
