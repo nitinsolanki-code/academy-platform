@@ -796,6 +796,7 @@ export default function CoachingToday() {
             { label: 'My Coaches', path: '/coaching/my-coach' },
             { label: 'My Programs', path: '/coaching/programs' },
             { label: 'Session History', path: '/coaching/history' },
+            { label: 'Growth & Progress', path: '/coaching/growth' },
             { label: 'Commitments', path: '/coaching/commitments' },
             { label: 'Journal', path: '/coaching/journal' },
             { label: 'Knowledge', path: '/coaching/knowledge' },

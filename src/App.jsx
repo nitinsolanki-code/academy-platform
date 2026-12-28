@@ -55,6 +55,7 @@ import GiftProgram from './pages/GiftProgram';
 import MyCoach from './pages/MyCoach';
 import MethodologyMap from './pages/MethodologyMap';
 import CoachInspector from './pages/CoachInspector';
+import GrowthProgress from './pages/GrowthProgress';
 import ProgramCatalog from './pages/ProgramCatalog';
 import CoachingGuard from './components/CoachingGuard';
 
@@ -208,6 +209,7 @@ function AuthenticatedApp() {
       <Route path="/coaching/my-life" element={<CoachingGuard><MyLife /></CoachingGuard>} />
       <Route path="/coaching/my-coach" element={<CoachingGuard><MyCoach /></CoachingGuard>} />
       <Route path="/coaching/methodology" element={<CoachingGuard><MethodologyMap /></CoachingGuard>} />
+      <Route path="/coaching/growth" element={<CoachingGuard><GrowthProgress /></CoachingGuard>} />
       <Route path="/coaching/inspector" element={<CoachingGuard><CoachInspector /></CoachingGuard>} />
       <Route path="/academy/people" element={<PeopleAccess />} />
       <Route path="/academy/gift" element={<GiftProgram />} />
