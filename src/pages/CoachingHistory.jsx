@@ -56,6 +56,16 @@ export default function CoachingHistory() {
     });
   };
 
+  // Safely render a value that might be an object instead of a string
+  const safeText = (val) => {
+    if (val == null) return '';
+    if (typeof val === 'string') return val;
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+    if (Array.isArray(val)) return val.map(v => typeof v === 'string' ? v : (v?.name || v?.text || v?.content || JSON.stringify(v))).join('; ');
+    if (typeof val === 'object') return val.name || val.text || val.content || val.description || val.summary || val.moment || JSON.stringify(val);
+    return String(val);
+  };
+
   const formatDuration = (ctx) => {
     if (!ctx || typeof ctx !== 'object') return '';
     return ctx.duration ? Math.round(ctx.duration / 60) + ' min' : '';
@@ -301,9 +311,9 @@ export default function CoachingHistory() {
                       <div style={{ marginBottom: 16 }}>
                         <SectionHead>The Session</SectionHead>
                         <div style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>
-                          {report?.theme && <div style={{ fontWeight: 500, marginBottom: 6 }}>{report.theme}</div>}
-                          {report?.what_emerged || s.summary}
-                          {report?.patterns_observed && <div style={{ marginTop: 8, color: 'var(--text-mid)', fontSize: '0.82rem' }}><strong>Patterns:</strong> {report.patterns_observed}</div>}
+                          {report?.theme && <div style={{ fontWeight: 500, marginBottom: 6 }}>{safeText(report.theme)}</div>}
+                          {safeText(report?.what_emerged) || safeText(s.summary)}
+                          {report?.patterns_observed && <div style={{ marginTop: 8, color: 'var(--text-mid)', fontSize: '0.82rem' }}><strong>Patterns:</strong> {safeText(report.patterns_observed)}</div>}
                         </div>
                       </div>
                     )}
@@ -336,8 +346,8 @@ export default function CoachingHistory() {
                       <div style={{ marginBottom: 16 }}>
                         <SectionHead>Your Next Move</SectionHead>
                         <div style={{ padding: '14px 16px', borderRadius: 8, fontSize: '0.85rem', lineHeight: 1.6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#065f46' }}>
-                          {s.commitment_made || report?.suggested_practice}
-                          {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {report.coaching_moments}</div>}
+                          {safeText(s.commitment_made) || safeText(report?.suggested_practice)}
+                          {report?.coaching_moments && <div style={{ marginTop: 6, fontSize: '0.78rem', color: '#047857' }}>Key moment: {safeText(report.coaching_moments)}</div>}
                         </div>
                       </div>
                     )}
@@ -406,7 +416,7 @@ export default function CoachingHistory() {
                             <div style={{ marginTop: 12 }}>
                               <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Participant Engagement{pe.overall != null ? ` — ${pe.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={pe.dimensions} max={10} /></div>
-                              {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{pe.observations}</p>}
+                              {pe.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{safeText(pe.observations)}</p>}
                             </div>
                           );
                         })()}
@@ -419,7 +429,7 @@ export default function CoachingHistory() {
                             <div style={{ marginTop: 12 }}>
                               <div style={{ fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-mid)', marginBottom: 8 }}>Session Effectiveness{se.overall != null ? ` — ${se.overall}/10` : ''}</div>
                               <div style={{ padding: '12px 16px', background: 'var(--accent)', borderRadius: 8 }}><DimensionGrid dims={se.dimensions} max={10} /></div>
-                              {se.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{se.observations}</p>}
+                              {se.observations && <p style={{ fontSize: '0.72rem', color: 'var(--text-mid)', margin: '6px 0 0', paddingLeft: 16 }}>{safeText(se.observations)}</p>}
                             </div>
                           );
                         })()}
@@ -465,7 +475,7 @@ export default function CoachingHistory() {
                               <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 3 }}>
                                 {msg.role === 'assistant' || msg.role === 'coach' ? 'Coach' : 'You'}
                               </div>
-                              <div style={{ fontSize: '0.82rem', lineHeight: 1.6 }}>{msg.content}</div>
+                              <div style={{ fontSize: '0.82rem', lineHeight: 1.6 }}>{safeText(msg.content)}</div>
                             </div>
                           ))}
                         </div>
