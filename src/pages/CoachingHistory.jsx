@@ -243,6 +243,9 @@ export default function CoachingHistory() {
             const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
             const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
             const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
+            const coachName = ctx?.coach_name || null;
+            const programName = ctx?.program_name || s.program_slug?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || null;
+            const sessionCost = s.estimated_cost_usd;
 
             return (
               <div key={s.id} className="card" style={{ borderLeft: isExpanded ? '3px solid var(--text)' : '3px solid transparent', transition: 'border-color 0.2s' }}>
@@ -253,6 +256,10 @@ export default function CoachingHistory() {
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '0.95rem', fontWeight: 400, marginBottom: 2 }}>{s.focus || 'Coaching session'}</div>
                       <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-mid)', flexWrap: 'wrap', alignItems: 'center' }}>
+                        {coachName && <span style={{ fontWeight: 500 }}>{coachName}</span>}
+                        {coachName && programName && <span>·</span>}
+                        {programName && <span>{programName}</span>}
+                        {(coachName || programName) && <span>·</span>}
                         <span>{formatDate(s.session_date)}</span>
                         <span>{formatTime(s.session_date)}</span>
                         {formatDuration(ctx) && <span>{formatDuration(ctx)}</span>}
@@ -260,6 +267,7 @@ export default function CoachingHistory() {
                         <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.6rem', fontWeight: 500, ...classColor(classification) }}>
                           {classLabel(classification)}
                         </span>
+                        {sessionCost != null && <span style={{ fontWeight: 500 }}>${sessionCost.toFixed(2)}</span>}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -314,6 +322,32 @@ export default function CoachingHistory() {
                           {report?.theme && <div style={{ fontWeight: 500, marginBottom: 6 }}>{safeText(report.theme)}</div>}
                           {safeText(report?.what_emerged) || safeText(s.summary)}
                           {report?.patterns_observed && <div style={{ marginTop: 8, color: 'var(--text-mid)', fontSize: '0.82rem' }}><strong>Patterns:</strong> {safeText(report.patterns_observed)}</div>}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* OBSERVATIONS & HYPOTHESES — purpose-aware report */}
+                    {report?.observations?.length > 0 && (
+                      <div style={{ marginBottom: 16 }}>
+                        <SectionHead>Observations</SectionHead>
+                        <div style={{ display: 'grid', gap: 4 }}>
+                          {(Array.isArray(report.observations) ? report.observations : [report.observations]).map((o, i) => (
+                            <div key={i} style={{ padding: '8px 12px', fontSize: '0.82rem', lineHeight: 1.5, background: 'var(--accent)', borderRadius: 6, borderLeft: '2px solid var(--text-mid)' }}>
+                              {safeText(o)}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {report?.hypotheses?.length > 0 && (
+                      <div style={{ marginBottom: 16 }}>
+                        <SectionHead>Hypotheses</SectionHead>
+                        <div style={{ display: 'grid', gap: 4 }}>
+                          {(Array.isArray(report.hypotheses) ? report.hypotheses : [report.hypotheses]).map((h, i) => (
+                            <div key={i} style={{ padding: '8px 12px', fontSize: '0.82rem', lineHeight: 1.5, background: '#fefce8', borderRadius: 6, borderLeft: '2px solid #ca8a04', fontStyle: 'italic', color: '#713f12' }}>
+                              {safeText(h)}
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -475,7 +509,7 @@ export default function CoachingHistory() {
                               <div style={{ fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-mid)', marginBottom: 3 }}>
                                 {msg.role === 'assistant' || msg.role === 'coach' ? 'Coach' : 'You'}
                               </div>
-                              <div style={{ fontSize: '0.82rem', lineHeight: 1.6 }}>{safeText(msg.content)}</div>
+                              <div style={{ fontSize: '0.82rem', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{safeText(msg.content)}</div>
                             </div>
                           ))}
                         </div>
@@ -498,9 +532,20 @@ export default function CoachingHistory() {
                             ))}
                           </div>
                         )}
-                        {getGraderKeys(grades).map(g => grades?.[g]?.requested_model ? <div key={g}>{getGraderLabel(g)} model: {grades[g].requested_model}</div> : null)}
+                        {grades?.multi_model != null && (
+                          <div style={{ color: grades.multi_model ? '#059669' : '#d97706' }}>
+                            {grades.multi_model ? 'Multi-model independent grading' : 'Single-model grading (limited independence)'}
+                          </div>
+                        )}
+                        {getGraderKeys(grades).map(g => {
+                          const gr = grades?.[g];
+                          if (!gr?.requested_model) return null;
+                          return <div key={g}>{getGraderLabel(g)}: {gr.provider || gr.requested_model} ({gr.requested_model})</div>;
+                        })}
                         {ctx?.provider && <div>Voice provider: {formatProvider(ctx)}</div>}
                         {ctx?.duration && <div>Duration: {Math.round(ctx.duration / 60)} min ({ctx.duration}s)</div>}
+                        {coachName && <div>Coach: {coachName}</div>}
+                        {programName && <div>Program: {programName}</div>}
                         {s.estimated_cost_usd != null && <div>Estimated cost: ${s.estimated_cost_usd?.toFixed(3)}</div>}
                         {grades?.gate && grades.gate.status !== 'pass' && (
                           <div style={{ marginTop: 6, color: grades.gate.status === 'critical_fail' ? '#dc2626' : '#d97706' }}>
