@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
 
     // Get Nitin's user ID
     const { data: users } = await supabase.auth.admin.listUsers();
-    const nitin = users?.users?.find(u => u.email === 'nitin@solanki.co');
+    const nitin = users?.users?.find(u => u.email === 'nitin.k.solanki@gmail.com' || u.email === 'nitin@solanki.co');
     if (!nitin) return new Response(JSON.stringify({ error: 'User not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     const userId = nitin.id;
