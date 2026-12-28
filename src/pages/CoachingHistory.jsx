@@ -243,8 +243,8 @@ export default function CoachingHistory() {
             const completedGraders = grades?.grader_status ? Object.values(grades.grader_status).filter(v => v === 'completed').length : null;
             const totalGraders = grades?.grader_status ? Object.keys(grades.grader_status).length : null;
             const report = ctx?.report || (() => { try { const n = typeof s.quality_notes === 'string' ? JSON.parse(s.quality_notes) : s.quality_notes; return n?.theme ? n : null; } catch { return null; } })();
-            const coachName = ctx?.coach_name || null;
-            const programName = ctx?.program_name || s.program_slug?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || null;
+            const coachName = ctx?.coach_name || ctx?.coach_title || null;
+            const programName = ctx?.program_name || s.program_slug?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Personal Mastery';
             const sessionCost = s.estimated_cost_usd;
 
             return (
@@ -280,26 +280,24 @@ export default function CoachingHistory() {
                   </div>
 
                   {ceAvg != null && (
-                    <div style={{ display: 'flex', gap: 24, marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: '0.72rem' }}>
+                    <div style={{ display: 'flex', gap: 24, marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: '0.72rem', flexWrap: 'wrap' }}>
                       <div>
                         <span style={{ color: 'var(--text-mid)' }}>Coach </span>
                         <span style={{ fontWeight: 600, color: sColor(ceAvg, 100) }}>{ceAvg}/100</span>
                       </div>
-                      {!isSystemTest && peAvg != null ? (
-                        <div><span style={{ color: 'var(--text-mid)' }}>Engagement </span><span style={{ fontWeight: 600, color: sColor(peAvg, 10) }}>{peAvg}/10</span></div>
-                      ) : isSystemTest ? (
+                      {isSystemTest ? (
                         <div style={{ color: 'var(--text-mid)' }}>Engagement <em>N/A</em></div>
-                      ) : null}
-                      {!isSystemTest && seAvg != null ? (
-                        <div><span style={{ color: 'var(--text-mid)' }}>Effectiveness </span><span style={{ fontWeight: 600, color: sColor(seAvg, 10) }}>{seAvg}/10</span></div>
-                      ) : isSystemTest ? (
-                        <div style={{ color: 'var(--text-mid)' }}>Effectiveness <em>N/A</em></div>
-                      ) : null}
-                      {completedGraders != null && (
-                        <div style={{ color: completedGraders === totalGraders ? '#059669' : '#d97706', fontSize: '0.65rem', display: 'flex', alignItems: 'center', gap: 3 }}>
-                          {completedGraders}/{totalGraders}{completedGraders === totalGraders ? ' ✓' : ' graders'}
-                        </div>
+                      ) : (
+                        <div><span style={{ color: 'var(--text-mid)' }}>Engagement </span><span style={{ fontWeight: 600, color: peAvg != null ? sColor(peAvg, 10) : 'var(--text-mid)' }}>{peAvg != null ? `${peAvg}/10` : '—'}</span></div>
                       )}
+                      {isSystemTest ? (
+                        <div style={{ color: 'var(--text-mid)' }}>Effectiveness <em>N/A</em></div>
+                      ) : (
+                        <div><span style={{ color: 'var(--text-mid)' }}>Effectiveness </span><span style={{ fontWeight: 600, color: seAvg != null ? sColor(seAvg, 10) : 'var(--text-mid)' }}>{seAvg != null ? `${seAvg}/10` : '—'}</span></div>
+                      )}
+                      <div style={{ color: completedGraders != null && completedGraders === totalGraders ? '#059669' : completedGraders != null ? '#d97706' : 'var(--text-mid)', fontSize: '0.65rem', display: 'flex', alignItems: 'center', gap: 3 }}>
+                        {completedGraders != null ? `${completedGraders}/${totalGraders}${completedGraders === totalGraders ? ' ✓' : ' graders'}` : '1/1'}
+                      </div>
                     </div>
                   )}
                 </div>
