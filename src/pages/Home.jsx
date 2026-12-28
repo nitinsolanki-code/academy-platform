@@ -75,13 +75,13 @@ export default function Home() {
         {getGreeting()}, <em>{firstName}</em>.
       </h1>
       <p className="page-subtitle" style={{ marginBottom: 48, color: 'var(--text-mid)' }}>
-        Personal development, education and lifelong learning.
+        Develop your potential. Expand your knowledge. Keep evolving.
       </p>
 
       {/* ── YOUR ACADEMY ── */}
       <div className="eyebrow" style={{ marginBottom: 20, letterSpacing: '2px' }}>Your Academy</div>
 
-      {/* Personal Mastery card */}
+      {/* Human Development card */}
       {hasCoaching && (
         <div
           className="card"
@@ -105,7 +105,7 @@ export default function Home() {
                 margin: '0 0 6px 0',
                 color: 'var(--text)',
               }}>
-                Personal Mastery
+                Human Development
               </h2>
               <p style={{
                 fontSize: '0.78rem',
@@ -113,7 +113,7 @@ export default function Home() {
                 margin: '0 0 14px 0',
                 lineHeight: 1.5,
               }}>
-                Your personal team of specialist AI coaches
+                Your personal team of specialist AI coaches for life, relationships, business and performance
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <span style={{
@@ -180,7 +180,7 @@ export default function Home() {
                   margin: '0 0 14px 0',
                   lineHeight: 1.5,
                 }}>
-                  Family education, assignments and development
+                  Structured education, practical assignments and lifelong learning
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                   {learnerNames && (

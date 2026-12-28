@@ -924,12 +924,18 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         coaching_context: {
           provider,
           duration: elapsedTime,
-          model: coachConfig?.ai_model || '',
           intensity: coachConfig?.coaching_intensity || 'challenging',
           style: coachConfig?.coaching_style || 'adaptive',
           discovery_num: discoveryNum,
           exchanges: transcriptRef.current.length,
           program_slug: programSlug,
+          // Three-model transparency
+          configured_model: coachConfig?.llm_model || coachConfig?.ai_model || 'unknown',
+          conversation_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'elevenlabs-agent-llm'),
+          prompt_model: 'claude-sonnet-5-6',
+          // Session purpose and progression
+          session_purpose: sessionType, // discovery, coaching, situational, review
+          progression_eligible: elapsedTime >= 120 && sessionType !== 'situational',
           ...(serverDiagnosticsRef.current ? { retrieval: serverDiagnosticsRef.current } : {}),
         },
       });
@@ -1034,20 +1040,17 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
 
   // Generate AI session report
   const generateReport = async () => {
-    if (!transcriptRef.current.length || transcriptRef.current.length < 3) return;
+    if (!transcriptRef.current.length || transcriptRef.current.length < 3) {
+      console.warn('Skipping report — transcript too short:', transcriptRef.current.length);
+      return;
+    }
     setGeneratingReport(true);
 
     const transcript = transcriptRef.current
       .map(t => `${t.role === 'user' ? 'Participant' : 'Coach'}: ${t.content || t.text || ''}`)
       .join('\n');
 
-    try {
-      const response = await supabase.functions.invoke('ai-coach', {
-        body: {
-          messages: [
-            {
-              role: 'system',
-              content: `You are a coaching session analyst. Analyze this transcript and produce a structured session report.
+    const reportPrompt = `You are a coaching session analyst. Analyze this transcript and produce a structured session report.
 
 Write in second person ("you"), addressing the participant directly. Be specific — quote the transcript where relevant. Keep each section concise (2-4 sentences).
 
@@ -1063,37 +1066,42 @@ Return a JSON object with these fields:
   "beliefs_to_examine": ["list of any limiting beliefs or assumptions that surfaced, using the participant's own words"]
 }
 
-Return valid JSON only.`,
-            },
-            { role: 'user', content: `Analyze this coaching session:\n\n${transcript}` },
-          ],
-        },
-      });
+Return valid JSON only.`;
 
-      const reportText = response.data?.response;
-      if (reportText) {
-        try {
+    // Retry up to 2 times
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await supabase.functions.invoke('ai-coach', {
+          body: {
+            messages: [
+              { role: 'system', content: reportPrompt },
+              { role: 'user', content: `Analyze this coaching session:\n\n${transcript}` },
+            ],
+          },
+        });
+
+        const reportText = response.data?.response;
+        if (reportText) {
           const jsonMatch = reportText.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
             const report = JSON.parse(jsonMatch[0]);
             setSessionReport(report);
+            console.log('Session report generated (attempt', attempt + '):', report.theme);
 
-            // Save report to session record (coaching_context, not quality_notes — that's for triple grader)
+            // Save report to session record
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
-              // Read existing coaching_context and merge
               const { data: existing } = await supabase.from('coaching_sessions')
                 .select('coaching_context').eq('id', sessionId).maybeSingle();
               const ctx = existing?.coaching_context || {};
               await supabase.from('coaching_sessions')
                 .update({
-                  coaching_context: { ...ctx, report: { ...report, source: 'ai_report' } },
+                  coaching_context: { ...ctx, report: { ...report, source: 'ai_report', attempt } },
                   takeaways: report.commitments || [],
                   discovery_insight: report.what_emerged || null,
                 })
                 .eq('id', sessionId).eq('user_id', user.id);
 
-              // Track report generation cost
               try {
                 await supabase.from('coaching_usage').insert({
                   user_id: user.id, session_id: sessionId,
@@ -1103,16 +1111,17 @@ Return valid JSON only.`,
                 });
               } catch (e) { console.log('Report cost tracking skipped:', e.message); }
             }
+            break; // Success — exit retry loop
           }
-        } catch (e) {
-          console.error('Failed to parse report:', e);
         }
+        console.warn(`Report attempt ${attempt} returned no parseable JSON`);
+        if (attempt < 2) await new Promise(r => setTimeout(r, 3000));
+      } catch (e) {
+        console.error(`Report generation attempt ${attempt} failed:`, e);
+        if (attempt < 2) await new Promise(r => setTimeout(r, 3000));
       }
-    } catch (e) {
-      console.error('Report generation failed:', e);
-    } finally {
-      setGeneratingReport(false);
     }
+    setGeneratingReport(false);
   };
 
   // End session (guard against double-call)
@@ -1442,8 +1451,10 @@ Return ONLY valid JSON (no markdown, no backticks):
           } catch (e) { console.log(`Grading cost tracking skipped (${gc.provider}):`, e.message); }
         }
 
-        // Update discovery progress if this was a real discovery session (non-test only)
-        if (sessionType === 'discovery' && elapsedTime >= 120 && elapsedTime >= 30) {
+        // Update discovery progress if this was a real discovery session
+        // Requires: discovery type, minimum 2 minutes, minimum 4 transcript exchanges
+        const isProgressionEligible = sessionType === 'discovery' && elapsedTime >= 120 && transcriptRef.current.length >= 4;
+        if (isProgressionEligible) {
           const discNum = parseInt(discoveryNum || '1');
           const { data: prog } = await supabase
             .from('coaching_progress')

@@ -221,7 +221,9 @@ export default function CoachInspector() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 24px', fontSize: '0.82rem', fontWeight: 300 }}>
                 <div><span style={{ color: 'var(--text-mid)' }}>Program:</span> {lastSession.program_slug || '—'}</div>
                 <div><span style={{ color: 'var(--text-mid)' }}>Prompt source:</span> {lastSession.prompt_source || '—'}</div>
-                <div><span style={{ color: 'var(--text-mid)' }}>Model:</span> {lastSession.resolved_model || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Conversation model:</span> {ctx.conversation_model || lastSession.resolved_model || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Prompt model:</span> {ctx.prompt_model || '—'}</div>
+                <div><span style={{ color: 'var(--text-mid)' }}>Configured model:</span> {ctx.configured_model || '—'}</div>
                 <div><span style={{ color: 'var(--text-mid)' }}>Provider:</span> {ctx.provider || '—'}</div>
                 <div><span style={{ color: 'var(--text-mid)' }}>Duration:</span> {ctx.duration ? `${Math.round(ctx.duration / 60)} min` : '—'}</div>
                 <div><span style={{ color: 'var(--text-mid)' }}>Exchanges:</span> {ctx.exchanges || '—'}</div>

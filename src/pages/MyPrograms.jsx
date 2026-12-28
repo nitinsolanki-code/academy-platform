@@ -19,6 +19,25 @@ const statusColors = {
   draft: '#5B7BA5', available: '#5B7BA5', active: '#4A7C59', paused: '#C9A96E', completed: '#333',
 };
 
+// Derive program readiness from configuration completeness
+const deriveReadiness = (program, hasCurriculum, hasCoach) => {
+  if (!program) return 'not_configured';
+  if (program.status === 'active' && hasCurriculum && hasCoach) return 'production_ready';
+  if (program.status === 'active' && hasCoach) return 'validated';
+  if (hasCoach) return 'testing';
+  return 'configured';
+};
+const readinessLabels = {
+  not_configured: 'Not Configured',
+  configured: 'Configured',
+  testing: 'Testing',
+  validated: 'Validated',
+  production_ready: 'Production Ready',
+};
+const readinessColors = {
+  not_configured: '#999', configured: '#5B7BA5', testing: '#C9A96E', validated: '#4A7C59', production_ready: '#2d6a4f',
+};
+
 const priorityOrder = { immediate: 0, high: 1, medium: 2, low: 3 };
 
 export default function MyPrograms() {
@@ -59,7 +78,6 @@ export default function MyPrograms() {
 
   const enrichWithDiscovery = async (dbPrograms) => {
     // Use coaching_progress table as the authoritative discovery source
-    // This is the same source CoachingToday uses, ensuring consistency
     const { data: progressRecords } = await supabase
       .from('coaching_progress')
       .select('program_slug, discovery_completed')
@@ -70,10 +88,22 @@ export default function MyPrograms() {
       progressBySlug[p.program_slug] = p.discovery_completed || 0;
     });
 
-    const enriched = dbPrograms.map(p => ({
-      ...p,
-      discovery_completed: progressBySlug[p.slug] ?? p.discovery_completed ?? 0,
-    }));
+    // Check which programs have curriculum
+    const { data: curriculumSlugs } = await supabase
+      .from('coaching_modules')
+      .select('program_slug')
+      .eq('user_id', user.id);
+    const slugsWithCurriculum = new Set((curriculumSlugs || []).map(c => c.program_slug));
+
+    const enriched = dbPrograms.map(p => {
+      const hasCurriculum = slugsWithCurriculum.has(p.slug);
+      const hasCoach = !!p.coach_name;
+      return {
+        ...p,
+        discovery_completed: progressBySlug[p.slug] ?? p.discovery_completed ?? 0,
+        readiness: deriveReadiness(p, hasCurriculum, hasCoach),
+      };
+    });
 
     setPrograms(enriched.sort((a, b) => (priorityOrder[a.priority] || 3) - (priorityOrder[b.priority] || 3)));
   };
@@ -144,6 +174,11 @@ export default function MyPrograms() {
                 {p.structure === 'ongoing' && <span>Ongoing</span>}
                 <span>Discovery: {p.discovery_completed}/{p.discovery_sessions}</span>
                 {p.current_week > 0 && <span>Week {p.current_week}</span>}
+                {p.readiness && (
+                  <span style={{ color: readinessColors[p.readiness] || '#999' }}>
+                    {readinessLabels[p.readiness]}
+                  </span>
+                )}
               </div>
             </div>
           ))}

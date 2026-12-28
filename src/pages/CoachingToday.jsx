@@ -784,15 +784,15 @@ export default function CoachingToday() {
         }}>
           {[
             { label: 'My Life', path: '/coaching/my-life' },
-            { label: "Coach's Understanding", path: '/coaching/understanding' },
-            { label: 'Knowledge', path: '/coaching/knowledge' },
-            { label: 'History', path: '/coaching/history' },
+            { label: 'My Coaches', path: '/coaching/my-coach' },
+            { label: 'My Programs', path: '/coaching/programs' },
+            { label: 'Session History', path: '/coaching/history' },
             { label: 'Commitments', path: '/coaching/commitments' },
             { label: 'Journal', path: '/coaching/journal' },
-            { label: 'Programs', path: '/coaching/programs' },
+            { label: 'Knowledge', path: '/coaching/knowledge' },
+            { label: 'Inspector', path: '/coaching/inspector' },
             { label: 'Costs', path: '/coaching/costs' },
-            { label: 'Settings', path: '/settings' },
-          ].map((item, i) => (
+          ].map((item, i, arr) => (
             <span key={item.path}>
               <span
                 style={{ cursor: 'pointer', transition: 'color 0.2s' }}
@@ -800,7 +800,7 @@ export default function CoachingToday() {
                 onMouseLeave={e => e.target.style.color = 'var(--text-mid)'}
                 onClick={() => navigate(item.path)}
               >{item.label}</span>
-              {i < 8 && <span style={{ margin: '0 8px', opacity: 0.3 }}>·</span>}
+              {i < arr.length - 1 && <span style={{ margin: '0 8px', opacity: 0.3 }}>·</span>}
             </span>
           ))}
         </div>
