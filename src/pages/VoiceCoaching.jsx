@@ -1135,24 +1135,33 @@ Return valid JSON only.`,
         if (elConvRef.current) await elConvRef.current.endSession();
       }
       // Fetch full transcript from ElevenLabs API after session ends
+      // Try up to 3 times with increasing delays — ElevenLabs processes transcripts async
       if (conversationIdRef.current) {
         console.log('Fetching ElevenLabs transcript for:', conversationIdRef.current);
-        try {
-          // Wait a moment for ElevenLabs to process the transcript
-          await new Promise(r => setTimeout(r, 5000));
-          const { data: txData, error: txError } = await supabase.functions.invoke('elevenlabs-transcript', {
-            body: { conversationId: conversationIdRef.current },
-          });
-          if (txData?.transcript?.length) {
-            console.log('ElevenLabs transcript fetched:', txData.messageCount, 'exchanges');
-            console.log('ElevenLabs transcript data:', JSON.stringify(txData).substring(0, 500));
-            transcriptRef.current = txData.transcript;
-          } else {
-            console.log('ElevenLabs transcript empty or error:', JSON.stringify(txData)?.substring(0, 300), txError);
+        const inMemoryCount = transcriptRef.current.length;
+        let fetched = false;
+        for (let txAttempt = 1; txAttempt <= 3 && !fetched; txAttempt++) {
+          const delay = txAttempt === 1 ? 5000 : txAttempt === 2 ? 8000 : 12000;
+          await new Promise(r => setTimeout(r, delay));
+          try {
+            const { data: txData, error: txError } = await supabase.functions.invoke('elevenlabs-transcript', {
+              body: { conversationId: conversationIdRef.current },
+            });
+            if (txData?.transcript?.length && txData.transcript.length > inMemoryCount) {
+              console.log(`ElevenLabs transcript fetched (attempt ${txAttempt}):`, txData.messageCount, 'exchanges (in-memory had', inMemoryCount, ')');
+              transcriptRef.current = txData.transcript;
+              fetched = true;
+            } else if (txData?.transcript?.length) {
+              console.log(`ElevenLabs API returned ${txData.transcript.length} entries (in-memory has ${inMemoryCount}), keeping in-memory`);
+              fetched = true; // API responded, just fewer entries — don't retry
+            } else {
+              console.warn(`ElevenLabs transcript attempt ${txAttempt}/3 empty:`, txError?.message || JSON.stringify(txData)?.substring(0, 200));
+            }
+          } catch (err) {
+            console.error(`ElevenLabs transcript attempt ${txAttempt}/3 failed:`, err.message);
           }
-        } catch (err) {
-          console.error('Failed to fetch ElevenLabs transcript:', err);
         }
+        if (!fetched) console.warn('All ElevenLabs transcript fetch attempts failed, using in-memory transcript:', inMemoryCount, 'entries');
       }
     }
     clearInterval(timerRef.current);
@@ -1166,6 +1175,8 @@ Return valid JSON only.`,
     // Run quality evaluation in background (doesn't block UI)
     // Grade any session with 4+ transcript messages (real conversation happened)
     const hasRealTranscript = transcriptRef.current.length >= 4;
+    console.log('Post-session pipeline — transcript:', transcriptRef.current.length, 'entries, hasRealTranscript:', hasRealTranscript);
+    if (!hasRealTranscript) console.warn('Skipping grading/insights/drafts — transcript too short (<4 entries)');
     if (hasRealTranscript) evaluateSession();
     if (hasRealTranscript) extractInsights();
     if (hasRealTranscript) extractDrafts();
