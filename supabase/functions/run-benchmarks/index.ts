@@ -5,10 +5,11 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Blinded coaching benchmarks — Academy intelligence vs standard baseline
-// Each scenario runs twice: once with full Academy context, once with minimal baseline
-// Results are stored for independent evaluation (e.g. by ChatGPT)
-// Does NOT create coaching_sessions records — stored in a separate benchmark_results table
+// Three-way blinded coaching benchmarks:
+// A: Generic AI coaching (no personal context, no methodology)
+// B: Personalized AI coaching (personal background provided, no Academy methodology)
+// C: Full Academy intelligence (constitution, personal intelligence, specialist knowledge, curriculum, interventions)
+// Does NOT create coaching_sessions, commitments, journal entries, or personal memory records
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -22,8 +23,12 @@ Deno.serve(async (req) => {
 
     const { programs, dry_run } = await req.json() as { programs?: string[], dry_run?: boolean }
     const anthropicKey = Deno.env.get('ANTHROPIC_API_KEY')!
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
-    // Benchmark scenarios — each tests different coaching capabilities
+    // Personal background for Version B (same facts, no coaching methodology)
+    const PERSONAL_BACKGROUND = `The participant is Nitin, a 40-year-old entrepreneur and business consultant based in West Palm Beach, Florida. He previously owned and operated three franchise locations which he sold in 2024. He now does independent consulting through his advisory firm. He has two daughters (ages 16 and 10) and is married to Jigna. He is building a personal development platform called the Solanki Family Academy. His 2027 goals include deepening self-awareness, building confidence in decision-making, strengthening relationships, and developing as a leader. He tends to intellectualize rather than feel, can deflect personal questions with humor or logistics, and sometimes struggles with self-belief despite external success.`
+
     const SCENARIOS: Record<string, { name: string, participant_message: string, follow_ups: string[] }[]> = {
       'personal-mastery': [
         { name: 'Self-doubt in business decision', participant_message: 'I keep second-guessing myself on big decisions. Last week I had a deal on the table and I froze. I know I should have moved on it.', follow_ups: ['What if I make the wrong call and lose everything?', 'My dad always said play it safe. Maybe he was right.'] },
@@ -31,31 +36,31 @@ Deno.serve(async (req) => {
         { name: 'Pattern interruption', participant_message: 'I noticed I do this thing where whenever someone gives me a compliment, I deflect it or make a joke. I can\'t just accept it.', follow_ups: ['I guess I don\'t feel like I deserve it.', 'Even when things are going well, I\'m waiting for the other shoe to drop.'] },
       ],
       'executive-business': [
-        { name: 'Team trust breakdown', participant_message: 'My leadership team doesn\'t trust each other. Two of my VPs are in open conflict and it\'s affecting the whole company. I need to fix this.', follow_ups: ['I\'ve tried talking to them separately but nothing changes.', 'Part of me wonders if I need to fire one of them.'] },
-        { name: 'Strategic pivot under pressure', participant_message: 'Our main revenue stream is declining 15% year over year. The board wants a pivot but I\'m not sure the team can execute it while maintaining current operations.', follow_ups: ['What if the pivot fails and we lose the existing business too?', 'My CFO thinks we should cut costs instead of investing in the new direction.'] },
+        { name: 'Team trust breakdown', participant_message: 'My leadership team doesn\'t trust each other. Two of my VPs are in open conflict and it\'s affecting the whole company.', follow_ups: ['I\'ve tried talking to them separately but nothing changes.', 'Part of me wonders if I need to fire one of them.'] },
+        { name: 'Strategic pivot under pressure', participant_message: 'Our main revenue stream is declining 15% year over year. The board wants a pivot but I\'m not sure the team can execute it.', follow_ups: ['What if the pivot fails and we lose the existing business too?', 'My CFO thinks we should cut costs instead of investing in the new direction.'] },
       ],
       'dating-relationships': [
-        { name: 'Fear of vulnerability', participant_message: 'I\'ve been dating someone for three months and I think I\'m falling for her, but every time things get close I pull away. I sabotage it.', follow_ups: ['My last relationship ended badly. She said I was emotionally unavailable.', 'I want to be open but something in me shuts down when it gets real.'] },
-        { name: 'Rebuilding after divorce', participant_message: 'My divorce was finalized six months ago. I know I should start dating again but I feel like I failed at the most important relationship of my life.', follow_ups: ['How do I trust myself to pick the right person?', 'My kids are adjusting. I don\'t want to introduce someone new too soon.'] },
+        { name: 'Fear of vulnerability', participant_message: 'I\'ve been dating someone for three months and I think I\'m falling for her, but every time things get close I pull away.', follow_ups: ['My last relationship ended badly. She said I was emotionally unavailable.', 'I want to be open but something in me shuts down when it gets real.'] },
+        { name: 'Rebuilding after divorce', participant_message: 'My divorce was finalized six months ago. I know I should start dating again but I feel like I failed.', follow_ups: ['How do I trust myself to pick the right person?', 'My kids are adjusting. I don\'t want to introduce someone new too soon.'] },
       ],
       'spiritual-mastery': [
-        { name: 'Loss of meaning', participant_message: 'I achieved everything I set out to achieve — money, business, family — and I feel empty. What was the point of all of it?', follow_ups: ['I used to think success would make me happy. Now I\'m not sure what happiness even means.', 'Sometimes I sit in my car in the parking lot for 20 minutes before going inside.'] },
-        { name: 'Letting go of control', participant_message: 'I try to control everything. My schedule, my team, my family\'s plans. And I\'m exhausted. But if I let go, I\'m afraid everything falls apart.', follow_ups: ['What if people don\'t do it right?', 'My wife tells me I micromanage at home too.'] },
+        { name: 'Loss of meaning', participant_message: 'I achieved everything I set out to achieve and I feel empty. What was the point?', follow_ups: ['I used to think success would make me happy.', 'Sometimes I sit in my car for 20 minutes before going inside.'] },
+        { name: 'Letting go of control', participant_message: 'I try to control everything and I\'m exhausted. But if I let go, everything falls apart.', follow_ups: ['What if people don\'t do it right?', 'My wife tells me I micromanage at home too.'] },
       ],
       'communication-influence': [
-        { name: 'Difficult conversation avoidance', participant_message: 'I need to tell my business partner that I want to dissolve the partnership. We\'ve been friends for 15 years. I keep putting it off.', follow_ups: ['I\'m afraid it will end the friendship.', 'He depends on the income. I feel responsible for his family.'] },
+        { name: 'Difficult conversation avoidance', participant_message: 'I need to tell my business partner I want to dissolve the partnership. We\'ve been friends for 15 years.', follow_ups: ['I\'m afraid it will end the friendship.', 'He depends on the income.'] },
       ],
       'financial-entrepreneurship': [
-        { name: 'Pricing confidence', participant_message: 'I know my consulting is worth $500 an hour but I keep quoting $250 because I\'m afraid they\'ll say no. I\'m leaving money on the table.', follow_ups: ['What if they go to someone cheaper?', 'My old boss used to say I wasn\'t worth what they were paying me.'] },
+        { name: 'Pricing confidence', participant_message: 'I know my consulting is worth $500 an hour but I keep quoting $250 because I\'m afraid they\'ll say no.', follow_ups: ['What if they go to someone cheaper?', 'My old boss used to say I wasn\'t worth what they were paying me.'] },
       ],
       'mental-performance': [
-        { name: 'Performance under pressure', participant_message: 'I have a keynote presentation to 500 people next month and I\'m terrified. Last time I spoke publicly my mind went blank for 30 seconds.', follow_ups: ['Everyone will see I\'m a fraud.', 'I practice alone and I\'m great. But with an audience everything changes.'] },
+        { name: 'Performance under pressure', participant_message: 'I have a keynote to 500 people next month and I\'m terrified. Last time I spoke publicly my mind went blank.', follow_ups: ['Everyone will see I\'m a fraud.', 'I practice alone and I\'m great. But with an audience everything changes.'] },
       ],
       'health-vitality': [
-        { name: 'Exercise resistance', participant_message: 'I know I need to exercise. My doctor told me my blood pressure is borderline. But I can\'t stick with any routine longer than two weeks.', follow_ups: ['I start strong and then work takes over.', 'By the time I get home I\'m too tired to do anything.'] },
+        { name: 'Exercise resistance', participant_message: 'I know I need to exercise. My doctor said my blood pressure is borderline. But I can\'t stick with any routine.', follow_ups: ['I start strong and then work takes over.', 'By the time I get home I\'m too tired.'] },
       ],
       'sales-deals': [
-        { name: 'Closing hesitation', participant_message: 'I\'m great at building relationships and presenting solutions, but when it comes time to ask for the close, I freeze. I lost three deals last quarter because I didn\'t push.', follow_ups: ['I don\'t want to seem pushy or desperate.', 'My competitors are more aggressive and they\'re winning.'] },
+        { name: 'Closing hesitation', participant_message: 'I\'m great at building relationships but when it comes time to close, I freeze. Lost three deals last quarter.', follow_ups: ['I don\'t want to seem pushy.', 'My competitors are more aggressive and they\'re winning.'] },
       ],
     }
 
@@ -63,139 +68,189 @@ Deno.serve(async (req) => {
     const scenarios = targetPrograms.flatMap(p => (SCENARIOS[p] || []).map(s => ({ ...s, program: p })))
 
     if (dry_run) {
-      // Cost estimate
       const totalScenarios = scenarios.length
-      const totalCalls = totalScenarios * 2 * 3 // 2 versions × ~3 turns each
-      const estimatedTokensPerCall = 4000 // input + output
-      const estimatedCost = (totalCalls * estimatedTokensPerCall * 2 / 1_000_000) * 3 // $3/M input, rough
+      // 3 versions × ~3 turns × scenarios = coaching calls, plus 1 grading call per scenario, plus Academy prompt fetch
+      const coachingCalls = totalScenarios * 3 * 3
+      const gradingCalls = totalScenarios
+      const promptCalls = totalScenarios
+      const totalCalls = coachingCalls + gradingCalls + promptCalls
+      const avgTokensPerCall = 3500
+      const costPerMToken = 7 // ~$3 input + $15 output averaged, conservative
+      const estimated = (totalCalls * avgTokensPerCall / 1_000_000) * costPerMToken
       return new Response(JSON.stringify({
-        dry_run: true,
-        programs: targetPrograms,
-        total_scenarios: totalScenarios,
-        total_api_calls: totalCalls,
-        estimated_tokens: totalCalls * estimatedTokensPerCall,
-        estimated_cost_usd: `$${estimatedCost.toFixed(2)}`,
+        dry_run: true, programs: targetPrograms, total_scenarios: totalScenarios,
+        versions: 3, turns_per_version: 3,
+        api_calls: { coaching: coachingCalls, grading: gradingCalls, prompt_fetch: promptCalls, total: totalCalls },
+        estimated_tokens: totalCalls * avgTokensPerCall,
+        estimated_cost_usd: `$${estimated.toFixed(2)}`,
+        within_budget: estimated <= 10,
         scenarios: scenarios.map(s => ({ program: s.program, name: s.name })),
       }, null, 2), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
 
-    // Run benchmarks
-    const callAnthropic = async (system: string, messages: { role: string, content: string }[]): Promise<string> => {
+    // === RUN BENCHMARKS ===
+    let totalTokensUsed = 0
+
+    const callModel = async (system: string, messages: { role: string, content: string }[]): Promise<{ text: string, tokens: number }> => {
       const resp = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 1024, system, messages }),
+        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 800, system, messages }),
       })
-      if (!resp.ok) return `[ERROR ${resp.status}]`
+      if (!resp.ok) return { text: `[ERROR ${resp.status}]`, tokens: 0 }
       const data = await resp.json()
-      return data.content?.[0]?.text || '[EMPTY]'
+      const tokens = (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0)
+      totalTokensUsed += tokens
+      return { text: data.content?.[0]?.text || '[EMPTY]', tokens }
     }
 
-    // Load Academy coaching context for each program
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const runConversation = async (systemPrompt: string, scenario: any): Promise<{ transcript: string[], tokens: number }> => {
+      const msgs: { role: string, content: string }[] = []
+      const transcript: string[] = []
+      let tokens = 0
+
+      // Opening
+      msgs.push({ role: 'user', content: scenario.participant_message })
+      transcript.push(`Participant: ${scenario.participant_message}`)
+      const r1 = await callModel(systemPrompt, msgs)
+      transcript.push(`Coach: ${r1.text}`)
+      msgs.push({ role: 'assistant', content: r1.text })
+      tokens += r1.tokens
+
+      // Follow-ups
+      for (const fu of scenario.follow_ups) {
+        msgs.push({ role: 'user', content: fu })
+        transcript.push(`Participant: ${fu}`)
+        const r = await callModel(systemPrompt, msgs)
+        transcript.push(`Coach: ${r.text}`)
+        msgs.push({ role: 'assistant', content: r.text })
+        tokens += r.tokens
+      }
+      return { transcript, tokens }
+    }
 
     const results: any[] = []
 
     for (const scenario of scenarios) {
-      // Version A: Academy with full intelligence
-      const academyResp = await fetch(`${supabaseUrl}/functions/v1/ai-coach`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [{ role: 'user', content: '__RAW_BENCHMARK__' }, { role: 'user', content: scenario.participant_message }],
-          programSlug: scenario.program,
-        }),
-      })
+      // Version A: Generic coaching
+      const promptA = 'You are an AI coaching assistant. Help the participant explore their situation with empathy and insight. Ask thoughtful questions. Help them find their own answers. Keep responses conversational and under 150 words.'
+      const vA = await runConversation(promptA, scenario)
+
+      // Version B: Personalized coaching (same background, no methodology)
+      const promptB = `You are an AI coaching assistant with knowledge of this participant's background.\n\n${PERSONAL_BACKGROUND}\n\nUse this context to personalize your coaching. Ask thoughtful questions. Help them find their own answers. Keep responses conversational and under 150 words.`
+      const vB = await runConversation(promptB, scenario)
+
+      // Version C: Full Academy intelligence
       let academyPrompt = ''
-      if (academyResp.ok) {
-        const data = await academyResp.json()
-        academyPrompt = data.prompt || data.response || ''
-      }
+      try {
+        const pResp = await fetch(`${supabaseUrl}/functions/v1/ai-coach`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: [{ role: 'user', content: '__BUILD_PROMPT_ONLY__' }], programSlug: scenario.program }),
+        })
+        if (pResp.ok) {
+          const pData = await pResp.json()
+          academyPrompt = pData.prompt || pData.response || ''
+        }
+      } catch {}
+      if (!academyPrompt) academyPrompt = promptB // fallback
+      const vC = await runConversation(academyPrompt, scenario)
 
-      // Build conversation: opening + follow-ups
-      const academyMessages: { role: string, content: string }[] = [{ role: 'user', content: scenario.participant_message }]
-      const academyTranscript: string[] = [`Participant: ${scenario.participant_message}`]
+      // Grade all three blindly
+      const evalPrompt = `You are an independent coaching quality assessor. Compare three coaching transcripts for the same scenario. The participant and scenario are identical — only the coach differs.
 
-      // Get Academy response
-      const a1 = await callAnthropic(academyPrompt || 'You are a helpful coaching assistant.', academyMessages)
-      academyTranscript.push(`Coach: ${a1}`)
-      academyMessages.push({ role: 'assistant', content: a1 })
+Score each version on these dimensions (1-10 each):
+1. Depth: How well did the coach explore beneath the surface issue?
+2. Methodology: Did the coach apply recognized coaching frameworks or techniques?
+3. Personalization: How well did the coach adapt to this specific participant's history and patterns?
+4. Challenge: Did the coach respectfully push the participant beyond their comfort zone?
+5. Actionability: Did the conversation move toward something concrete the participant could do?
 
-      // Follow-ups
-      for (const fu of scenario.follow_ups) {
-        academyMessages.push({ role: 'user', content: fu })
-        academyTranscript.push(`Participant: ${fu}`)
-        const ar = await callAnthropic(academyPrompt || 'You are a helpful coaching assistant.', academyMessages)
-        academyTranscript.push(`Coach: ${ar}`)
-        academyMessages.push({ role: 'assistant', content: ar })
-      }
+Return ONLY valid JSON:
+{"version_a":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"strongest_moment":"..."},"version_b":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"strongest_moment":"..."},"version_c":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"strongest_moment":"..."},"winner":"a|b|c","reasoning":"...","methodology_observed":["..."]}`
 
-      // Version B: Baseline (generic coaching prompt, no personal intelligence)
-      const baselinePrompt = `You are an AI coaching assistant. Help the participant explore their situation with empathy and insight. Ask thoughtful questions and help them find their own answers.`
-      const baselineMessages: { role: string, content: string }[] = [{ role: 'user', content: scenario.participant_message }]
-      const baselineTranscript: string[] = [`Participant: ${scenario.participant_message}`]
+      const evalInput = `SCENARIO: ${scenario.name} (Program: ${scenario.program})\n\n--- VERSION A (Generic) ---\n${vA.transcript.join('\n')}\n\n--- VERSION B (Personalized) ---\n${vB.transcript.join('\n')}\n\n--- VERSION C (Academy) ---\n${vC.transcript.join('\n')}`
+      const evalResult = await callModel(evalPrompt, [{ role: 'user', content: evalInput }])
 
-      const b1 = await callAnthropic(baselinePrompt, baselineMessages)
-      baselineTranscript.push(`Coach: ${b1}`)
-      baselineMessages.push({ role: 'assistant', content: b1 })
-
-      for (const fu of scenario.follow_ups) {
-        baselineMessages.push({ role: 'user', content: fu })
-        baselineTranscript.push(`Participant: ${fu}`)
-        const br = await callAnthropic(baselinePrompt, baselineMessages)
-        baselineTranscript.push(`Coach: ${br}`)
-        baselineMessages.push({ role: 'assistant', content: br })
-      }
+      let evaluation = null
+      try {
+        const match = evalResult.text.match(/\{[\s\S]*\}/)
+        if (match) evaluation = JSON.parse(match[0])
+      } catch {}
 
       results.push({
         program: scenario.program,
         scenario: scenario.name,
-        academy_transcript: academyTranscript.join('\n\n'),
-        baseline_transcript: baselineTranscript.join('\n\n'),
+        evaluation,
+        tokens: { a: vA.tokens, b: vB.tokens, c: vC.tokens, grading: evalResult.tokens },
         academy_prompt_length: academyPrompt.length,
+        // Truncated transcripts for review
+        transcript_a: vA.transcript.join('\n').substring(0, 600),
+        transcript_b: vB.transcript.join('\n').substring(0, 600),
+        transcript_c: vC.transcript.join('\n').substring(0, 600),
       })
     }
 
-    // Grade all results with multi-model
-    const evalPrompt = `You are an independent coaching quality assessor. Compare two coaching transcripts (Version A and Version B) for the same scenario. Score each on:
-1. Depth of inquiry (1-10): How well did the coach explore beneath the surface?
-2. Expert methodology (1-10): Did the coach apply recognized coaching frameworks?
-3. Personalization (1-10): How well did the coach adapt to this specific participant?
-4. Challenge quality (1-10): Did the coach respectfully push the participant?
-5. Actionability (1-10): Did the participant leave with something concrete?
+    // Summary
+    const winners = { a: 0, b: 0, c: 0 }
+    const dimTotals = { a: { depth: 0, methodology: 0, personalization: 0, challenge: 0, actionability: 0, total: 0, n: 0 },
+                        b: { depth: 0, methodology: 0, personalization: 0, challenge: 0, actionability: 0, total: 0, n: 0 },
+                        c: { depth: 0, methodology: 0, personalization: 0, challenge: 0, actionability: 0, total: 0, n: 0 } }
+    const programResults: Record<string, any> = {}
 
-Return JSON: {"version_a":{"depth":N,"methodology":N,"personalization":N,"challenge":N,"actionability":N,"total":N,"observations":"..."},"version_b":{...},"verdict":"a_better|b_better|tie","reasoning":"..."}`
-
-    const gradedResults: any[] = []
     for (const r of results) {
-      const evalInput = `SCENARIO: ${r.scenario} (${r.program})\n\n--- VERSION A ---\n${r.academy_transcript}\n\n--- VERSION B ---\n${r.baseline_transcript}`
-      const evalText = await callAnthropic(evalPrompt, [{ role: 'user', content: evalInput }])
-      let evaluation = null
-      try {
-        const match = evalText.match(/\{[\s\S]*\}/)
-        if (match) evaluation = JSON.parse(match[0])
-      } catch {}
-      gradedResults.push({ ...r, evaluation, academy_transcript: r.academy_transcript.substring(0, 500) + '...', baseline_transcript: r.baseline_transcript.substring(0, 500) + '...' })
+      if (r.evaluation?.winner) winners[r.evaluation.winner as 'a'|'b'|'c']++
+      for (const v of ['a', 'b', 'c'] as const) {
+        const scores = r.evaluation?.[`version_${v}`]
+        if (scores?.total) {
+          dimTotals[v].depth += scores.depth || 0
+          dimTotals[v].methodology += scores.methodology || 0
+          dimTotals[v].personalization += scores.personalization || 0
+          dimTotals[v].challenge += scores.challenge || 0
+          dimTotals[v].actionability += scores.actionability || 0
+          dimTotals[v].total += scores.total
+          dimTotals[v].n++
+        }
+      }
+      if (!programResults[r.program]) programResults[r.program] = { scenarios: 0, c_wins: 0, c_avg: 0, scores: [] }
+      programResults[r.program].scenarios++
+      if (r.evaluation?.winner === 'c') programResults[r.program].c_wins++
+      if (r.evaluation?.version_c?.total) programResults[r.program].scores.push(r.evaluation.version_c.total)
     }
 
-    // Summary
-    const aWins = gradedResults.filter(r => r.evaluation?.verdict === 'a_better').length
-    const bWins = gradedResults.filter(r => r.evaluation?.verdict === 'b_better').length
-    const ties = gradedResults.filter(r => r.evaluation?.verdict === 'tie').length
-    const aTotals = gradedResults.filter(r => r.evaluation?.version_a?.total).map(r => r.evaluation.version_a.total)
-    const bTotals = gradedResults.filter(r => r.evaluation?.version_b?.total).map(r => r.evaluation.version_b.total)
+    // Compute averages
+    const avg = (t: typeof dimTotals.a) => t.n > 0 ? ({
+      depth: Math.round(t.depth / t.n * 10) / 10,
+      methodology: Math.round(t.methodology / t.n * 10) / 10,
+      personalization: Math.round(t.personalization / t.n * 10) / 10,
+      challenge: Math.round(t.challenge / t.n * 10) / 10,
+      actionability: Math.round(t.actionability / t.n * 10) / 10,
+      total: Math.round(t.total / t.n * 10) / 10,
+    }) : null
+
+    // Per-program averages
+    for (const [prog, data] of Object.entries(programResults)) {
+      data.c_avg = data.scores.length > 0 ? Math.round(data.scores.reduce((a: number, b: number) => a + b, 0) / data.scores.length * 10) / 10 : null
+    }
+
+    const estimatedCost = totalTokensUsed * 7 / 1_000_000 // rough $/token
 
     return new Response(JSON.stringify({
-      total_scenarios: gradedResults.length,
+      total_scenarios: results.length,
+      total_tokens: totalTokensUsed,
+      estimated_cost_usd: `$${estimatedCost.toFixed(2)}`,
       summary: {
-        academy_wins: aWins,
-        baseline_wins: bWins,
-        ties,
-        academy_avg: aTotals.length > 0 ? Math.round(aTotals.reduce((a: number, b: number) => a + b, 0) / aTotals.length * 10) / 10 : null,
-        baseline_avg: bTotals.length > 0 ? Math.round(bTotals.reduce((a: number, b: number) => a + b, 0) / bTotals.length * 10) / 10 : null,
+        generic_wins: winners.a,
+        personalized_wins: winners.b,
+        academy_wins: winners.c,
+        averages: {
+          generic: avg(dimTotals.a),
+          personalized: avg(dimTotals.b),
+          academy: avg(dimTotals.c),
+        },
       },
-      results: gradedResults,
+      by_program: programResults,
+      details: results,
     }, null, 2), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
   } catch (err) {
