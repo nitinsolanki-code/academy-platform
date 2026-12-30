@@ -608,6 +608,7 @@ export interface SessionConfig {
   profile?: any
   pastContext?: string
   commitments?: any[]
+  transformationObjectives?: any[]
   operatingModel?: any
   knowledgePrinciples?: any[]
   knowledgeInterventions?: any[]
@@ -727,6 +728,43 @@ export function composePrompt(config: SessionConfig): string {
     if (config.profile.strengths?.length) ctx += `\nStrengths: ${Array.isArray(config.profile.strengths) ? config.profile.strengths.join(', ') : config.profile.strengths}`
     if (config.profile.purpose) ctx += `\nPurpose: ${config.profile.purpose}`
     layers.push(ctx)
+  }
+
+
+  // Transformation objectives — who the participant wants to become
+  if (config.transformationObjectives?.length) {
+    const active = config.transformationObjectives.filter((o: any) => o.status === 'active')
+    const proposed = config.transformationObjectives.filter((o: any) => o.status === 'proposed')
+
+    let to = `TRANSFORMATION OBJECTIVES — WHO THIS PERSON WANTS TO BECOME:
+These are the participant's development objectives. Active objectives have been validated and prioritized. Proposed objectives need exploration and validation.
+
+GUIDANCE:
+- Reference active objectives when the conversation naturally connects to them
+- Do NOT open sessions by reviewing objectives — follow the participant's lead
+- When a real-life situation relates to an objective, help the participant see the connection
+- Help the participant track progress through behavioral evidence, not self-assessment scores
+- Challenge objectives that may be driven by avoidance or reactivity rather than genuine growth`
+
+    if (active.length > 0) {
+      to += '\n\nACTIVE OBJECTIVES (validated and prioritized):'
+      for (const obj of active) {
+        to += `\n• ${obj.objective} [${obj.development_domain}]`
+        if (obj.desired_state) to += `\n  Desired state: ${obj.desired_state}`
+        if (obj.behavioral_indicators?.length) to += `\n  Look for: ${obj.behavioral_indicators.join(', ')}`
+        if (obj.target_timeframe) to += ` (target: ${obj.target_timeframe})`
+      }
+    }
+
+    if (proposed.length > 0) {
+      to += '\n\nPROPOSED OBJECTIVES (need validation — explore in conversation when appropriate):'
+      for (const obj of proposed) {
+        to += `\n• ${obj.objective} [${obj.development_domain}]`
+        if (obj.motivation) to += ` — motivation: ${obj.motivation}`
+      }
+    }
+
+    layers.push(to)
   }
 
   // Operating model
@@ -854,7 +892,8 @@ export async function loadCoachingContext(
     programPhase: null,
     weekNumber: null,
     journalEntries: [],
-    retrieval: {} as Record<string, any>, // Runtime diagnostics
+    retrieval: {} as Record<string, any>,
+    transformationObjectives: [], // Runtime diagnostics
   }
 
   try {
@@ -972,6 +1011,15 @@ export async function loadCoachingContext(
       }
     }
 
+
+    // Transformation objectives
+    try {
+      const objResp = await fetch(`${supabaseUrl}/rest/v1/transformation_objectives?user_id=eq.${userId}&status=in.(active,proposed)&select=objective,development_domain,current_state,desired_state,motivation,success_criteria,behavioral_indicators,priority,target_timeframe,related_programs,status&order=priority,created_at.desc&limit=15`, { headers })
+      if (objResp.ok) {
+        context.transformationObjectives = await objResp.json()
+      }
+    } catch (e) { console.error('Objectives fetch error:', e) }
+
     // Build retrieval diagnostics
     context.retrieval = {
       profile_loaded: !!context.profile,
@@ -984,6 +1032,7 @@ export async function loadCoachingContext(
       curriculum_week: context.curriculumModule?.week_number || null,
       curriculum_title: context.curriculumModule?.title || null,
       program_phase: context.programPhase,
+      transformation_objectives: context.transformationObjectives?.length || 0,
       session_rhythm: context.sessionRhythm || null,
     }
 
