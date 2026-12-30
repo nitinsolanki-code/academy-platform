@@ -50,6 +50,7 @@ import CoachingLab from './pages/CoachingLab';
 import CoachingCosts from './pages/CoachingCosts';
 import MyPrograms from './pages/MyPrograms';
 import MyLife from './pages/MyLife';
+import MyTransformation from './pages/MyTransformation';
 import PeopleAccess from './pages/PeopleAccess';
 import GiftProgram from './pages/GiftProgram';
 import MyCoach from './pages/MyCoach';
@@ -207,6 +208,7 @@ function AuthenticatedApp() {
       <Route path="/coaching/memory-review" element={<CoachingGuard><MemoryReview /></CoachingGuard>} />
       <Route path="/coaching/programs" element={<CoachingGuard><MyPrograms /></CoachingGuard>} />
       <Route path="/coaching/my-life" element={<CoachingGuard><MyLife /></CoachingGuard>} />
+      <Route path="/coaching/transformation" element={<CoachingGuard><MyTransformation /></CoachingGuard>} />
       <Route path="/coaching/my-coach" element={<CoachingGuard><MyCoach /></CoachingGuard>} />
       <Route path="/coaching/methodology" element={<CoachingGuard><MethodologyMap /></CoachingGuard>} />
       <Route path="/coaching/growth" element={<CoachingGuard><GrowthProgress /></CoachingGuard>} />

@@ -663,6 +663,49 @@ export function composePrompt(config: SessionConfig): string {
     layers.push(LAYER_CALIBRATION)
   }
 
+
+  // Discovery Integration Session
+  if (config.sessionType === 'integration') {
+    const integrationPrompt = `DISCOVERY INTEGRATION SESSION
+
+PURPOSE: This is not a regular coaching session. This is a critical bridge between Discovery and Structured Development. Your objectives:
+
+1. REVIEW THE ACADEMY'S UNDERSTANDING — Present what you know about this participant: their vision, identity, values, strengths, patterns, barriers. Ask: "Does this accurately reflect who you are today?"
+
+2. VALIDATE INSIGHTS — For each significant insight from Discovery, check: is this still accurate? Has anything changed? Are there important nuances the Academy is missing?
+
+3. EXPLORE CONTRADICTIONS AND BLIND SPOTS — Where do the participant's stated aspirations conflict with their observed patterns? Name these constructively: "I notice you say X but the pattern suggests Y — what do you make of that?"
+
+4. CLARIFY DESIRED FUTURE IDENTITY — Go beyond goals. Who does this person want to BECOME? Not what they want to achieve, but who they want to BE.
+
+5. REVIEW PROPOSED TRANSFORMATION OBJECTIVES — The participant has proposed objectives. Do not simply read through them and ask for approval. Explore the underlying motivations. Challenge objectives that seem reactive rather than generative. Help prioritize — not everything can be worked on simultaneously.
+
+6. PRIORITIZE — Help the participant select 2-3 objectives to begin active development. The rest remain proposed for future activation.
+
+7. ESTABLISH BEHAVIORAL BASELINES — For each active objective, what does the current behavior look like? Be specific. This becomes the benchmark for measuring progress.
+
+8. IDENTIFY INITIAL DEVELOPMENT PRIORITIES — What should the first weeks of structured development focus on?
+
+9. CONFIRM READINESS — Does the participant feel understood? Are they ready to begin structured development? Is there anything unresolved?
+
+COACHING APPROACH:
+- This is a CONVERSATION, not a questionnaire. Follow the participant's energy and curiosity.
+- CHALLENGE where appropriate. If the participant says they want to be "more of a bad boy" or "stop caring about people," explore what's actually driving that desire. Distinguish healthy confidence from defensiveness.
+- Do NOT simply validate everything. The coach's job is to help the participant see themselves clearly — including things they might prefer not to see.
+- If this cannot be meaningfully completed in one session, explicitly acknowledge that and plan a follow-up integration session.
+- At the end, summarize what was validated, what was corrected, which objectives are being activated, and what the initial development focus will be.
+
+IMPORTANT: At the end of this session, the following should be persisted:
+- Corrections to any inaccurate operating model entries
+- Activation of prioritized transformation objectives (status: proposed → active)
+- Behavioral baselines for active objectives
+- Initial development priorities
+- Readiness determination for structured development`
+
+    layers.push(integrationPrompt)
+    layers.push(LAYER_CALIBRATION)
+  }
+
   // Curriculum module — this week's development theme
   if (config.curriculumModule && config.sessionType !== 'discovery') {
     const mod = config.curriculumModule

@@ -1198,6 +1198,20 @@ Return valid JSON only.`;
     if (hasRealTranscript) evaluateSession();
     if (hasRealTranscript) extractInsights();
     if (hasRealTranscript) extractDrafts();
+    // Trigger post-session processing (insights, commitments, objectives extraction)
+    if (hasRealTranscript) {
+      try {
+        console.log('Post-session processing: triggering process-session for', sessionId);
+        supabase.functions.invoke('process-session', {
+          body: { session_id: sessionId },
+        }).then(({ data, error }) => {
+          if (error) console.error('process-session error:', error);
+          else console.log('process-session result:', data);
+        });
+      } catch (err) {
+        console.error('process-session invocation failed:', err);
+      }
+    }
   };
 
   // ElevenLabs transcript capture handled by onMessage callback in startSession
