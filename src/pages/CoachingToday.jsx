@@ -207,6 +207,30 @@ async function getRecommendation(userId, programSlug = 'personal-mastery') {
 
 
 
+
+  // Priority 2: Discovery complete but program not activated → Integration session
+  // Check if program has been activated (meaning integration was done)
+  const { data: progActivation } = await supabase
+    .from('coaching_progress')
+    .select('program_activated_at')
+    .eq('user_id', userId)
+    .eq('program_slug', programSlug)
+    .maybeSingle();
+  
+  if (discoveryComplete && !progActivation?.program_activated_at) {
+    return {
+      type: 'integration',
+      title: 'Discovery Integration',
+      subtitle: 'Bridge to your development journey',
+      context: continuityContext || "You\'ve completed all 6 Discovery sessions. Before beginning structured development, let\'s review what the Academy has learned about you, validate the most important insights, and establish your transformation priorities for 2027.",
+      opening: "You\'ve been through six Discovery sessions. Before we begin your structured development, I want to make sure I truly understand who you are and who you want to become. Let\'s start with what the Academy has learned — and I want you to be direct about what it got right and what it missed.",
+      duration: '45 minutes',
+      shortDuration: '15 minutes',
+      isContinuation: !!bestInsight,
+      continuityContext,
+    };
+  }
+
   // Weekly review due
   if (daysSinceReview === null || daysSinceReview >= 7) {
     return {
@@ -626,7 +650,7 @@ export default function CoachingToday() {
             fontSize: '0.65rem', fontWeight: 600, letterSpacing: '2px',
             textTransform: 'uppercase', opacity: 0.5, marginBottom: 12,
           }}>
-            Personal Mastery · {rec.type === 'discovery' ? 'Discovery' : rec.type === 'weekly_review' ? 'Review' : rec.type === 'follow_up' ? 'Follow-up' : 'Development'}
+            Personal Mastery · {rec.type === 'discovery' ? 'Discovery' : rec.type === 'integration' ? 'Integration' : rec.type === 'weekly_review' ? 'Review' : rec.type === 'follow_up' ? 'Follow-up' : 'Development'}
           </div>
         )}
         <div style={{ fontSize: '0.7rem', opacity: 0.6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -793,6 +817,7 @@ export default function CoachingToday() {
         }}>
           {[
             { label: 'My Life', path: '/coaching/my-life' },
+            { label: 'My Transformation', path: '/coaching/transformation' },
             { label: 'My Coaches', path: '/coaching/my-coach' },
             { label: 'My Programs', path: '/coaching/programs' },
             { label: 'Session History', path: '/coaching/history' },

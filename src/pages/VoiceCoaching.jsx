@@ -914,11 +914,11 @@ You are speaking out loud in a voice conversation. Keep responses concise and na
         id: sessionId,
         user_id: user.id,
         session_date: new Date().toISOString(),
-        focus: sessionTitle || sessionType,
+        focus: sessionTitle || (sessionType === 'integration' ? 'Discovery Integration' : sessionType),
         program_slug: programSlug,
         coaching_mode: sessionType === 'situational' ? 'situational' : 'guided',
         session_status: elapsedTime < 30 ? 'test' : 'completed',
-        session_category: elapsedTime < 30 ? 'test' : (sessionType === 'discovery' ? 'discovery' : 'coaching'),
+        session_category: elapsedTime < 30 ? 'test' : (sessionType === 'discovery' ? 'discovery' : sessionType === 'integration' ? 'coaching' : 'coaching'),
         resolved_model: provider === 'openai' ? 'gpt-realtime-2' : provider === 'hybrid' ? 'gpt-5.5' : (coachConfig?.llm_model || 'elevenlabs-agent-llm'),
         prompt_source: provider === 'elevenlabs' ? (serverDiagnosticsRef.current ? 'ai-coach-override' : 'elevenlabs-agent') : provider === 'hybrid' ? 'hybrid-gpt55-el-tts' : (provider === 'openai' ? 'realtime-token' : 'ai-coach'),
         coaching_context: {
