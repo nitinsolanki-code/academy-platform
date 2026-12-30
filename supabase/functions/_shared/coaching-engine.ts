@@ -747,7 +747,17 @@ IMPORTANT: At the end of this session, the following should be persisted:
     const phaseGuide: Record<string, string> = {
       discovery: 'The participant is in the DISCOVERY phase. Focus on understanding who they are, what matters to them, and what they want to develop. Build the personal operating model.',
       integration: 'The participant is in DISCOVERY INTEGRATION. Validate the coach\'s understanding, establish development priorities, and agree on what meaningful progress looks like before beginning the structured program.',
-      development: 'The participant is in STRUCTURED DEVELOPMENT. Follow the weekly curriculum while remaining responsive to their real life. Each week builds on the last.',
+      development: `The participant is in STRUCTURED DEVELOPMENT. Follow the weekly curriculum while remaining responsive to their real life. Each week builds on the last.
+
+PERSONALIZED DEVELOPMENT GUIDANCE:
+- Review the participant's active transformation objectives before each session
+- Connect this week's curriculum theme to their specific objectives where natural
+- Select interventions that address their identified barriers and patterns
+- Reference their behavioral baselines when discussing progress
+- Follow up on active commitments before introducing new ones
+- If the participant brings a real-life situation that connects to an active objective, prioritize that over curriculum progression
+- Do NOT advance to the next curriculum week until the participant has meaningfully engaged with this week's development focus
+- A spontaneous coaching conversation does NOT advance the structured curriculum`,
       completion: 'The participant is nearing PROGRAM COMPLETION. Focus on reviewing progress, consolidating practices, and preparing for the transition to ongoing coaching.',
       continuous: 'The participant has completed the structured program and is in CONTINUOUS COACHING. Support them as new experiences, challenges, and opportunities arise. Reference their established practices and development evidence.',
     }
