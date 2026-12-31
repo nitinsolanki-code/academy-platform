@@ -789,7 +789,7 @@ export default function CoachingToday() {
       )}
 
       {/* Secondary actions */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 32 }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 32, flexWrap: 'wrap' }}>
         <button className="btn-secondary" style={{ flex: 1, fontSize: '0.72rem', padding: '12px' }}
           onClick={() => {
             setPendingDuration('standard');
@@ -810,7 +810,7 @@ export default function CoachingToday() {
       </div>
 
       {/* Navigation */}
-      <div style={{ paddingTop: 20, borderTop: '1px solid var(--border)' }}>
+      <div className="coaching-inline-nav" style={{ paddingTop: 20, borderTop: '1px solid var(--border)' }}>
         <div style={{
           display: 'flex', flexWrap: 'wrap', gap: '0px', justifyContent: 'center',
           fontSize: '0.7rem', color: 'var(--text-mid)', lineHeight: 2.2,

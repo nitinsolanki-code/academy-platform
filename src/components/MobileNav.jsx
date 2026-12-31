@@ -7,6 +7,15 @@ export default function MobileNav() {
   const { profile } = useUser();
 
   const isParent = profile?.role === 'admin' || profile?.role === 'evaluator';
+  const isCoaching = location.pathname.startsWith('/coaching');
+
+  const coachingItems = [
+    { path: '/coaching', icon: '\u2600\ufe0f', label: 'Today', match: null },
+    { path: '/coaching/programs', icon: '\ud83c\udfaf', label: 'Programs', match: '/coaching/programs' },
+    { path: '/coaching/history', icon: '\ud83d\udcdc', label: 'History', match: '/coaching/history' },
+    { path: '/coaching/transformation', icon: '\u2728', label: 'Growth', match: '/coaching/transformation' },
+    { path: '/coaching/journal', icon: '\ud83d\udcd3', label: 'Journal', match: '/coaching/journal' },
+  ];
 
   const learnerItems = [
     { path: '/', icon: '\ud83c\udfe0', label: 'Home' },
@@ -22,14 +31,14 @@ export default function MobileNav() {
     { path: '/help', icon: '\u2753', label: 'Help', match: '/help' },
   ];
 
-  const items = isParent ? parentItems : learnerItems;
+  const items = isCoaching ? coachingItems : isParent ? parentItems : learnerItems;
 
   return (
     <nav className="mobile-nav">
       {items.map(item => {
         const active = item.match
           ? location.pathname.startsWith(item.match)
-          : location.pathname === item.path;
+          : location.pathname === item.path || (item.path === '/coaching' && location.pathname === '/coaching');
         return (
           <button key={item.path} onClick={() => navigate(item.path)}
             className={'mobile-nav-item' + (active ? ' active' : '')}>

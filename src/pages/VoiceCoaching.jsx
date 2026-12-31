@@ -2326,7 +2326,7 @@ Rules:
               <div style={{ fontSize: '0.65rem', fontWeight: 600, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--text-mid)' }}>
                 Choose your experience
               </div>
-              <div style={{ display: 'flex', gap: 12 }}>
+              <div className="voice-mode-selector">
                 {[
                   { mode: 'face-to-face', label: 'Face-to-face', desc: activeCoach?.avatar_id ? 'Live interactive video' : 'Experimental', disabled: false },
                   { mode: 'voice', label: 'Voice', desc: 'Natural conversation', disabled: false },
